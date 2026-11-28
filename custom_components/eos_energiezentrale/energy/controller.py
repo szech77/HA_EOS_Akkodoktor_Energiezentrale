@@ -38,6 +38,9 @@ _LOGGER = logging.getLogger(__name__)
 PLAN_HOLD_S = 900
 # The last plan-based decision must be this recent to be held.
 PLAN_DECISION_MAX_AGE_S = 120
+# A connected vehicle keeps its confirmed charging profile through a missing wallbox
+# power reading this long, so one failed read does not clear its EOS goal and plan.
+VEHICLE_POWER_GAP_S = 120
 
 # Independently enabled control areas: the storage and the vehicle charging.
 DOMAINS = ('battery', 'vehicle')
@@ -138,6 +141,7 @@ class Controller:
         self.vehicle_profile = None
         self.vehicle_profile_confirmed = None
         self.vehicle_profile_at = None
+        self.vehicle_power_gap_since = None
         self.vehicle_idle = IdleReleaseWatch()
         # (planned W, plan-based PV charging, monotonic time) of the last plan-based cycle.
         self.plan_decision = None
@@ -849,6 +853,7 @@ class Controller:
         # Keep a valid positive rating when the physical device disappears.
         if profile[0] is None and self.vehicle_profile is not None:
             profile = (*self.vehicle_profile[:2], (0.,), False)
+        profile = self.bridge_power_gap(box, connected, profile, clock)
         if profile != self.vehicle_profile:
             self.goal_sync_revision += 1
             self.goal_at = None
@@ -866,6 +871,25 @@ class Controller:
                     self.vehicle_profile_at = now
                 self.vehicle_profile_confirmed = profile
                 self.errors.pop('vehicle_limits', None)
+
+    def bridge_power_gap(self, box, connected, profile, clock):
+        """Keep an active profile while only the wallbox power reading is missing.
+
+        Without this, one missing power sample marks the vehicle as not ready: its EOS
+        goal is cleared and a running plan-based charge waits for a complete replan.
+        Only the profile is kept; regulation still issues no charge command without
+        a power reading. Bounded by VEHICLE_POWER_GAP_S; changed limits are never hidden.
+        """
+        previous = self.vehicle_profile
+        gap = (box.watts is None and connected is True
+               and box.status in ('connected', 'charging', 'wakeup')
+               and previous is not None and previous[-1] and profile[:2] == previous[:2])
+        if not gap:
+            self.vehicle_power_gap_since = None
+            return profile
+        if self.vehicle_power_gap_since is None:
+            self.vehicle_power_gap_since = clock
+        return previous if clock - self.vehicle_power_gap_since <= VEHICLE_POWER_GAP_S else profile
 
     def stop_idle_wallbox(self, box):
         """Stop a wallbox that must not charge, tolerating an unreachable one.
