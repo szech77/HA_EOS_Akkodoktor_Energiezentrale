@@ -1,0 +1,10 @@
+{
+  "branch": "bugfix/fronius-backup-cycle-time",
+  "bundle_sha256": "211526b1d4063dde125257965b8ba14e6ef97b135dd99f693393bc45f5b920b7",
+  "channel": "beta",
+  "date": "2026-11-28",
+  "notes_sha256": "2b28a002da020f98733c8d31b67596ba8fa6cd56e9352ce79dd9b1cadd023d98",
+  "source_changelog_sha256": "35b1f1e56e0f9601386037c2445fc1aaf4ffc78672224bf5e437d985c8a1e55a",
+  "source_commit": "868db1c07c081293e1e8fb257ee73c97f7b782f1",
+  "version": "0.33.0b46171958828"
+}
