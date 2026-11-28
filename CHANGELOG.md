@@ -12,6 +12,11 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 ### Bugfixes
 
 - Keine.
+- Huawei SUN2000 mit LUNA2000 direkt über den SDongle per Modbus TCP anbinden (Plugin `huawei_modbus`, als Speicher oder als reiner PV-Wechselrichter): SoC, Lade-/Entladeleistung, PV-Leistung aus den Strings, AC-Leistung sowie Netz- und Hausleistung aus dem Huawei-Netzzähler ohne zusätzliche HA-Integration. Die optionale Akkusteuerung setzt im Arbeitsmodus „Maximaler Eigenverbrauch“ die maximale Lade- und Entladeleistung und nutzt für Netzladung und, nur nach ausdrücklicher Freigabe, Netzeinspeisung eine erzwungene Ladung bzw. Entladung von 5 Minuten, die jeder Befehl erneuert. Jeder Schreibbefehl wird zurückgelesen; die Rückgabe beendet eine eigene erzwungene Ladung und setzt die Leistungsgrenzen auf die Höchstwerte des Akkus zurück. Bisher nur mit einem Geräteemulator getestet.
+
+### Bugfixes
+
+- Fahrzeugplanung: Lieferte die Wallbox (z. B. NRGkick) bei angeschlossenem Fahrzeug einmal keine Ladeleistung, galt das Fahrzeug als nicht ladebereit. Die Energiezentrale löschte daraufhin das Ladeziel in EOS, verwarf die laufende Planentscheidung und nahm die geplante Ladung erst mit einem vollständig neuen EOS-Plan wieder auf. Bestätigte Ladegrenzen, EOS-Ladeziel und Plan bleiben jetzt bis zu 120 Sekunden gültig, solange nur der Leistungswert fehlt; danach läuft die Ladung mit dem bestehenden Plan weiter. Ohne Leistungswert wird weiterhin kein Ladebefehl gesendet, und geänderte Ladegrenzen, Abstecken oder längere Ausfälle wirken wie bisher.
 
 ### Breaking Changes
 
