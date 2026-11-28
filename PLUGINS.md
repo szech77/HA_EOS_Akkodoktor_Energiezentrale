@@ -69,7 +69,10 @@ kein Notstromnachweis.
   sein. Ohne eigene URL wird `http://<Modbus-Host>` verwendet; bei einem
   Modbus-Gateway oder anderem HTTP-Port die Solar-API-URL des Wechselrichters
   explizit konfigurieren. Der Abruf erfolgt höchstens alle 30 Sekunden im
-  Executor und prüft Antwortstatus, booleschen Wert und Zeitstempel.
+  Executor und prüft Antwortstatus, booleschen Wert und Zeitstempel. Der
+  Zeitstempel muss zur Systemzeit beim Abschluss des Abrufs passen (höchstens
+  5 Sekunden voraus, weniger als 120 Sekunden zurück); die Wechselrichteruhr
+  sollte daher per NTP synchronisiert sein.
   Ein Ausfall dieser ergänzenden API lässt gültige Modbus-Leistungen verfügbar.
   Die Notstromerkennung kann im Plugin ausgeschaltet werden.
   Bei aktivierter Erkennung führt auch ein fehlendes `BackupMode`-Feld zu

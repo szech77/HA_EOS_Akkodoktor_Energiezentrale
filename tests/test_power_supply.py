@@ -23,6 +23,39 @@ def api(mode=False, stamp=NOW):
             'Body':{'Data':{'Site':{'BackupMode':mode}}}}
 
 
+WALL_CLOCK = 'custom_components.eos_energiezentrale.energy._fronius_backup.wall_clock'
+
+
+@pytest.fixture(autouse=True)
+def frozen_wall_clock():
+    # The Solar API timestamp is checked against the real request completion.
+    with patch(WALL_CLOCK, return_value=NOW) as clock:
+        yield clock
+
+
+def test_a_control_cycle_started_seconds_earlier_does_not_reject_a_current_status(frozen_wall_clock):
+    # The cycle time is several seconds old when the probe runs after slow EOS
+    # requests or other devices; the inverter reports the current time.
+    frozen_wall_clock.return_value = NOW + timedelta(seconds=7)
+    probe = FroniusBackup('http://inverter.test')
+    with patch('custom_components.eos_energiezentrale.energy._fronius_backup.request',
+               return_value=api(False, NOW + timedelta(seconds=7))):
+        supply = probe.read(NOW)
+    assert probe.error is None
+    assert supply.mode == 'grid' and supply.sample == NOW
+    assert checked_supply(supply, NOW).mode == 'grid'
+
+
+@pytest.mark.parametrize('offset', [timedelta(seconds=6), timedelta(seconds=-120)])
+def test_inverter_time_ahead_of_or_behind_the_real_completion_stays_unknown(frozen_wall_clock, offset):
+    frozen_wall_clock.return_value = NOW + timedelta(seconds=7)
+    probe = FroniusBackup('http://inverter.test')
+    with patch('custom_components.eos_energiezentrale.energy._fronius_backup.request',
+               return_value=api(False, NOW + timedelta(seconds=7) + offset)):
+        assert probe.read(NOW).mode == 'unknown'
+    assert isinstance(probe.error, ValueError)
+
+
 @pytest.mark.parametrize('watts', [0, None, 500, -500])
 def test_grid_power_alone_never_proves_backup_mode(watts):
     result = view_state({'live':{'grid':watts}, 'display':{'grid':{'value':500}}}, NOW)

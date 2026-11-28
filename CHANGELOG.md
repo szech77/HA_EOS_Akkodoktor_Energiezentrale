@@ -12,6 +12,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
+- Fronius über Modbus: Die Notstromerkennung über die Solar API verwarf gültige Antworten mit `plugin_read_failed` (`backup_status`, „Solar API backup timestamp is invalid“), wenn der Abruf erst einige Sekunden nach Beginn des Regelzyklus lief, etwa nach langsamen EOS-Anfragen oder bei mehreren Fahrzeugen. Der Netzstatus galt dann bis zum nächsten Abruf als unbekannt, und die Regelung pausierte die Wallbox; laufende Ladungen, auch Schnellladungen, wurden dadurch wiederholt unterbrochen. Der Zeitstempel des Wechselrichters wird jetzt gegen den tatsächlichen Abschluss des Abrufs geprüft. Unplausible, veraltete oder vorauseilende Zeitstempel bleiben weiterhin „unbekannt“.
 - Fahrzeugplanung: Lieferte die Wallbox (z. B. NRGkick) bei angeschlossenem Fahrzeug einmal keine Ladeleistung, galt das Fahrzeug als nicht ladebereit. Die Energiezentrale löschte daraufhin das Ladeziel in EOS, verwarf die laufende Planentscheidung und nahm die geplante Ladung erst mit einem vollständig neuen EOS-Plan wieder auf. Bestätigte Ladegrenzen, EOS-Ladeziel und Plan bleiben jetzt bis zu 120 Sekunden gültig, solange nur der Leistungswert fehlt; danach läuft die Ladung mit dem bestehenden Plan weiter. Ohne Leistungswert wird weiterhin kein Ladebefehl gesendet, und geänderte Ladegrenzen, Abstecken oder längere Ausfälle wirken wie bisher.
 
 ### Breaking Changes
