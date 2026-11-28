@@ -11,7 +11,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- Keine.
+- Fahrzeugplanung: Lieferte die Wallbox (z. B. NRGkick) bei angeschlossenem Fahrzeug einmal keine Ladeleistung, galt das Fahrzeug als nicht ladebereit. Die Energiezentrale löschte daraufhin das Ladeziel in EOS, verwarf die laufende Planentscheidung und nahm die geplante Ladung erst mit einem vollständig neuen EOS-Plan wieder auf. Bestätigte Ladegrenzen, EOS-Ladeziel und Plan bleiben jetzt bis zu 120 Sekunden gültig, solange nur der Leistungswert fehlt; danach läuft die Ladung mit dem bestehenden Plan weiter. Ohne Leistungswert wird weiterhin kein Ladebefehl gesendet, und geänderte Ladegrenzen, Abstecken oder längere Ausfälle wirken wie bisher.
 
 ### Breaking Changes
 

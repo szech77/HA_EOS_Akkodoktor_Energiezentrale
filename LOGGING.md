@@ -180,7 +180,10 @@ Plant EOS nach geänderten Fahrzeugvorgaben neu, läuft eine bereits laufende pl
 Ladung mit der letzten Planentscheidung weiter, statt bis zum neuen Plan zu pausieren:
 INFO `Vehicle charging continues with the previous EOS plan while EOS replans` und
 `Vehicle plan hold ended: <grund>` (`plan_ready`, `ended`, `timeout` nach höchstens
-15 Minuten). Das Ende einer Schnellladung wird nie überbrückt.
+15 Minuten). Das Ende einer Schnellladung wird nie überbrückt. Fehlt bei einem
+angeschlossenen Fahrzeug nur die Ladeleistung der Wallbox (`plugin_measurements_incomplete`
+mit `car`), bleiben bestätigte Ladegrenzen, EOS-Ladeziel und Plan bis zu 120 Sekunden
+gültig; ohne Leistungswert wird trotzdem kein Ladebefehl gesendet.
 
 Deye-Modbus protokolliert für Speicher und PV-Wechselrichter den fehlgeschlagenen
 Leseabschnitt, die konfigurierte Unit-ID, Registeradresse, Anzahl und gegebenenfalls
@@ -299,7 +302,10 @@ While EOS replans after changed vehicle inputs, a running plan-based charge keep
 last plan decision instead of pausing until the new plan: INFO `Vehicle charging
 continues with the previous EOS plan while EOS replans` and `Vehicle plan hold ended:
 <reason>` (`plan_ready`, `ended`, `timeout` after at most 15 minutes). Ending fast
-charging is never held.
+charging is never held. If only the wallbox charging power of a connected vehicle is
+missing (`plugin_measurements_incomplete` for `car`), confirmed charging limits, the EOS
+goal and the plan stay valid for up to 120 seconds; no charge command is sent without
+a power reading.
 
 All three Victron plugins (`victron_modbus`, `victron_ha`, `victron_gx`) also log
 power-limit, ESS command and release failures as `plugin_operation_failed`, with
