@@ -13,6 +13,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
+- Fronius über Modbus: Die Notstromerkennung über die Solar API verwarf gültige Antworten mit `plugin_read_failed` (`backup_status`, „Solar API backup timestamp is invalid“), wenn der Abruf erst einige Sekunden nach Beginn des Regelzyklus lief, etwa nach langsamen EOS-Anfragen oder bei mehreren Fahrzeugen. Der Netzstatus galt dann bis zum nächsten Abruf als unbekannt, und die Regelung pausierte die Wallbox; laufende Ladungen, auch Schnellladungen, wurden dadurch wiederholt unterbrochen. Der Zeitstempel des Wechselrichters wird jetzt gegen den tatsächlichen Abschluss des Abrufs geprüft. Unplausible, veraltete oder vorauseilende Zeitstempel bleiben weiterhin „unbekannt“.
 - go-e Charger (lokale HTTP-API v2): Mit eingeschalteter go-e-Einstellung „Ausstecken immer simulieren“ (`sua`) scheiterte fast jede neue Ladefreigabe. Während der go-e das Ausstecken simuliert, meldet er die Freigabe als noch nicht erlaubt (`modelStatus` 22) und antwortet mitunter langsam; die Energiezentrale wartete nur 4 Sekunden, meldete einen Wallbox-Fehler und pausierte die Wallbox wieder. Eine Freigabe gilt in diesem Zustand jetzt als bestätigt, die Bestätigung wartet bis zu 10 Sekunden und wiederholt langsame Statusabfragen. Stopps werden weiterhin nur mit zurückgelesener Sperre bestätigt.
 
 ### Breaking Changes

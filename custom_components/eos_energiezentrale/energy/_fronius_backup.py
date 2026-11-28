@@ -1,11 +1,15 @@
 """Bounded Solar API backup status, independent of SunSpec power telemetry."""
-from datetime import timedelta
+from datetime import datetime, timezone
 from time import monotonic
 
 from .clients import base_url, request
 from .contracts import PowerSupplyReading
 from .domain import instant
 from .power_supply import checked_supply
+
+
+def wall_clock():
+    return datetime.now(timezone.utc)
 
 
 class FroniusBackup:
@@ -34,7 +38,10 @@ class FroniusBackup:
                 if type(site['BackupMode']) is not bool:
                     raise ValueError('Solar API backup state must be boolean')
                 stamp = instant(head.get('Timestamp'))
-                completed = now+timedelta(seconds=monotonic()-clock)
+                # `now` is the start of the control cycle and can be several seconds
+                # old here (EOS requests, other devices, further vehicles). Judge the
+                # inverter time against the actual completion of this request.
+                completed = wall_clock()
                 if stamp is None or not -5 <= (completed-stamp).total_seconds() < 120:
                     raise ValueError('Solar API backup timestamp is invalid')
                 self.value = PowerSupplyReading('backup' if site['BackupMode'] else 'grid', min(stamp, now))

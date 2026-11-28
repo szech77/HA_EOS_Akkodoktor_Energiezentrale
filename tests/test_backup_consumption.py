@@ -14,6 +14,13 @@ from test_measurement_sources import provider
 from test_requirements import state
 
 
+@pytest.fixture(autouse=True)
+def frozen_wall_clock():
+    # The Solar API timestamp is checked against the real request completion.
+    with patch('custom_components.eos_energiezentrale.energy._fronius_backup.wall_clock', return_value=NOW):
+        yield
+
+
 def resolve(mode='backup', watts=3500, stamp=NOW, options=None, states=None):
     sample = BatteryReading(50, 0, 500, measurements={'inverter_ac':Measurement(watts, stamp)},
                             power_supply=PowerSupplyReading(mode, NOW))
