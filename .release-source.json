@@ -1,0 +1,10 @@
+{
+  "branch": "feature/savings-estimate",
+  "bundle_sha256": "3f4b6a17718c4b3ac83d352d8b30dc476cd6d5c5202d3b0a44d85b8e86f62ace",
+  "channel": "beta",
+  "date": "2026-11-29",
+  "notes_sha256": "da53b900bf710eb4a9ac378ab0eee2880790dc9feaa867bc5b186726608912cb",
+  "source_changelog_sha256": "d3664ced8176026ba5a35d9d4e94af1525273f57c9168f67d16e56bd4623451d",
+  "source_commit": "1d2a087fd4cbdbef0eeed692a60f0cac1d11e8fa",
+  "version": "0.34.0b46315285738"
+}
