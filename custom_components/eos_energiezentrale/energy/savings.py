@@ -25,13 +25,22 @@ FIELDS = ('actual_eur', 'rest_eur', 'full_eur', 'inventory_eur', 'car_actual_kwh
           'estimated_seconds', 'seconds')
 
 
+# Below this comparison cost a percentage would mislead, e.g. a home that mostly exports.
+MIN_COMPARISON_EUR = .01
+
+
 def empty():
-    return dict.fromkeys(FIELDS, 0.)
+    return {**dict.fromkeys(FIELDS, 0.), 'vehicles': {}}
 
 
 def add(target, source):
     for key in FIELDS:
         target[key] = target.get(key, 0.) + source.get(key, 0.)
+    vehicles = target.setdefault('vehicles', {})
+    for key, value in (source.get('vehicles') or {}).items():
+        entry = vehicles.setdefault(key, {'eur': 0., 'kwh': 0.})
+        entry['eur'] += value.get('eur', 0.)
+        entry['kwh'] += value.get('kwh', 0.)
     return target
 
 
@@ -132,7 +141,7 @@ class SavingsModel:
         excess = session['baseline_kwh'] - session['actual_kwh']
         if excess <= 1e-9 or session['baseline_kwh'] <= 0:
             return None
-        return -excess, -excess * session['marginal_eur'] / session['baseline_kwh']
+        return key, -excess, -excess * session['marginal_eur'] / session['baseline_kwh']
 
     def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles, stored_kwh=0., stock_rate=None):
         """Book one interval; returns its amounts or None when the inputs are incomplete.
@@ -177,32 +186,59 @@ class SavingsModel:
                 self.content[key] = content
             amount[key + '_eur'] = cash(imported, exported, price_ct, feed_in_ct)
         total = sum(baseline.values())
-        if total > 0:
-            marginal = amount['full_eur'] - amount['rest_eur']
-            for key, energy in baseline.items():
-                self.sessions[key]['marginal_eur'] += marginal * energy / total
+        marginal = amount['full_eur'] - amount['rest_eur']
+        for key, energy in baseline.items():
+            share = marginal * energy / total if total > 0 else 0.
+            self.sessions[key]['marginal_eur'] += share
+            amount['vehicles'][key] = {'eur': share, 'kwh': energy}
         amount['car_baseline_kwh'] = total
         virtual = (self.content['full'] - before) if before is not None and self.content['full'] is not None else 0.
         if number(stock_rate) is not None and number(stored_kwh) is not None:
             amount['inventory_eur'] = (stored_kwh - virtual) * stock_rate
-        for energy, cost in credits:
+        for key, energy, cost in credits:
             amount['car_baseline_kwh'] += energy
             amount['full_eur'] += cost
+            entry = amount['vehicles'].setdefault(key, {'eur': 0., 'kwh': 0.})
+            entry['eur'] += cost
+            entry['kwh'] += energy
         return amount
 
 
 
-def report(total, car_actual_eur):
-    """Savings of a period from its booked amounts and the real vehicle cost.
+def entry(comparison, saving, estimated):
+    """One report row: costs without and with control, the saving and its share."""
+    return {'comparison_eur': comparison, 'actual_eur': comparison - saving, 'saving_eur': saving,
+            'percent': saving / comparison * 100 if comparison >= MIN_COMPARISON_EUR else None,
+            'estimated': estimated}
 
-    ``car_actual_eur`` is what the vehicles really cost in the ledger; the booked
-    ``inventory_eur`` values the difference between the real and the virtual battery's
-    content change.
+
+def report(total, costs, energy=None):
+    """Savings of a period from its booked amounts and the real consumer costs.
+
+    ``costs`` maps ledger consumers ('car', 'car/<id>') to what they really cost and
+    ``energy`` maps 'house' and 'heat' to their kWh. The booked ``inventory_eur`` values
+    the difference between the real and the virtual battery's content change.
+
+    The vehicles' comparison cost is the extra cost of charging them at once; the rest
+    of the comparison home belongs to house and heat pump, which share it and its
+    saving by their consumption.
     """
-    inventory_eur = total['inventory_eur']
-    overall = total['full_eur'] - total['actual_eur'] + inventory_eur
-    car = total['full_eur'] - total['rest_eur'] - car_actual_eur
-    return {'total_eur': overall, 'car_eur': car, 'other_eur': overall - car,
-            'comparison_eur': total['full_eur'], 'actual_eur': total['actual_eur'] - inventory_eur,
+    energy = energy or {}
+    estimated = total['estimated_seconds'] > 0
+    actual = total['actual_eur'] - total['inventory_eur']
+    overall = entry(total['full_eur'], total['full_eur'] - actual, estimated)
+    vehicles = total.get('vehicles') or {}
+    car_comparison = total['full_eur'] - total['rest_eur']
+    car = entry(car_comparison, car_comparison - (costs.get('car') or 0.), estimated)
+    other = entry(total['rest_eur'], overall['saving_eur'] - car['saving_eur'], estimated)
+    consumers = {'car': car}
+    for key, value in vehicles.items():
+        if key != 'car':
+            consumers[key] = entry(value['eur'], value['eur'] - (costs.get(key) or 0.), estimated)
+    used = {key: max(0., energy.get(key) or 0.) for key in ('house', 'heat')}
+    for key, kwh in used.items():
+        share = kwh / sum(used.values()) if sum(used.values()) > 0 else (1. if key == 'house' else 0.)
+        consumers[key] = entry(other['comparison_eur'] * share, other['saving_eur'] * share, estimated)
+    return {**overall, 'car_eur': car['saving_eur'], 'other_eur': other['saving_eur'],
             'car_actual_kwh': total['car_actual_kwh'], 'car_baseline_kwh': total['car_baseline_kwh'],
-            'estimated': total['estimated_seconds'] > 0, 'seconds': total['seconds']}
+            'seconds': total['seconds'], 'consumers': consumers}

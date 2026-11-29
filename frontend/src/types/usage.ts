@@ -140,21 +140,28 @@ export interface PvForecast {
   readonly points?: readonly { readonly time: string; readonly end: string; readonly w?: number }[]
 }
 
-/** Savings against a comparison home without EOS Energiezentrale (savings.py). */
-export interface SavingsAmount {
-  readonly total_eur: number
-  readonly car_eur: number
-  readonly other_eur: number
+/** Costs without and with control and the saving of one consumer or the whole home (savings.py). */
+export interface SavingsEntry {
   readonly comparison_eur: number
   readonly actual_eur: number
+  readonly saving_eur: number
+  /** Saving in percent of the cost without control; null when that cost is too small to compare. */
+  readonly percent: number | null
+  readonly estimated: boolean
+}
+
+export interface SavingsTotal extends SavingsEntry {
+  readonly car_eur: number
+  readonly other_eur: number
   readonly car_actual_kwh: number
   readonly car_baseline_kwh: number
-  readonly estimated: boolean
   readonly seconds: number
 }
 
-export interface Savings extends SavingsAmount {
-  readonly bins?: readonly (SavingsAmount & { readonly time: string })[]
+/** Savings of the whole home, per consumer ('house', 'heat', 'car', 'car/<id>') and per chart bin. */
+export interface Savings extends SavingsTotal {
+  readonly consumers?: Readonly<Record<string, SavingsEntry>>
+  readonly bins?: readonly (SavingsTotal & { readonly time: string })[]
 }
 
 export interface Report {

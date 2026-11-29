@@ -1251,7 +1251,7 @@ Alle Auswertungen sind gleich aufgebaut. Oben wechseln Chips zwischen PV-Erzeugu
 - **Preise & Kosten:** Bei Verbrauchern und der Gesamtbilanz zeigen das Preisfeld im Kopf und die Überschrift über der Aufschlüsselung den energiegewichteten Durchschnittspreis aus allen Quellen (PV, Speicher und Netz) für den gewählten Zeitraum. Grundlage sind die bekannten Energiekosten geteilt durch die zugehörige bewertete Energiemenge; Schätzungen tragen `≈`, ohne Preisgrundlage steht `—`. Grundpreis und Einspeisevergütung gehören nicht zu diesem Energiepreis. Die Zeilen zeigen Netzbezug, PV direkt (zum PV-Kostenansatz) sowie den Speicherstrom getrennt nach Herkunft seiner Ladung: PV-geladen (PV-Kostenansatz) und netzgeladen (Netzpreis beim Laden), jeweils einschließlich der Speicherverluste, und Summe. Der Speicher führt dafür mit, wie viel seines Inhalts aus PV bzw. dem Netz stammt, und gibt diese Anteile beim Entladen anteilig weiter. Speicherstrom ohne erfasste Herkunft, etwa aus der Zeit vor dieser Aufschlüsselung, steht als „Herkunft unbekannt“ mit dem Speicherpreis. Gesamtbilanz und Netz & Einspeisung enthalten zusätzlich den anteiligen Grundpreis und die Einspeisevergütung; Netz & Einspeisung zeigt den Saldo gegenüber dem Netz einschließlich Speicherladung aus dem Netz.
 - **Woher kam der Strom?** bzw. bei Netz & Einspeisung **Wohin ging der PV-Strom?** (direkt verbraucht, in den Speicher, eingespeist).
 - **Was auffällt:** Das Backend wählt beste und schwächste Zeitabschnitte, höchste Einspeisung und höchsten Bezug, Tagesdurchschnitte, Ladetage und die Ersparnis aus; die Gesamtbilanz verlinkt hier die einzelnen Verbraucher.
-- **Ersparnis durch die Energiezentrale** (nur Gesamtbilanz): geschätzte Ersparnis gegenüber einem Haus mit gleichem Verbrauch, gleicher PV-Erzeugung und gleichen Preisen, aber ohne Steuerung. Anders als die Kennzahl „Ersparnis gegenüber reinem Netzbezug“ vergleicht sie mit einer PV-Anlage samt gleich großem Akku, die einfach nach Eigenverbrauch arbeitet. Siehe [Ersparnis durch die Energiezentrale](#ersparnis-durch-die-energiezentrale).
+- **Ersparnis durch die Energiezentrale:** geschätzte Ersparnis in € und % gegenüber einem Haus mit gleichem Verbrauch, gleicher PV-Erzeugung und gleichen Preisen, aber ohne Steuerung, mit Kosten ohne und mit Steuerung. Die Gesamtbilanz, PV-Erzeugung und Netz & Einspeisung zeigen das ganze Haus (die Gesamtbilanz zusätzlich aufgeteilt auf Auto und übrige Verbraucher), Auto und jedes Fahrzeug ihren eigenen Wert, Haus und Wärmepumpe ihren Anteil. Anders als die Kennzahl „Ersparnis gegenüber reinem Netzbezug“ vergleicht sie mit einer PV-Anlage samt gleich großem Akku, die einfach nach Eigenverbrauch arbeitet. Siehe [Ersparnis durch die Energiezentrale](#ersparnis-durch-die-energiezentrale).
 - Auf schmalen Bildschirmen sind Preise, Herkunft, Ersparnis und „Was auffällt“ zunächst eingeklappt.
 
 Die neue lokale Bilanz speichert Stundenaggregate dauerhaft in
@@ -1305,7 +1305,13 @@ Bilanz, das Ergebnis wird stündlich gespeichert:
 - **Aufteilung:** Der Anteil **Auto** ist der Unterschied zwischen den Mehrkosten des sofort
   ladenden Autos im Vergleichshaus und den tatsächlichen Autokosten der Bilanz. Der Rest der
   Gesamtersparnis entfällt auf die **übrigen Verbraucher** (Speichersteuerung, Netzladen,
-  Einspeisung). Beide Teile ergeben zusammen immer die Gesamtersparnis.
+  Einspeisung). Beide Teile ergeben zusammen immer die Gesamtersparnis. Bei mehreren
+  Fahrzeugen hat jedes seinen eigenen Wert. Haus und Wärmepumpe teilen sich die Ersparnis
+  der übrigen Verbraucher und deren Vergleichskosten nach ihrem Verbrauch.
+- **Prozent:** Ersparnis geteilt durch die Kosten ohne Steuerung. Sind diese Kosten kleiner
+  als 1 ct, etwa weil das Vergleichshaus überwiegend einspeist, entfällt der Prozentwert.
+- **Übersicht:** Unter **Heute** zeigt die Kachel **Ersparnis** den Wert des laufenden Tages
+  in € und %; sie öffnet die Gesamtbilanz.
 
 Die Rechnung beginnt mit der ersten Bilanzierung nach dem Update; frühere Zeiträume haben
 keine Ersparnis. Der virtuelle Akku startet mit dem damaligen Inhalt des echten Akkus.

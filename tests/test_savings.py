@@ -58,9 +58,12 @@ def test_a_comparison_vehicle_charges_at_full_power_from_plug_in_to_its_target()
                            {'car': (12000, context)})
     assert cheap['car_baseline_kwh'] == 0 and cheap['actual_eur'] == pytest.approx(1.25)
     total = savings.add(savings.add(first, second), cheap)
-    result = savings.report(total, car_actual_eur=1.2)
+    result = savings.report(total, {'car': 1.2})
     assert result['car_eur'] == pytest.approx(12 * .3 - 1.2)
-    assert result['total_eur'] == pytest.approx(result['car_eur'] + result['other_eur'])
+    assert result['saving_eur'] == pytest.approx(result['car_eur'] + result['other_eur'])
+    car = result['consumers']['car']
+    assert car['comparison_eur'] == pytest.approx(3.6) and car['actual_eur'] == pytest.approx(1.2)
+    assert car['percent'] == pytest.approx((3.6 - 1.2) / 3.6 * 100)
 
 
 def test_a_vehicle_charged_less_than_the_comparison_gets_the_excess_credited_on_unplug():
@@ -92,8 +95,8 @@ def test_a_battery_ending_fuller_than_the_virtual_one_keeps_its_paid_energy():
                             WINDOW, {}, stored_kwh=2.7, stock_rate=.11)
     # The real battery gained 2.7 kWh, the virtual one lost 1 kWh: 3.7 kWh at the book rate.
     assert amount['inventory_eur'] == pytest.approx(3.7 * .11)
-    result = savings.report(amount, 0.)
-    assert result['total_eur'] == pytest.approx(amount['full_eur'] - amount['actual_eur'] + 3.7 * .11)
+    result = savings.report(amount, {})
+    assert result['saving_eur'] == pytest.approx(amount['full_eur'] - amount['actual_eur'] + 3.7 * .11)
 
 
 def test_incomplete_readings_book_nothing():
@@ -114,7 +117,11 @@ def test_the_ledger_reports_savings_and_keeps_the_comparison_across_restarts():
         state = ledger.savings.state()
         assert state['sessions']['car']['baseline_kwh'] > 0
         result = ledger.report({'period': 'day'}, NOW)['savings']
-        assert result['total_eur'] == pytest.approx(result['car_eur'] + result['other_eur'])
+        assert result['saving_eur'] == pytest.approx(result['car_eur'] + result['other_eur'])
+        assert set(result['consumers']) == {'car', 'house', 'heat'}
+        parts = sum(result['consumers'][key]['saving_eur'] for key in ('car', 'house', 'heat'))
+        assert parts == pytest.approx(result['saving_eur'])
+        assert 'consumers' not in result['bins'][0]
         # The comparison vehicle charged at once; reality has not charged yet.
         assert result['car_baseline_kwh'] > 0 and result['car_actual_kwh'] == 0
         assert result['bins'] and not result['estimated']
@@ -134,3 +141,22 @@ def test_a_session_ends_without_credit_when_reality_charged_as_much_or_the_vehic
     # A vehicle removed from the configuration ends its session and gets its excess credited.
     gone = model.interval({'solar': 0, 'grid': 0, 'house_total': 0}, 1, 30, 8, None, {})
     assert gone['car_baseline_kwh'] == pytest.approx(-4) and model.sessions == {}
+
+
+def test_house_and_heat_pump_share_the_other_saving_by_consumption_and_vehicles_get_their_own():
+    total = {**savings.empty(), 'actual_eur': 3., 'rest_eur': 4., 'full_eur': 7., 'seconds': 3600,
+             'vehicles': {'car/a': {'eur': 2., 'kwh': 8.}, 'car/b': {'eur': 1., 'kwh': 4.}}}
+    result = savings.report(total, {'car': 1.5, 'car/a': 1., 'car/b': .5}, {'house': 3., 'heat': 1.})
+    consumers = result['consumers']
+    assert result['saving_eur'] == pytest.approx(4.) and result['percent'] == pytest.approx(400 / 7)
+    assert consumers['car']['saving_eur'] == pytest.approx(1.5)
+    assert consumers['car/a']['saving_eur'] == pytest.approx(1.) and consumers['car/b']['percent'] == pytest.approx(50)
+    assert consumers['house']['saving_eur'] == pytest.approx(2.5 * .75)
+    assert consumers['heat']['comparison_eur'] == pytest.approx(1.)
+    assert consumers['house']['percent'] == consumers['heat']['percent'] == pytest.approx(62.5)
+
+
+def test_no_percentage_without_a_meaningful_comparison_cost():
+    total = {**savings.empty(), 'actual_eur': -2., 'rest_eur': -1., 'full_eur': -1.}
+    result = savings.report(total, {})
+    assert result['saving_eur'] == pytest.approx(1.) and result['percent'] is None
