@@ -88,6 +88,32 @@ describe('report pages', () => {
     expect(page.page.store.text.prices('house', data).rows.some(row => row.label.includes('2026-11-'))).toBe(false)
   })
 
+  it.each(['de', 'en'] as const)('show the savings of the backend on the total page only (%s)', async code => {
+    const messages = code === 'de' ? de : en
+    const savings = { total_eur: 3.5, car_eur: 2.25, other_eur: 1.25, comparison_eur: 10, actual_eur: 6.5,
+      car_actual_kwh: 12, car_baseline_kwh: 12, estimated: false, seconds: 86400, bins: [] }
+    const data = report({ period: 'month', date: '2026-11-01', end: '2026-12-01', savings,
+      consumers: { house: { total: amount(4, 1.2), bins: [] } } })
+    const page = open(() => data, { code })
+    page.page.show('total')
+    await flush()
+    const panel = page.text('#usage-savings')
+    expect(panel).toContain(messages['usage.savings'])
+    expect(panel).toContain(messages['usage.savings_car'])
+    expect(panel).toContain(code === 'de' ? '2,25' : '2.25')
+    expect(panel).toContain(code === 'de' ? '1,25' : '1.25')
+    expect(page.text('#usage-savings summary .tag')).toContain(code === 'de' ? '3,50' : '3.50')
+    page.page.show('house')
+    await flush()
+    expect(page.$('#usage-savings')).toBeNull()
+    reset()
+    const none = open(() => report({ period: 'month', date: '2026-11-01', end: '2026-12-01', savings: null,
+      consumers: { house: { total: amount(4, 1.2), bins: [] } } }), { code })
+    none.page.show('total')
+    await flush()
+    expect(none.$('#usage-savings')).toBeNull()
+  })
+
   it('show total consumption for every period from backend totals, without ledger rows as consumers', async () => {
     for (const period of ['day', 'month', 'year'] as const) {
       const stamp = period === 'day' ? '2026-02-01T00:00:00+00:00' : period === 'month' ? '2026-02-01' : '2026-02'

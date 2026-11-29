@@ -235,6 +235,23 @@ export function createUsageText(host: Host, zone: () => string | undefined, vehi
     }
   }
 
+  /** Savings against a home without control; the backend computes every amount. */
+  function savings(report: Report | null): PriceTable {
+    const value = report?.savings
+    if (!value) return { heading: null, rows: [], note: null }
+    const approx = value.estimated
+    const row = (label: string, amount: number, sum = false): PriceRow => ({ label, rate: '', value: moneyOr(amount, approx), sum })
+    return {
+      heading: t('usage.savings_heading', { comparison: moneyOr(value.comparison_eur, approx), actual: moneyOr(value.actual_eur, approx) }),
+      rows: [
+        row(t('usage.savings_car'), value.car_eur),
+        row(t('usage.savings_other'), value.other_eur),
+        row(t('usage.savings_total'), value.total_eur, true),
+      ],
+      note: t('usage.savings_note'),
+    }
+  }
+
   function prices(key: string, report: Report | null): PriceTable {
     const view = report?.views?.[key]
     const balance = report?.balance ?? null
@@ -365,7 +382,7 @@ export function createUsageText(host: Host, zone: () => string | undefined, vehi
 
   return {
     format, money, energy, energyOr, moneyOr, costValue, costWithPrice, averageCostLabel, feedInMoney, price, percent,
-    name, navName, sourceBar, binLabel, fact, figures, prices, mix, quality, dayBalance,
+    name, navName, sourceBar, binLabel, fact, figures, prices, mix, quality, dayBalance, savings,
   }
 }
 
