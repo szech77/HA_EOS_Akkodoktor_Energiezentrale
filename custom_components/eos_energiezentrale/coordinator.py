@@ -124,7 +124,7 @@ class EnergyCoordinator(DataUpdateCoordinator):
             result = self.app.snapshot(now)
             try:
                 ledger = self._accounting()
-                ledger.observe(result["live"], result.get("vehicles", []))
+                ledger.observe(result["live"], result.get("vehicles", []), self._savings_context(result))
                 consumers = ['house'] + (['heat'] if result.get('features', {}).get('heat') else []) + (['car'] if result.get('features', {}).get('car') else [])
                 result["accounting"] = current_day_values(ledger.report({"period":"day"}, now), self.day_historical, consumers)
                 local = self.app.history.read(now)
@@ -586,6 +586,17 @@ class EnergyCoordinator(DataUpdateCoordinator):
             self._schedule_goal_sync()
             self.report_success(area)
             self.async_set_updated_data(result)
+
+    def _savings_context(self, result):
+        """Battery limits and the single vehicle's goal for the savings comparison."""
+        options, daily = self.app.config.options, getattr(self.app.config, "daily", {}) or {}
+        limits = result.get("charge_limits") if isinstance(result.get("charge_limits"), dict) else {}
+        live = result.get("live") if isinstance(result.get("live"), dict) else {}
+        return {"battery": {"min_soc": daily.get("battery_min_soc"), "max_soc": daily.get("battery_max_soc"),
+                            "charge_w": options.get("battery_charge_w"), "discharge_w": options.get("battery_discharge_w")},
+                "vehicle": {"connected": live.get("car_connected"), "soc": live.get("car_soc"),
+                            "target_soc": result.get("charge_target_soc"), "capacity_wh": limits.get("capacity_wh"),
+                            "efficiency": limits.get("efficiency"), "max_power_w": live.get("max_charge_power_w")}}
 
     def _accounting(self):
         if self.accounting is None:

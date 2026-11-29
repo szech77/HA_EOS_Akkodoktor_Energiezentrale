@@ -140,6 +140,23 @@ export interface PvForecast {
   readonly points?: readonly { readonly time: string; readonly end: string; readonly w?: number }[]
 }
 
+/** Savings against a comparison home without EOS Energiezentrale (savings.py). */
+export interface SavingsAmount {
+  readonly total_eur: number
+  readonly car_eur: number
+  readonly other_eur: number
+  readonly comparison_eur: number
+  readonly actual_eur: number
+  readonly car_actual_kwh: number
+  readonly car_baseline_kwh: number
+  readonly estimated: boolean
+  readonly seconds: number
+}
+
+export interface Savings extends SavingsAmount {
+  readonly bins?: readonly (SavingsAmount & { readonly time: string })[]
+}
+
 export interface Report {
   readonly date: string
   readonly end: string
@@ -154,6 +171,7 @@ export interface Report {
   readonly historical_error?: boolean
   readonly reconstructed?: boolean
   readonly started?: string | null
+  readonly savings?: Savings | null
 }
 
 export interface BasePrice {

@@ -18,6 +18,7 @@ from .source_estimates import estimate_sources
 from .base_prices import checked_history, fixed_grid_price, reprice_grid
 from . import grid_inventory
 from .efficiency_curves import CurveError, checked_curves, efficiency, summary
+from . import savings
 
 _LOGGER = logging.getLogger(__name__)
 # Why the accounting uses constant EOS efficiencies or the battery curve without inverter.
@@ -109,10 +110,13 @@ class Accounting:
         self.pv_error = None
         self.pv_failure_details = {}
         self.last_pv_attempt = None
+        # Battery limits and vehicle goals of the comparison home, set with each observation.
+        self.savings_context = {}
         with closing(self.connect()) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS energy (hour INTEGER, day TEXT, consumer TEXT, payload TEXT NOT NULL, PRIMARY KEY(hour,day,consumer))")
             db.execute("CREATE INDEX IF NOT EXISTS energy_day ON energy(day)")
+            db.execute("CREATE TABLE IF NOT EXISTS savings (hour INTEGER, day TEXT, payload TEXT NOT NULL, PRIMARY KEY(hour,day))")
             rows = dict(db.execute("SELECT key,value FROM meta"))
         raw = json.loads(rows.get("settings", "{}"))
         raw = raw if isinstance(raw, dict) else {}
@@ -134,6 +138,7 @@ class Accounting:
         self.restored=self.previous is not None
         self.last_rate=json.loads(rows.get('last_rate','null'))
         self.cached_effective=stored_effective(json.loads(rows.get('effective','null')))
+        self.savings=savings.SavingsModel(json.loads(rows.get('savings','null')))
 
     def connect(self):
         return sqlite3.connect(self.path)
@@ -318,7 +323,7 @@ class Accounting:
         if estimated: self.stock['estimated']=energy
 
     def _persist(self,db,now,sample):
-        values={'stock':self.stock,'previous':{'at':now.isoformat(),'row':sample},
+        values={'stock':self.stock,'previous':{'at':now.isoformat(),'row':sample},'savings':self.savings.state(),
                 'initial_pv_valued':self.initial_pv_valued,'last_rate':getattr(self,'last_rate',None),
                 'effective':self.effective()}
         for key,value in values.items():
@@ -326,7 +331,14 @@ class Accounting:
         if self.started is not None:
             db.execute("INSERT OR REPLACE INTO meta VALUES ('started',?)",(self.started,))
 
-    def observe(self, live, vehicles=()):
+    def observe(self, live, vehicles=(), context=None):
+        """Book the interval since the previous observation.
+
+        ``context`` carries the battery limits and the single vehicle's goal for the
+        savings comparison; without it the comparison home has no battery limits.
+        """
+        if context is not None:
+            self.savings_context=context
         now=instant(live.get('time'))
         if now is None or (self.previous is not None and now<=self.previous[0]): return
         # The AC balance defines consumption and its split; raw readings are the fallback.
@@ -339,7 +351,8 @@ class Accounting:
         if balance.get('estimated'): sample['estimated']=True
         effective=self.effective()
         previous=self.previous
-        backup=deepcopy((self.stock,self.last_rate,self.initial_pv_valued,self.started,self.reconcile,self.restored))
+        backup=deepcopy((self.stock,self.last_rate,self.initial_pv_valued,self.started,self.reconcile,self.restored,
+                         self.savings.state()))
         try:
             with closing(self.connect()) as db, db:
                 if previous is None:
@@ -372,8 +385,12 @@ class Accounting:
                             row['time']=cursor.isoformat()
                             if effective is not None and self.settings['efficiency_source']=='eos' and self.eos_battery is None:
                                 row['estimated']=True
+                            stocked=self.stock['kwh'] if self.stock is not None else None
+                            rate=known_rate(self.stock)
                             amounts=self.allocate(row,(end-cursor).total_seconds()/3600000,effective)
                             day=cursor.astimezone(self.zone).date().isoformat()
+                            stored=(self.stock['kwh']-stocked) if stocked is not None and self.stock is not None else None
+                            self.book_savings(db,row,(end-cursor).total_seconds()/3600,effective,vehicles,stored,rate,hour,day)
                             for consumer,amount in amounts.items():
                                 old=db.execute('SELECT payload FROM energy WHERE hour=? AND day=? AND consumer=?',(hour,day,consumer)).fetchone()
                                 total=json.loads(old[0]) if old else empty()
@@ -385,10 +402,55 @@ class Accounting:
                             self.reconcile_stock(sample,effective)
                 self._persist(db,now,sample)
         except Exception:
-            (self.stock,self.last_rate,self.initial_pv_valued,self.started,self.reconcile,self.restored)=backup
+            (self.stock,self.last_rate,self.initial_pv_valued,self.started,self.reconcile,self.restored,state)=backup
+            self.savings=savings.SavingsModel(state)
             raise
         self.previous=(now,sample)
         self.restored=False
+
+    def vehicle_contexts(self, row, vehicles):
+        """Charging power and goal of each vehicle in this interval, keyed like the ledger."""
+        consumers=row.get('consumers',{})
+        result={}
+        for vehicle in vehicles or ():
+            key='car/'+str(vehicle.get('id'))
+            if key not in consumers: continue
+            live=vehicle.get('live') if isinstance(vehicle.get('live'),dict) else {}
+            limits=vehicle.get('charge_limits') if isinstance(vehicle.get('charge_limits'),dict) else {}
+            result[key]=(number(consumers.get(key)),{'connected':live.get('car_connected'),'soc':live.get('car_soc'),
+                'target_soc':vehicle.get('charge_target_soc'),'capacity_wh':limits.get('capacity_wh'),
+                'efficiency':limits.get('efficiency'),'max_power_w':live.get('max_charge_power_w')})
+        if not result and 'car' in consumers and number(consumers.get('car')) is not None:
+            result['car']=(number(consumers.get('car')),dict(self.savings_context.get('vehicle') or {}))
+        return result
+
+    def book_savings(self,db,row,hours,effective,vehicles,stored,rate,hour,day):
+        window=savings.battery_window(effective,self.savings_context.get('battery'))
+        amount=self.savings.interval(row,hours,self.grid_price(row),self.pv_price(row.get('time')),window,
+                                     self.vehicle_contexts(row,vehicles),stored,rate)
+        if amount is None: return
+        old=db.execute('SELECT payload FROM savings WHERE hour=? AND day=?',(hour,day)).fetchone()
+        total=savings.add(json.loads(old[0]) if old else savings.empty(),amount)
+        db.execute('INSERT OR REPLACE INTO savings VALUES (?,?,?)',(hour,day,json.dumps(total)))
+
+    def savings_report(self, start, end, period, consumers):
+        """Savings of the report period, in total and per chart bin."""
+        first=int(datetime.combine(start,time(),self.zone).timestamp())//3600*3600-MAX_GAP_SECONDS
+        last=int(datetime.combine(end,time(),self.zone).timestamp())+MAX_GAP_SECONDS
+        with closing(self.connect()) as db:
+            rows=db.execute('SELECT hour,day,payload FROM savings WHERE hour>=? AND hour<? AND day>=? AND day<? ORDER BY hour',
+                            (first,last,start.isoformat(),end.isoformat())).fetchall()
+        if not rows:
+            return None
+        total,bins=savings.empty(),{}
+        for hour,day,payload in rows:
+            key=datetime.fromtimestamp(hour,timezone.utc).isoformat() if period=='day' else day if period=='month' else day[:7]
+            savings.add(total,json.loads(payload))
+            savings.add(bins.setdefault(key,savings.empty()),json.loads(payload))
+        car=consumers.get('car',{})
+        car_bins={row['time']:row.get('cost_eur',0.) for row in car.get('bins',[])}
+        return {**savings.report(total,car.get('total',{}).get('cost_eur',0.)),
+                'bins':[{'time':key,**savings.report(value,car_bins.get(key,0.))} for key,value in sorted(bins.items())]}
 
     def grid_price(self, row):
         stamp = instant(row.get('time'))
@@ -602,4 +664,5 @@ class Accounting:
                 "base_days":base_days,"base_start":first.isoformat(),
                 "started":self.started,"settings":self.settings,"effective":self.effective(),
                 "efficiency_curves":summary(self.effective()),"efficiency_curves_reason":self.curves_reason_view(),
-                "eos_error":self.eos_error,"pv_tariff":self.pv_tariff,"pv_price_ct":self.pv_price(now.isoformat()),"pv_error":self.pv_error,"stock":self.stock,"method":"proportional"}
+                "eos_error":self.eos_error,"pv_tariff":self.pv_tariff,"pv_price_ct":self.pv_price(now.isoformat()),"pv_error":self.pv_error,"stock":self.stock,"method":"proportional",
+                "savings":self.savings_report(start,end,period,consumers)}

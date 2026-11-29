@@ -94,6 +94,11 @@ const prices = computed(() => text.prices(key.value, report.value))
 const mix = computed(() => text.mix(key.value, report.value))
 const facts = computed(() => (view.value?.facts ?? []).map(fact => text.fact(fact)))
 const vehicles = computed(() => (key.value === 'car' && store.vehicles().length > 1 ? store.vehicles() : []))
+const savings = computed(() => (key.value === 'total' ? text.savings(report.value) : null))
+const savingsTag = computed(() => {
+  const value = report.value?.savings
+  return value ? text.moneyOr(value.total_eur, value.estimated) : ''
+})
 
 function choose(group: BinGroup) {
   if (period.value !== 'day') store.drill(group.date)
@@ -185,6 +190,16 @@ function centerChip() {
         </div>
       </details>
     </div>
+    <details v-if="savings?.rows.length" id="usage-savings" class="plan-panel acc" :open="open">
+      <summary><h2>{{ t('usage.savings') }}</h2><span class="tag accent">{{ savingsTag }}</span></summary>
+      <div>
+        <p class="ph">{{ savings.heading }}</p>
+        <div v-for="(row, index) in savings.rows" :key="index" class="prow" :class="{ sum: row.sum }">
+          <span>{{ row.label }}</span><span class="num dim">{{ row.rate }}</span><span class="num">{{ row.value }}</span>
+        </div>
+        <p class="footnote">{{ savings.note }}</p>
+      </div>
+    </details>
     <details class="plan-panel acc" :open="open">
       <summary><h2>{{ t('usage.facts') }}</h2></summary>
       <div class="list">

@@ -1251,7 +1251,8 @@ Alle Auswertungen sind gleich aufgebaut. Oben wechseln Chips zwischen PV-Erzeugu
 - **Preise & Kosten:** Bei Verbrauchern und der Gesamtbilanz zeigen das Preisfeld im Kopf und die Überschrift über der Aufschlüsselung den energiegewichteten Durchschnittspreis aus allen Quellen (PV, Speicher und Netz) für den gewählten Zeitraum. Grundlage sind die bekannten Energiekosten geteilt durch die zugehörige bewertete Energiemenge; Schätzungen tragen `≈`, ohne Preisgrundlage steht `—`. Grundpreis und Einspeisevergütung gehören nicht zu diesem Energiepreis. Die Zeilen zeigen Netzbezug, PV direkt (zum PV-Kostenansatz) sowie den Speicherstrom getrennt nach Herkunft seiner Ladung: PV-geladen (PV-Kostenansatz) und netzgeladen (Netzpreis beim Laden), jeweils einschließlich der Speicherverluste, und Summe. Der Speicher führt dafür mit, wie viel seines Inhalts aus PV bzw. dem Netz stammt, und gibt diese Anteile beim Entladen anteilig weiter. Speicherstrom ohne erfasste Herkunft, etwa aus der Zeit vor dieser Aufschlüsselung, steht als „Herkunft unbekannt“ mit dem Speicherpreis. Gesamtbilanz und Netz & Einspeisung enthalten zusätzlich den anteiligen Grundpreis und die Einspeisevergütung; Netz & Einspeisung zeigt den Saldo gegenüber dem Netz einschließlich Speicherladung aus dem Netz.
 - **Woher kam der Strom?** bzw. bei Netz & Einspeisung **Wohin ging der PV-Strom?** (direkt verbraucht, in den Speicher, eingespeist).
 - **Was auffällt:** Das Backend wählt beste und schwächste Zeitabschnitte, höchste Einspeisung und höchsten Bezug, Tagesdurchschnitte, Ladetage und die Ersparnis aus; die Gesamtbilanz verlinkt hier die einzelnen Verbraucher.
-- Auf schmalen Bildschirmen sind Preise, Herkunft und „Was auffällt“ zunächst eingeklappt.
+- **Ersparnis durch die Energiezentrale** (nur Gesamtbilanz): geschätzte Ersparnis gegenüber einem Haus mit gleichem Verbrauch, gleicher PV-Erzeugung und gleichen Preisen, aber ohne Steuerung. Anders als die Kennzahl „Ersparnis gegenüber reinem Netzbezug“ vergleicht sie mit einer PV-Anlage samt gleich großem Akku, die einfach nach Eigenverbrauch arbeitet. Siehe [Ersparnis durch die Energiezentrale](#ersparnis-durch-die-energiezentrale).
+- Auf schmalen Bildschirmen sind Preise, Herkunft, Ersparnis und „Was auffällt“ zunächst eingeklappt.
 
 Die neue lokale Bilanz speichert Stundenaggregate dauerhaft in
 `.storage/eos_energiezentrale/<entry_id>/accounting.sqlite3` und ist unabhängig vom
@@ -1277,6 +1278,41 @@ neu bewertet. Noch unbewertete Akkuanteile erhalten in der Berichtskopie eine
 gekennzeichnete Näherung zum verfügbaren Akkupreis, ohne die ursprünglichen
 Datenbankeinträge zu überschreiben.
 Die Datenbankabfragen laufen außerhalb der Gerätesteuerung und sind zeitlich begrenzt.
+
+### Ersparnis durch die Energiezentrale
+
+Die Gesamtbilanz schätzt, was die Energiezentrale im gewählten Zeitraum gespart hat. Verglichen
+wird mit einem nachgerechneten Haus mit demselben Verbrauch, derselben PV-Erzeugung und
+denselben Preisen, aber ohne Steuerung. Gerechnet wird in jedem Fünf-Minuten-Abschnitt der
+Bilanz, das Ergebnis wird stündlich gespeichert:
+
+- **Vergleichshaus:** PV versorgt zuerst die Verbraucher. Der Überschuss lädt einen virtuellen
+  Akku mit derselben Kapazität, denselben Wirkungsgraden, denselben Leistungsgrenzen und
+  demselben SoC-Bereich wie der echte; der Rest wird eingespeist. Fehlt Leistung, liefert der
+  virtuelle Akku bis zum Mindest-SoC, danach das Netz. Er lädt nie aus dem Netz, speist nie aus
+  dem Akku ein und kennt keine Preise. Er enthält also nur PV-Überschuss, dessen Wert die
+  entgangene Einspeisevergütung ist.
+- **Kosten** sind in beiden Fällen Netzbezug × Strompreis − Einspeisung × Vergütung. Die
+  Grundgebühr ist gleich und fällt heraus. Endet der echte Akku voller oder leerer als der
+  virtuelle, wird der Unterschied mit dem Buchpreis des Akkus bewertet. So erscheint
+  günstiges Netzladen nicht als Verlust an dem Tag, an dem geladen wurde.
+- **Auto:** Im Vergleichshaus lädt das Auto ab dem Anstecken mit voller Leistung, bis die
+  Energie für den Ziel-SoC geladen ist, mindestens aber so viel wie tatsächlich. Wird es
+  abgesteckt, bevor es tatsächlich so viel bekommen hat, wird der Überschuss zu seinen
+  durchschnittlichen Kosten gutgeschrieben. Beide Häuser laden also dieselbe Energie. Ohne
+  bekannten SoC, bekanntes Ziel oder bestätigt angestecktes Fahrzeug lädt das Vergleichsauto
+  nur die tatsächlich geladene Energie, dafür sofort mit voller Leistung.
+- **Aufteilung:** Der Anteil **Auto** ist der Unterschied zwischen den Mehrkosten des sofort
+  ladenden Autos im Vergleichshaus und den tatsächlichen Autokosten der Bilanz. Der Rest der
+  Gesamtersparnis entfällt auf die **übrigen Verbraucher** (Speichersteuerung, Netzladen,
+  Einspeisung). Beide Teile ergeben zusammen immer die Gesamtersparnis.
+
+Die Rechnung beginnt mit der ersten Bilanzierung nach dem Update; frühere Zeiträume haben
+keine Ersparnis. Der virtuelle Akku startet mit dem damaligen Inhalt des echten Akkus.
+Abschnitte mit angenäherten Messwerten kennzeichnet die Anzeige mit **≈**. Was die
+Energiezentrale durch Verschieben der Wärmepumpe spart, ist nicht enthalten: Deren
+Verbrauch fließt im Vergleichshaus zu denselben Zeiten ein. Akkuverschleiß und eine
+Einspeisebegrenzung werden nicht berücksichtigt.
 
 ### Einstellungen zur Bilanzierung
 

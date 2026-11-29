@@ -7,7 +7,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Keine.
+- Die Gesamtbilanz zeigt die geschätzte Ersparnis durch die Energiezentrale. Verglichen wird mit einem nachgerechneten Haus mit gleichem Verbrauch, gleicher PV-Erzeugung und gleichen Preisen, aber ohne Steuerung: PV versorgt zuerst die Verbraucher, der Überschuss lädt einen gleich großen virtuellen Akku, der nie aus dem Netz lädt, und das Auto lädt ab dem Anstecken sofort mit voller Leistung bis zum Ziel-SoC. Die Ersparnis erscheint gesamt sowie aufgeteilt auf das Auto und die übrigen Verbraucher, für Tag, Monat und Jahr. Sie wird ab dem Update in der vorhandenen Bilanzdatenbank erfasst.
 
 ### Bugfixes
 
