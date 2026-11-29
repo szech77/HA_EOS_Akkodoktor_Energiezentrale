@@ -309,6 +309,10 @@ def test_stale_power_during_a_session_is_invalid_but_an_idle_connector_draws_not
                 box.server.watts_at-=121
             state=await asyncio.to_thread(read,box)
             assert state.watts is None
+            # Missing power while charging becomes a notice only once it lasts.
+            assert state.status=='charging' and not box.telemetry_status
+            box._read_grace.since={key:value-timedelta(seconds=31) for key,value in box._read_grace.since.items()}
+            await asyncio.to_thread(read,box)
             assert any(row['code']=='plugin_measurements_incomplete' for row in box.telemetry_status)
             await cp.status('Faulted',connector=0,error='OtherError')
             assert (await asyncio.to_thread(read,box)).status=='error'

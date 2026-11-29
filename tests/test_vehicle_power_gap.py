@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import WallboxReading
-from custom_components.eos_energiezentrale.energy.controller import VEHICLE_POWER_GAP_S
+from custom_components.eos_energiezentrale.energy.controller import READ_HOLD_S, VEHICLE_POWER_GAP_S
 from custom_components.eos_energiezentrale.energy.settings import daily_settings
 from custom_components.eos_energiezentrale.energy.status import view_state
 from test_energy import NOW
@@ -78,10 +78,12 @@ def test_one_missing_power_reading_keeps_the_eos_goal_and_the_plan(case):
 def test_a_lasting_power_gap_still_marks_the_vehicle_not_ready(case):
     charging = plan_charging(case)
     missing = replace(charging, watts=None)
-    for seconds in (145, 200, 145 + VEHICLE_POWER_GAP_S):
+    # The first READ_HOLD_S hold the last reading; the power gap starts afterwards.
+    start = 140 + READ_HOLD_S + 1
+    for seconds in (145, start, 200, start + VEHICLE_POWER_GAP_S):
         tick(case, seconds, missing)
     case.eos.set_vehicle_goal.assert_not_called()
-    view = tick(case, 145 + VEHICLE_POWER_GAP_S + 10, missing)
+    view = tick(case, start + VEHICLE_POWER_GAP_S + 10, missing)
     case.eos.set_vehicle_goal.assert_called_once_with('ev1', 0, None)
     assert view['vehicle_limits']['confirmed'] is False or view['vehicle_limits']['profile'][-1] is False
 

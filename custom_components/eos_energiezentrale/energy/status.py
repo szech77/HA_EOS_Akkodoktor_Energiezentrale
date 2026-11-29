@@ -81,10 +81,11 @@ class TransientGrace:
         self.since = {}
         self.shown = set()
 
-    def visible(self, key, details, now):
+    def visible(self, key, details, now, brief=None):
+        """``brief`` overrides whether ``details`` describe a short problem."""
         if key in self.shown:
             return True
-        if not transient_failure(details):
+        if not (transient_failure(details) if brief is None else brief):
             self.since.pop(key, None)
             self.shown.add(key)
             return True
