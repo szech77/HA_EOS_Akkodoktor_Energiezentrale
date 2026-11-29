@@ -2176,6 +2176,49 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(app.connection_pause)
             self.assertNotIn("control_resume", app.errors)
 
+    async def test_a_storage_command_briefly_lacking_its_confirmation_keeps_control_on(self):
+        from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
+        from custom_components.eos_energiezentrale.energy.controller import COMMAND_RETRY_S
+        ha = Mock()
+        app = Controller(ha,Configuration(dict(DEFAULTS),ha,self.directory))
+        app.set_armed(True)
+        app.owned = True
+        app.release = Mock()
+        command = Mock(side_effect=ModbusError("late", reason="readback_mismatch"))
+        app.tick = Mock(side_effect=lambda now, clock: app.battery_call(command))
+        coordinator = EnergyCoordinator(self.hass,self.entry,app)
+        clock = Mock(return_value=0.0)
+        with patch("custom_components.eos_energiezentrale.coordinator.monotonic", clock):
+            for second in (0.0, 5.0, COMMAND_RETRY_S - 1):
+                clock.return_value = second
+                result = await coordinator._async_update_data()
+                # Sent again next cycle: control stays on, no notice, nothing released.
+                self.assertTrue(result["armed"])
+                self.assertNotIn("runtime", app.errors)
+                app.release.assert_not_called()
+            # Confirmed late: the retry ends without a trace.
+            command.side_effect = None
+            clock.return_value = float(COMMAND_RETRY_S)
+            await coordinator._async_update_data()
+            self.assertIsNone(app.command_retry_since)
+            # A lasting failure switches control off as before.
+            command.side_effect = ModbusError("late", reason="readback_mismatch")
+            for second in (100.0, 100.0 + COMMAND_RETRY_S):
+                clock.return_value = second
+                result = await coordinator._async_update_data()
+            self.assertFalse(result["armed"])
+            self.assertIn("runtime", app.errors)
+            app.release.assert_called_once()
+            # A refusal or a failure outside the storage command is not retried.
+            for failure, call in ((ModbusError("no", exception_code=3, reason="rejected"), True),
+                                  (TimeoutError("read"), False)):
+                app.set_armed(True)
+                command.side_effect = failure
+                app.tick.side_effect = (lambda now, clock: app.battery_call(command)) if call else failure
+                clock.return_value += 5
+                result = await coordinator._async_update_data()
+                self.assertFalse(result["armed"])
+
     async def test_a_long_outage_or_a_refused_command_still_switches_control_off(self):
         from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
         from custom_components.eos_energiezentrale.energy.controller import CONNECTION_GIVE_UP_S, CONNECTION_RETRY_S

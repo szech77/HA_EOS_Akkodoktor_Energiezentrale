@@ -142,14 +142,26 @@ def test_pv_variant_reads_an_inverter_without_battery_and_has_no_commands():
         assert all(address<37700 for function,_,address,_ in server.requests if function==3)
 
 
-def test_identity_is_read_once_per_connection():
+def identity_reads(server):
+    return sum(1 for _,_,address,_ in server.requests if address==30000)
+
+
+def test_identity_is_read_once_and_not_again_after_a_brief_reconnect():
     with huawei() as (driver,server,_):
         driver.read({},NOW)
         driver.read({},NOW)
-        assert sum(1 for _,_,address,_ in server.requests if address==30000)==1
+        assert identity_reads(server)==1
+        # A dropped request reconnects; an overloaded SDongle gets no extra identity requests.
         driver.client.close()
         driver.read({},NOW)
-        assert sum(1 for _,_,address,_ in server.requests if address==30000)==2
+        assert identity_reads(server)==1 and driver.client.opened==2
+        clock=huawei_modbus.monotonic()+huawei_modbus.IDENTITY_RECHECK_S
+        with patch.object(huawei_modbus,'monotonic',return_value=clock):
+            driver.read({},NOW)
+            assert identity_reads(server)==1  # The same connection stays verified.
+            driver.client.close()
+            driver.read({},NOW)
+        assert identity_reads(server)==2
 
 
 def test_new_connections_wait_before_the_first_request():
@@ -254,9 +266,35 @@ def test_lost_start_acknowledgement_stops_the_forcible_command():
 
 def test_unconfirmed_writes_are_not_successful():
     with huawei() as (driver,server,_):
+        driver.client.confirm_timeout,driver.client.confirm_interval=.3,.05
         server.ignore_writes=True
         with pytest.raises(ModbusError): driver.apply(BatteryCommand('limits',1000,1000),{})
         assert get32(server,47075)==5000
+
+
+def test_a_setting_the_sdongle_applies_late_is_still_confirmed():
+    with huawei() as (driver,server,_):
+        assert driver.client.confirm_timeout>=10 and driver.client.timeout>=10
+        driver.client.confirm_interval=.01
+        server.apply_after_reads=3
+        driver.apply(BatteryCommand('limits',3000,2000),{})
+        assert (get32(server,47075),get32(server,47077))==(3000,2000)
+
+
+def test_a_command_reuses_the_cycle_reading_and_cached_power_limits():
+    with huawei() as (driver,server,_):
+        driver.read({},NOW)
+        server.requests.clear()
+        driver.apply(BatteryCommand('limits',3000,2000),{})
+        driver.apply(BatteryCommand('limits',3000,2000),{})
+        read=[(address,count) for function,_,address,count in server.requests if function==3]
+        # Telemetry comes from the cycle's read; both limits arrive in one request, once.
+        assert read.count((37046,4))==1 and (37048,2) not in read
+        assert (37760,1) not in read and (37762,5) not in read
+        server.requests.clear()
+        driver.release({})
+        read=[(address,count) for function,_,address,count in server.requests if function==3]
+        assert (47075,4) in read and (37046,4) not in read
 
 
 def test_missing_battery_telemetry_blocks_commands():
@@ -269,6 +307,8 @@ def test_missing_battery_telemetry_blocks_commands():
 def test_power_limits_come_from_the_battery():
     with huawei() as (driver,server,_):
         assert driver.power_limits({})==(5000,4500)
+        put32(server,37048,4000)
+        assert driver.power_limits({})==(5000,4000)  # Read fresh; only commands reuse them.
         put32(server,37048,0)
         with pytest.raises(ModbusError): driver.power_limits({})
 

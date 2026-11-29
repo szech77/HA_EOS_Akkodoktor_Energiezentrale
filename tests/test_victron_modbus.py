@@ -165,7 +165,7 @@ def test_legacy_release_restores_signed_native_values_after_restart(firmware,cap
         assert not any(address in (840,2716) for _,_,address,_ in server.requests)
 
 
-def test_legacy_setpoint_requires_readback_and_stops_release_on_failure():
+def test_legacy_setpoint_requires_readback_and_stops_release_on_failure(immediate_notices):
     with gx(legacy_control_enabled=True) as (driver,server,_):
         server.registers.update({834:0x0349,2700:2000})
         server.ignore_writes=True
@@ -456,7 +456,7 @@ def test_a_gx_that_reports_a_written_value_with_delay_is_confirmed():
         assert not driver.telemetry_status
 
 
-def test_a_value_the_gx_never_reports_stops_control_with_the_reason():
+def test_a_value_the_gx_never_reports_stops_control_with_the_reason(immediate_notices):
     with gx() as (driver,server,_):
         server.ignore_writes=True
         with pytest.raises(ModbusError) as failure:driver.apply(command('grid_charge',2000,0),{})

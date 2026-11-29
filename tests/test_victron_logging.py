@@ -87,7 +87,7 @@ def test_modbus_operation_guards_are_logged_without_new_writes(operation,address
 
 
 @pytest.mark.parametrize('operation,address', [('apply',2705),('release',2716)])
-def test_modbus_write_confirmation_failure_identifies_register(operation,address,caplog):
+def test_modbus_write_confirmation_failure_identifies_register(operation,address,caplog,immediate_notices):
     with gx() as (driver,server,_):
         server.ignore_writes=True
         if operation=='release': server.registers[2717]=3000

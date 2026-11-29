@@ -372,6 +372,20 @@ class ControllerRequirements(unittest.TestCase):
         self.box.charge.assert_not_called()
         self.battery.apply.assert_not_called()
 
+    def test_a_storage_command_briefly_lacking_confirmation_keeps_control_on(self):
+        self.app.set_armed(True)
+        self.battery.apply.side_effect = self.battery.release.side_effect = TimeoutError("late answer")
+        with (patch("custom_components.eos_energiezentrale.energy.controller.datetime") as clock,
+              patch("custom_components.eos_energiezentrale.energy.controller.monotonic", return_value=0),
+              patch.object(self.app.stop_event, "wait", side_effect=lambda _: self.app.stop_event.set())):
+            clock.now.return_value = NOW
+            self.app.run()
+        # The next cycle sends the command again; control is neither paused nor switched off.
+        self.assertTrue(self.app.armed)
+        self.assertNotIn("runtime", self.app.errors)
+        self.assertIsNone(self.app.connection_pause)
+        self.assertEqual(self.app.command_retry_since, 0)
+
     def test_malformed_forecast_keeps_live_metering_available(self):
         self.eos.solution.return_value = {"start_solution_datetime": NOW.isoformat(),
                                           "interval_seconds": 900, "parameters": "invalid"}

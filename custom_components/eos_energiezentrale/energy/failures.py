@@ -57,6 +57,12 @@ _NETWORK_ERRNOS = frozenset(getattr(errno, name) for name in (
 GATEWAY_UNREACHABLE = frozenset({10, 11})
 
 
+def brief_device_failure(error):
+    """A device command that may have reached the device but lacked a timely answer:
+    a lost connection or a setting the device did not report back in time."""
+    return connection_lost(error) or getattr(error, 'reason', None) == 'readback_mismatch'
+
+
 def connection_lost(error):
     """True when a device or service could not be reached: timeout, refused or dropped
     connection, or a Modbus gateway that cannot reach its target device.

@@ -112,6 +112,18 @@ weiter, und `plugin_measurements_incomplete` für `car` erscheint erst, wenn die
 Leistung 30 Sekunden fehlt. Ändern sich dabei Status, Grenzen oder Phasen, oder
 fehlt die Leistung einer nicht ladenden Wallbox, wirkt das wie bisher sofort.
 
+Auch ein Speicherbefehl, der kurz keine Bestätigung erhält, beendet die Steuerung
+nicht sofort. Gemeint sind eine Zeitüberschreitung, eine abgebrochene Verbindung
+oder ein Gerät, das einen geschriebenen Wert nicht rechtzeitig zurückmeldet
+(`readback_mismatch`). Die Steuerung bleibt an, und der nächste Regelzyklus sendet
+den Befehl erneut und liest den Wert wieder zurück; ein verspätet übernommener Wert
+gilt dann als bestätigt (das Huawei-Plugin liest ihn sogar vor dem Schreiben und
+schreibt ihn dann nicht erneut). Gelingt das 30 Sekunden lang nicht,
+gilt wie bisher `runtime` bzw. `control_resume`. Ebenso erscheint
+`plugin_operation_failed` für einen solchen Fehler eines Plugin-Befehls, auch eines
+Wallbox-Befehls, erst nach 30 Sekunden; ein abgewiesener Befehl (Modbus-Ausnahme)
+oder eine ungültige Antwort sofort.
+
 Ist ein Gerät während der Steuerung nicht erreichbar (auch Modbus-Ausnahme 10 oder 11
 eines Gateways wie des Victron GX), erscheint statt `runtime`
 die Warnung `control_resume`: Die Steuerung ist pausiert und wird jede Minute
@@ -321,6 +333,17 @@ and nothing else changed: its last valid read stands in for up to 30 seconds, an
 `plugin_measurements_incomplete` for `car` appears only once the power has been
 missing for 30 seconds. A changed status, limit or phase count, or missing power
 of a wallbox that is not charging, still acts at once.
+
+A storage command that briefly lacks its confirmation does not end control at once
+either: a timeout, a dropped connection or a device that does not report a written
+value back in time (`readback_mismatch`). Control stays on and the next control
+cycle sends the command again and reads the value back; a value the device applied
+late is confirmed then (the Huawei plugin even reads it before writing and then does
+not write it again). If that does not succeed within 30
+seconds, `runtime` or `control_resume` applies as before. Likewise,
+`plugin_operation_failed` for such a failure of a plugin command, including a
+wallbox command, appears only after 30 seconds; a refused command (Modbus
+exception) or an invalid answer appears at once.
 
 Plugin reads are monitored independently of the selected HA measurement sources.
 Exceptions, suppressed partial failures, incomplete/invalid telemetry and missing

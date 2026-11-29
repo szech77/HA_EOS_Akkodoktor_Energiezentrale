@@ -92,29 +92,34 @@ class EnergyCoordinator(DataUpdateCoordinator):
             except DeviceNotReady as error:
                 self.app.errors["device_pending"] = error.entity
             except Exception as error:
-                self.app.errors.pop("device_pending", None)
-                # An unreachable device pauses control; it resumes on its own (Issue #33).
-                paused = controller and not self.closing and self.app.pause_for_connection(error, clock)
-                self.app.errors.pop("runtime" if paused else "control_resume", None)
-                self._sync_failure(self.app, "control_resume" if paused else "runtime", error)
-                entity = getattr(error, "entity", None)
-                self.app.last_failure = {
-                    "type": type(error).__name__,
-                    "step": getattr(self.app, "control_step", "unknown"),
-                    "at": datetime.now(timezone.utc).isoformat(),
-                    "entity": entity if isinstance(entity, str) and ENTITY.fullmatch(entity) else None}
-                self.app.armed = False
-                self.app.restore_pending = False
-                if not self.closing and not paused:
-                    try:
-                        self.app.remember_control(False)
-                    except Exception:
-                        pass  # Persistence failure is exposed by the controller.
-                if self.app.owned:
-                    try:
-                        self.app.release(self.app.ha.states(), datetime.now(timezone.utc))
-                    except Exception:
-                        self.app.errors["release"] = "Device release unconfirmed"
+                if controller and not self.closing and self.app.retry_command(error, clock):
+                    # A storage command that briefly lacked its confirmation is sent again
+                    # in the next cycle; control stays on.
+                    _LOGGER.debug("Storage command retried: %s", type(error).__name__)
+                else:
+                    self.app.errors.pop("device_pending", None)
+                    # An unreachable device pauses control; it resumes on its own (Issue #33).
+                    paused = controller and not self.closing and self.app.pause_for_connection(error, clock)
+                    self.app.errors.pop("runtime" if paused else "control_resume", None)
+                    self._sync_failure(self.app, "control_resume" if paused else "runtime", error)
+                    entity = getattr(error, "entity", None)
+                    self.app.last_failure = {
+                        "type": type(error).__name__,
+                        "step": getattr(self.app, "control_step", "unknown"),
+                        "at": datetime.now(timezone.utc).isoformat(),
+                        "entity": entity if isinstance(entity, str) and ENTITY.fullmatch(entity) else None}
+                    self.app.armed = False
+                    self.app.restore_pending = False
+                    if not self.closing and not paused:
+                        try:
+                            self.app.remember_control(False)
+                        except Exception:
+                            pass  # Persistence failure is exposed by the controller.
+                    if self.app.owned:
+                        try:
+                            self.app.release(self.app.ha.states(), datetime.now(timezone.utc))
+                        except Exception:
+                            self.app.errors["release"] = "Device release unconfirmed"
             now = datetime.now(timezone.utc)
             result = self.app.snapshot(now)
             try:

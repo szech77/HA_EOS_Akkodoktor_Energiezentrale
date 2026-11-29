@@ -525,10 +525,21 @@ Zähler meldet Einspeisung positiv; die Energiezentrale dreht das auf Bezug posi
 Der Hausverbrauch ist AC-Leistung plus Netzbezug. Ein Akku im Status „offline“ oder
 „Fehler“ liefert keinen SoC und keine Leistung. Ein offline gemeldeter oder nicht
 lesbarer Zähler blendet nur Netz und Haus aus. Fehlende Werte werden nie als 0
-ausgegeben. Vor dem ersten Abruf jeder Verbindung prüft das Plugin Modellname
-(`SUN2000…`), Nennleistung, Stringanzahl und für den Akku das Produktmodell
-LUNA2000 (47000). Nach dem Verbindungsaufbau wartet es eine Sekunde, weil der
-Wechselrichter vorher keine Anfragen beantwortet.
+ausgegeben. Vor dem ersten Abruf prüft das Plugin Modellname (`SUN2000…`),
+Nennleistung, Stringanzahl und für den Akku das Produktmodell LUNA2000 (47000).
+Bricht eine Verbindung ab, etwa nach einer Zeitüberschreitung, wiederholt es diese
+Prüfung nur, wenn die letzte mehr als 15 Minuten zurückliegt; so bekommt ein
+überlasteter SDongle keine zusätzlichen Anfragen. Nach dem Verbindungsaufbau
+wartet es eine Sekunde, weil der Wechselrichter vorher keine Anfragen beantwortet.
+
+**Zeitverhalten:** Der SDongle antwortet unter Last langsam und übernimmt einen
+geschriebenen Wert erst nach einer Weile. Das Plugin wartet deshalb bis zu
+10 Sekunden auf eine Antwort und liest einen geschriebenen Wert bis zu 15 Sekunden
+lang im Sekundenabstand zurück. Ein Befehl verwendet den SoC und Akkustatus aus dem
+Abruf desselben Regelzyklus und die Leistungshöchstwerte des Akkus bis zu
+10 Minuten lang erneut, statt sie jedes Mal neu zu lesen. Bleibt eine Bestätigung
+trotzdem kurz aus, sendet die Regelung den Befehl im nächsten Zyklus erneut (siehe
+`LOGGING.md`).
 
 **Steuerung:** Der Akku muss in der FusionSolar-App im Arbeitsmodus **Maximaler
 Eigenverbrauch** laufen. In jedem anderen Modus, etwa Time-of-Use, lehnt das
@@ -545,8 +556,9 @@ Plugin Befehle ab und ändert den Modus nicht.
   und nur mit `grid_discharge_supported`.
 - Die Leistung wird auf die vom Akku gemeldeten Höchstwerte (37046/37048) begrenzt
   und auf ganze Watt abgerundet.
-- Jeder Schreibbefehl wird zurückgelesen. Ohne Bestätigung gilt er als
-  fehlgeschlagen. Scheitert der Start einer erzwungenen Ladung, stoppt das Plugin sie.
+- Jeder Schreibbefehl wird zurückgelesen. Ohne Bestätigung innerhalb von
+  15 Sekunden gilt er als fehlgeschlagen. Scheitert der Start einer erzwungenen
+  Ladung, stoppt das Plugin sie.
 - Eine erzwungene Ladung oder Entladung, die nicht vom Plugin stammt, wird nicht
   übernommen; Befehle werden dann abgewiesen. Nach einem Neustart von Home
   Assistant gilt das auch für eine eigene, noch laufende; sie endet nach
