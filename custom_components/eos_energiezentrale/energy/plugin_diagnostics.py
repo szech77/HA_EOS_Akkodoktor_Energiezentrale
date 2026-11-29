@@ -2,7 +2,7 @@
 from datetime import datetime
 from functools import wraps
 from .contracts import BatteryReading, WallboxReading, PluginInfo
-from .status import IssueLog, failure_details
+from .status import DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details
 from .clients import reading, report_time, measurement_max_age
 from .domain import number
 
@@ -34,7 +34,7 @@ def partial_read_failure(plugin, error, stage):
         failures.append({**failure_details(error), 'stage':stage})
 
 
-def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=(), control_problems=(), stage=None, scope=None, group='read', status=None, include_partial=True, context=None, failure_code='plugin_read_failed', severity='warning'):
+def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=(), control_problems=(), stage=None, scope=None, group='read', status=None, include_partial=True, context=None, failure_code='plugin_read_failed', severity='warning', now=None):
     info = getattr(plugin, 'info', None)
     if not isinstance(info, PluginInfo) or info.identifier in {'none','devices'}:
         return
@@ -57,6 +57,16 @@ def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=
             'plugin_device_error' if status == 'error' else
             'plugin_unavailable' if status in {'unknown','unavailable'} else
             'plugin_measurements_incomplete' if missing or controls else None)
+    if now is not None:
+        # A device read failing on a short communication problem is bridged by
+        # control and becomes a notice and log entry only once it lasts.
+        grace = getattr(plugin, '_read_grace', None)
+        if grace is None:
+            plugin._read_grace = grace = TransientGrace(DEVICE_READ_GRACE_S)
+        if code is None:
+            grace.clear(group)
+        elif not grace.visible(group, details if code == failure_code else {}, now):
+            code = None
     log.update(group, [{'id':group, 'code':code, 'plugin':info.identifier, 'severity':severity,
         'scope':scope or getattr(plugin, 'diagnostic_scope', 'plugin/' + info.kind),
         'measurements':sorted(missing), 'missing_controls':sorted(controls), 'source_problems':list(problems),
@@ -97,7 +107,7 @@ def checked_plugin_read(plugin, now, collect):
     try:
         result, raw = collect()
     except Exception as error:
-        report_plugin_read(plugin, error=error)
+        report_plugin_read(plugin, error=error, now=now)
         raise
     # Containers report each physical child separately, including the legacy pool.
     if getattr(plugin, 'site', None) is not None:
@@ -138,5 +148,5 @@ def checked_plugin_read(plugin, now, collect):
         problems.append({'measurement':key,'reason':reason,'max_age_s':age})
     report_plugin_read(plugin, missing, controls=controls, problems=problems, status=status,
         control_problems=getattr(plugin,'_control_problems',()) if controls or status in {'unknown','unavailable','error'} else (),
-        context=next((problem for problem in problems if 'address' in problem),None))
+        context=next((problem for problem in problems if 'address' in problem),None), now=now)
     return result

@@ -21,7 +21,7 @@ from .measurement_sources import CAR_SOC_MAX_AGE_S, resolve_sources
 from .vehicle_limits import charging_profile, optional_charger, vehicle_box, vehicle_phases
 from .eos_measurements import MeasurementSync, device_samples
 from .failures import BackendError, connection_lost
-from .status import TransientGrace, failure_details
+from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
 from .pv_support import PVSupport
 from .vehicle_projection import RANGE_MIN_SOC, car_range_view, projected_vehicle_soc
 from .eos_status import EOSRunStatus
@@ -57,8 +57,20 @@ CONNECTION_GIVE_UP_S = 1800
 # A storage device that briefly cannot be read keeps its last confirmed grid report
 # this long; a real backup report or a longer outage pauses control as before.
 SUPPLY_GRACE_S = 60
+# A storage or wallbox read that briefly fails keeps the last valid reading this long.
+# Meanwhile no new command goes to that device; a longer outage acts as before.
+READ_HOLD_S = DEVICE_READ_GRACE_S
 # Errors from EOS requests; short communication failures are held back (status.TransientGrace).
 EOS_ISSUE_AREAS = ('eos', 'eos_price', 'eos_measurements', 'goal', 'battery_limits', 'vehicle_limits')
+
+
+def read_failed(value):
+    """A device reading without any value: the device did not answer."""
+    if isinstance(value, BatteryReading):
+        return value.soc is None and value.charge is None and value.discharge is None
+    if isinstance(value, WallboxReading):
+        return value.watts is None and value.status in {'', 'unknown', 'unavailable'}
+    return False
 
 
 class Controller:
@@ -85,6 +97,11 @@ class Controller:
         self.live = {}
         self.power_supply = None
         self.confirmed_grid = None
+        # Last valid device reading per read area with its time, and the areas whose
+        # reading this cycle is such a held one (see read_control_input).
+        self.valid_reads = {}
+        self.read_hold = set()
+        self.battery_control_mode = None
         self.backup_paused = False
         self.backup_pause_applied = False
         self.display = {}
@@ -477,16 +494,40 @@ class Controller:
         return True
 
     def read_control_input(self, driver, states, now, area):
+        """Read a device, bridging a brief read failure with its last valid reading.
+
+        A raised error or a reading without any value counts as failed. For up to
+        READ_HOLD_S after the last valid reading that reading stands in and the area is
+        marked in ``read_hold``: control then sends that device no new command. During
+        a backup pause or after a longer outage the failure acts as before.
+        """
         try:
             value = driver.read(states, now)
         except (OSError, ValueError) as error:
+            if (held := self.held_read(area, now)) is not None:
+                return held
             if not self.backup_paused:
                 raise
             self.record_failure(area, error)
             return (BatteryReading(None, None, None) if area == 'battery_read' else
                     WallboxReading(None, 'unavailable', False, None, None, None, None, None))
         self.errors.pop(area, None)
+        if read_failed(value):
+            held = self.held_read(area, now)
+            return value if held is None else held
+        self.valid_reads[area] = (value, now)
+        self.read_hold.discard(area)
         return value
+
+    def held_read(self, area, now):
+        """The last valid reading of a briefly failing read area, or None."""
+        last = self.valid_reads.get(area)
+        if (self.backup_paused or last is None
+                or not 0 <= (now - last[1]).total_seconds() <= READ_HOLD_S):
+            self.read_hold.discard(area)
+            return None
+        self.read_hold.add(area)
+        return last[0]
 
     def run(self):
         while not self.stop_event.is_set():
@@ -943,6 +984,7 @@ class Controller:
 
     def tick(self, now, clock):
         self.control_step = "read_inputs"
+        self.read_hold = set()
         self.vehicle_idle.begin()
         self.error_details.pop(VEHICLE_IDLE, None)
         self.sync_battery_limits(now, clock)
@@ -1031,6 +1073,9 @@ class Controller:
         if not self.armed:
             self.pv_support.reset()
             return
+        if self.restore_pending and self.read_hold:
+            # Control is not taken over on a held reading; the next valid read decides.
+            return
         if self.restore_pending:
             # HA integrations and EOS can become ready after this integration.
             # Keep the remembered switch on but issue no regulation commands until
@@ -1082,9 +1127,12 @@ class Controller:
         if not (pv and planned == 0):
             self.pv_session = False
         self.control_step = "wallbox_control"
-        if car_enabled:
+        # A held wallbox reading keeps the last confirmed wallbox command.
+        if car_enabled and 'wallbox_read' not in self.read_hold:
             self.control_vehicle(box, live, planned, pv, now, clock, states)
             self.vehicle_idle.update(box, planned > 0 or pv, clock, self.config.wallbox)
+        elif car_enabled:
+            self.vehicle_idle.keep()
         if (reason := self.vehicle_idle.active()) is not None:
             self.error_details[VEHICLE_IDLE] = {'reason': reason}
         command = battery_command(battery_order, battery.soc,
@@ -1097,6 +1145,11 @@ class Controller:
         self.control_step = "battery_control"
         if 'battery' not in domains:
             live["battery_control"] = "auto"
+            self.battery_control_mode = None
+            return
+        if 'battery_read' in self.read_hold and self.battery_control_mode is not None:
+            # A held storage reading keeps the last confirmed storage command.
+            live["battery_control"] = self.battery_control_mode
             return
         if command is None:
             self.config.battery.release(states)
@@ -1104,7 +1157,7 @@ class Controller:
             minimum=max(daily['battery_min_soc'],daily['battery_pv_min_soc']) if self.pv_support.active else None
             command = self.battery_dispatch(command, live, minimum)
             self.config.battery.apply(command, states)
-        live["battery_control"] = command.mode if command else "auto"
+        live["battery_control"] = self.battery_control_mode = command.mode if command else "auto"
 
     def regulate_car(self, box, live, planned, pv, now, clock, states):
         daily, opts, driver = self.config.daily, self.input_options, self.config.wallbox

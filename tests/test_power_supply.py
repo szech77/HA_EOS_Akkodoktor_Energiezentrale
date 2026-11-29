@@ -178,8 +178,12 @@ def test_fronius_modbus_keeps_power_readings_when_solar_api_fails(caplog):
         driver.backup.last_probe -= 31
         with patch('custom_components.eos_energiezentrale.energy._fronius_backup.request', side_effect=TimeoutError('private-host')):
             value = driver.read({}, NOW)
-        assert value.power_supply.mode == 'unknown'
-        assert all(item is not None for item in (value.soc, value.charge, value.discharge))
+            assert value.power_supply.mode == 'unknown'
+            assert all(item is not None for item in (value.soc, value.charge, value.discharge))
+            # A single timeout is held back; a lasting one is logged.
+            assert 'backup_status' not in caplog.text
+            driver.backup.last_probe -= 31
+            driver.read({}, NOW + timedelta(seconds=31))
         assert not server.writes
     assert 'backup_status' in caplog.text
     assert 'private-host' not in caplog.text

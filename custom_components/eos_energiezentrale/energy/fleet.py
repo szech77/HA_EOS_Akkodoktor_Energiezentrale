@@ -344,11 +344,14 @@ class FleetController(Controller):
                 or not any(app.owned for _,app,_ in self.controllers)):
             return
         self.control_step="battery_control"
-        battery=self.battery_driver.read(rows,now)
+        battery=self.read_control_input(self.battery_driver,rows,now,'battery_read')
+        if 'battery_read' in self.read_hold:
+            return  # A held storage reading keeps the last confirmed storage command.
         order=self.order_for(opts["battery_resource"],now)
         command=battery_command(order,battery.soc,{**opts,"battery_min_soc":self.config.daily["battery_min_soc"],
             "battery_max_soc":self.config.daily["battery_max_soc"]},self.config.daily["battery_pv_support"] and
-            any(app.pv_session and app.config.wallbox.read(rows,now).charging for _,app,_ in self.controllers),
+            any(app.pv_session and app.read_control_input(app.config.wallbox,rows,now,'wallbox_read').charging
+                for _,app,_ in self.controllers),
             grid,battery.discharge,battery.charge)
         if any(app.pv_support.active for _,app,_ in self.controllers):
             command=BatteryCommand('limits',0,opts['battery_discharge_w'])

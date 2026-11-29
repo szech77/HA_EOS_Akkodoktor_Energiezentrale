@@ -91,6 +91,21 @@ Ein einzelner fehlgeschlagener Abruf eines Speichers, der den Netzstatus selbst
 meldet, erzeugt `backup_power_unknown` erst, wenn der zuletzt bestätigte Netzbetrieb
 älter als 60 Sekunden ist; der Lesefehler bleibt als `plugin_read_failed` sichtbar.
 
+Kurze Kommunikationsprobleme mit Speicher oder Wallbox beeinflussen die Regelung
+nicht. Antwortet ein Gerät nicht oder liefert es keinen einzigen Messwert, gilt
+bis zu 30 Sekunden nach dem letzten gültigen Abruf dieser Abruf weiter. In dieser
+Zeit erhält das Gerät keinen neuen Befehl; der zuletzt bestätigte Ladestrom bzw.
+Speicherbefehl bleibt bestehen. Eine laufende Ladung wird also nicht gestoppt, und
+EOS-Ladeziel und Plan bleiben erhalten. Die Steuerung wird in dieser Zeit weder
+übernommen noch ausgeschaltet. Dauert der Ausfall länger, gilt das bisherige
+Verhalten: Die Wallbox wird gestoppt bzw. die Steuerung pausiert (`control_resume`).
+Während einer Notstrompause gilt keine Überbrückung. Ebenso erscheint ein
+`plugin_read_failed` mit kurzer Ursache (Zeitüberschreitung, abgewiesene oder
+abgebrochene Verbindung, HTTP 408/409/423/429/500/502/503/504) erst als Hinweis
+und Warnung im Log, wenn er 30 Sekunden anhält. Andere Lesefehler, etwa HTTP 404
+oder ungültige Antworten, erscheinen sofort; die Regelung überbrückt sie trotzdem
+höchstens 30 Sekunden.
+
 Ist ein Gerät während der Steuerung nicht erreichbar (auch Modbus-Ausnahme 10 oder 11
 eines Gateways wie des Victron GX), erscheint statt `runtime`
 die Warnung `control_resume`: Die Steuerung ist pausiert und wird jede Minute
@@ -281,6 +296,19 @@ stays off. Refusals and wrong confirmations of a device still switch control off
 A single failed read of a storage device that reports the power supply raises
 `backup_power_unknown` only once the last confirmed grid report is older than
 60 seconds; the read failure itself stays visible as `plugin_read_failed`.
+
+Brief communication problems with the storage or the wallbox do not affect
+control. If a device does not answer or returns no value at all, its last valid
+read stands in for up to 30 seconds. Meanwhile the device receives no new command
+and keeps the last confirmed charging current or storage command, so a running
+charge is not stopped and the EOS goal and plan remain. Control is neither taken
+over nor switched off during that time. A longer outage acts as before: the
+wallbox is stopped or control is paused (`control_resume`). No read is bridged
+during a backup pause. A `plugin_read_failed` with a short-lived cause (timeout,
+refused or dropped connection, HTTP 408/409/423/429/500/502/503/504) also becomes
+a notice and log warning only once it lasts 30 seconds. Other read failures, such
+as HTTP 404 or invalid answers, appear at once; control still bridges them for at
+most 30 seconds.
 
 Plugin reads are monitored independently of the selected HA measurement sources.
 Exceptions, suppressed partial failures, incomplete/invalid telemetry and missing

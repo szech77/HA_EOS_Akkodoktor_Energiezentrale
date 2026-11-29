@@ -23,6 +23,9 @@ CONTROL_STATUSES = ('waiting', 'read_only', 'backup', 'power_supply_waiting', 'c
 BATTERY_LIMIT_STATUSES = ('failed', 'confirmed', 'pending', 'unmanaged')
 # Short EOS communication failures (e.g. EOS busy optimizing) are shown only once they last.
 EOS_ISSUE_GRACE_S = 120
+# A device read failing on a short communication problem is bridged by control and
+# shown only once it lasts this long (controller.READ_HOLD_S, plugin_diagnostics).
+DEVICE_READ_GRACE_S = 30
 TRANSIENT_HTTP_STATUSES = frozenset({408, 409, 423, 429, 500, 502, 503, 504})
 TRANSIENT_EXCEPTIONS = frozenset({'TimeoutError', 'URLError', 'ConnectionError', 'ConnectionRefusedError',
     'ConnectionResetError', 'ConnectionAbortedError', 'BrokenPipeError', 'RemoteDisconnected', 'IncompleteRead'})

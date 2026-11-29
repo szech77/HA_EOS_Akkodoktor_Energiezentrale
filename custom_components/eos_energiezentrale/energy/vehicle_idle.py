@@ -27,6 +27,10 @@ class IdleReleaseWatch:
             self.since = self.reason = None
         self.updated = False
 
+    def keep(self):
+        """A cycle on a held wallbox reading neither ends nor advances the observation."""
+        self.updated = True
+
     def update(self, box, wants_charge, clock, driver):
         self.updated = True
         idle = bool(wants_charge and box.enabled and box.plugged and box.status == 'connected'

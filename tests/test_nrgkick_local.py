@@ -307,6 +307,12 @@ def test_two_native_devices_share_grid_headroom_without_ha_wallbox_entities(alre
             first.fail.update(('/info','/values','/control'))
             previous_calls=app.battery_driver.apply.call_count+app.battery_driver.release.call_count
             app.tick(NOW+timedelta(seconds=35),35)
+            # A brief outage is bridged with the last valid reading and sends no stop.
+            assert app.armed and app.live['car'] is not None
+            assert 'wallbox_stop' not in app.vehicle_snapshots[0]['errors']
+            later=(NOW+timedelta(seconds=60)).isoformat()
+            for row in ha.rows.values(): row.update(last_reported=later,last_updated=later)
+            app.tick(NOW+timedelta(seconds=60),60)
             assert app.armed and second.control['charge_pause']==0
             assert app.live['car'] is None
             assert app.vehicle_snapshots[0]['live']['car_connected'] is False
