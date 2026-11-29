@@ -21,21 +21,29 @@ from .efficiency_curves import efficiency
 # Two scenarios: 'rest' runs house and heat pump only, 'full' adds the vehicles that
 # charge at once. Their difference is the vehicles' share of the comparison cost.
 SCENARIOS = ('rest', 'full')
-FIELDS = ('actual_eur', 'rest_eur', 'full_eur', 'inventory_eur', 'car_actual_kwh', 'car_baseline_kwh',
+FIELDS = ('actual_eur', 'rest_eur', 'full_eur', 'inventory_eur', 'pv_eur', 'car_actual_kwh', 'car_baseline_kwh',
           'estimated_seconds', 'seconds')
+# Real costs and consumption of the ledger consumers in the same intervals.
+SPLITS = ('costs', 'energy')
 
 
+# Stored comparisons of another version are discarded and started again.
+VERSION = 2
 # Below this comparison cost a percentage would mislead, e.g. a home that mostly exports.
 MIN_COMPARISON_EUR = .01
 
 
 def empty():
-    return {**dict.fromkeys(FIELDS, 0.), 'vehicles': {}}
+    return {**dict.fromkeys(FIELDS, 0.), 'vehicles': {}, **{key: {} for key in SPLITS}}
 
 
 def add(target, source):
     for key in FIELDS:
         target[key] = target.get(key, 0.) + source.get(key, 0.)
+    for split in SPLITS:
+        values = target.setdefault(split, {})
+        for key, value in (source.get(split) or {}).items():
+            values[key] = values.get(key, 0.) + value
     vehicles = target.setdefault('vehicles', {})
     for key, value in (source.get('vehicles') or {}).items():
         entry = vehicles.setdefault(key, {'eur': 0., 'kwh': 0.})
@@ -97,7 +105,8 @@ class SavingsModel:
                          if isinstance(key, str) and isinstance(value, dict)} if isinstance(sessions, dict) else {}
 
     def state(self):
-        return {'content': dict(self.content), 'sessions': {key: dict(value) for key, value in self.sessions.items()}}
+        return {'version': VERSION, 'content': dict(self.content),
+                'sessions': {key: dict(value) for key, value in self.sessions.items()}}
 
     def start(self, soc, window):
         """Begin both virtual batteries at the real battery's content."""
@@ -143,13 +152,14 @@ class SavingsModel:
             return None
         return key, -excess, -excess * session['marginal_eur'] / session['baseline_kwh']
 
-    def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles, stored_kwh=0., stock_rate=None):
+    def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles, stored_kwh=0., stock_rate=None, ledger=None):
         """Book one interval; returns its amounts or None when the inputs are incomplete.
 
         ``vehicles`` maps a vehicle key to (actual charging power in W, context).
         ``stored_kwh`` is the real battery's content change in this interval and
         ``stock_rate`` its book value in EUR/kWh: a battery that ends fuller than the
         virtual one keeps energy it has already paid for, which counts in its favour.
+        ``ledger`` holds the ledger's amounts of this interval per consumer.
         """
         pv, grid, load = number(row.get('solar')), number(row.get('grid')), number(row.get('house_total'))
         if pv is None or grid is None or load is None or hours <= 0:
@@ -162,6 +172,13 @@ class SavingsModel:
         if row.get('estimated'):
             amount['estimated_seconds'] = amount['seconds']
         amount['actual_eur'] = cash(max(0., grid) * hours / 1000, max(0., -grid) * hours / 1000, price_ct, feed_in_ct)
+        # PV has the same value in both homes: the feed-in tariff, as in the ledger.
+        amount['pv_eur'] = max(0., pv) * hours / 1000 * (feed_in_ct or 0.) / 100
+        for name, value in (ledger or {}).items():
+            if name == 'car' or name.startswith('car/'):
+                amount['costs'][name] = number(value.get('cost_eur')) or 0.
+            elif name in ('house', 'heat'):
+                amount['energy'][name] = number(value.get('kwh')) or 0.
         actual_car = sum(max(0., value or 0.) for value, _ in vehicles.values())
         rest = max(0., load - actual_car)
         baseline, credits = {}, []
@@ -212,25 +229,28 @@ def entry(comparison, saving, estimated):
             'estimated': estimated}
 
 
-def report(total, costs, energy=None):
-    """Savings of a period from its booked amounts and the real consumer costs.
+def report(total):
+    """Savings of a period from its booked amounts.
 
-    ``costs`` maps ledger consumers ('car', 'car/<id>') to what they really cost and
-    ``energy`` maps 'house' and 'heat' to their kWh. The booked ``inventory_eur`` values
-    the difference between the real and the virtual battery's content change.
+    Costs are energy costs of the consumption as in the ledger: grid import at its price,
+    PV at the feed-in tariff and export credited with it. This adds the same PV value to
+    both homes, so the saving equals the cash difference, while the cost without control
+    stays a meaningful base for the percentage. The booked ``inventory_eur`` values the
+    difference between the real and the virtual battery's content change.
 
-    The vehicles' comparison cost is the extra cost of charging them at once; the rest
-    of the comparison home belongs to house and heat pump, which share it and its
-    saving by their consumption.
+    The vehicles' comparison cost is the extra cost of charging them at once and their
+    actual cost comes from the ledger; the rest belongs to house and heat pump, which
+    share it and its saving by their consumption.
     """
-    energy = energy or {}
+    costs, energy = total.get('costs') or {}, total.get('energy') or {}
     estimated = total['estimated_seconds'] > 0
-    actual = total['actual_eur'] - total['inventory_eur']
-    overall = entry(total['full_eur'], total['full_eur'] - actual, estimated)
+    comparison = total['full_eur'] + total['pv_eur']
+    actual = total['actual_eur'] - total['inventory_eur'] + total['pv_eur']
+    overall = entry(comparison, comparison - actual, estimated)
     vehicles = total.get('vehicles') or {}
     car_comparison = total['full_eur'] - total['rest_eur']
     car = entry(car_comparison, car_comparison - (costs.get('car') or 0.), estimated)
-    other = entry(total['rest_eur'], overall['saving_eur'] - car['saving_eur'], estimated)
+    other = entry(total['rest_eur'] + total['pv_eur'], overall['saving_eur'] - car['saving_eur'], estimated)
     consumers = {'car': car}
     for key, value in vehicles.items():
         if key != 'car':

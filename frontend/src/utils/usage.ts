@@ -255,18 +255,18 @@ export function createUsageText(host: Host, zone: () => string | undefined, vehi
     const share = isNumber(value.percent) ? `${decimal(value.percent, 0)} %` : ''
     const total = report?.savings
     const parts = ['total', 'pv', 'grid'].includes(key) && total?.consumers?.['car']
-      ? [row(t('usage.savings_car'), total.car_eur), row(t('usage.savings_other'), total.other_eur)]
+      ? [row(t('usage.control_savings_car'), total.car_eur), row(t('usage.control_savings_other'), total.other_eur)]
       : []
-    const scope = ['pv', 'grid'].includes(key) ? 'usage.savings_scope_home' : ['house', 'heat'].includes(key) ? 'usage.savings_scope_shared' : ''
+    const scope = ['pv', 'grid'].includes(key) ? 'usage.control_savings_scope_home' : ['house', 'heat'].includes(key) ? 'usage.control_savings_scope_shared' : ''
     return {
       heading: scope ? t(scope) : null,
       rows: [
-        row(t('usage.savings_without'), value.comparison_eur),
-        row(t('usage.savings_with'), value.actual_eur),
+        row(t('usage.control_savings_without'), value.comparison_eur),
+        row(t('usage.control_savings_with'), value.actual_eur),
         ...parts,
-        row(t('usage.savings_total'), value.saving_eur, share, true),
+        row(t('usage.control_savings_total'), value.saving_eur, share, true),
       ],
-      note: t('usage.savings_note'),
+      note: t('usage.control_savings_note'),
       tag: savingsText(value),
     }
   }
@@ -395,14 +395,6 @@ export function createUsageText(host: Host, zone: () => string | undefined, vehi
       href: '#usage/total', name: t('billing.total_consumption'), value: amountText(total),
       context: costWithPrice(total) + (balance ? ` · ${t('usage.net_short', { value: moneyOr(balance.net_eur, balance.cost_partial) })}` : ''), bar: null, feed: false,
     })
-    if (report.savings) {
-      const value = report.savings
-      tiles.push({
-        href: '#usage/total', name: t('usage.savings_tile'), value: `${value.estimated ? '≈ ' : ''}${value.saving_eur >= 0 ? '+' : '−'}${money(Math.abs(value.saving_eur))}`,
-        context: isNumber(value.percent) ? t('usage.savings_tile_percent', { percent: decimal(value.percent, 0) }) : t('usage.savings_tile_none'),
-        bar: null, feed: false,
-      })
-    }
     const sum = `${total ? energy(total.kwh) : '—'} · ${costValue(total)}` + (balance ? ` · ${t('usage.feed_short', { value: feedInMoney(balance) })}` : '')
     return { total: sum, tiles, note: [t('billing.partial'), total?.cost_partial ? t('billing.unknown_cost') : '', estimatedAverageNote(total)].filter(Boolean).join(' ') }
   }

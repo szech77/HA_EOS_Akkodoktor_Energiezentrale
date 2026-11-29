@@ -25,4 +25,6 @@ export interface OverviewSnapshot extends DeviceSnapshot {
   readonly plan_events?: readonly PlanEvent[]
   readonly pv_daily_forecast?: readonly { readonly kwh?: number | null }[]
   readonly weather?: WeatherNow
+  /** Today's report of the ledger (accounting.py), including the savings. */
+  readonly accounting?: unknown
 }

@@ -1,5 +1,7 @@
 """Savings against a comparison home without EOS Energiezentrale."""
+from contextlib import closing
 from datetime import timedelta
+import json
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -58,7 +60,8 @@ def test_a_comparison_vehicle_charges_at_full_power_from_plug_in_to_its_target()
                            {'car': (12000, context)})
     assert cheap['car_baseline_kwh'] == 0 and cheap['actual_eur'] == pytest.approx(1.25)
     total = savings.add(savings.add(first, second), cheap)
-    result = savings.report(total, {'car': 1.2})
+    total['costs'] = {'car': 1.2}
+    result = savings.report(total)
     assert result['car_eur'] == pytest.approx(12 * .3 - 1.2)
     assert result['saving_eur'] == pytest.approx(result['car_eur'] + result['other_eur'])
     car = result['consumers']['car']
@@ -95,7 +98,7 @@ def test_a_battery_ending_fuller_than_the_virtual_one_keeps_its_paid_energy():
                             WINDOW, {}, stored_kwh=2.7, stock_rate=.11)
     # The real battery gained 2.7 kWh, the virtual one lost 1 kWh: 3.7 kWh at the book rate.
     assert amount['inventory_eur'] == pytest.approx(3.7 * .11)
-    result = savings.report(amount, {})
+    result = savings.report(amount)
     assert result['saving_eur'] == pytest.approx(amount['full_eur'] - amount['actual_eur'] + 3.7 * .11)
 
 
@@ -144,19 +147,63 @@ def test_a_session_ends_without_credit_when_reality_charged_as_much_or_the_vehic
 
 
 def test_house_and_heat_pump_share_the_other_saving_by_consumption_and_vehicles_get_their_own():
-    total = {**savings.empty(), 'actual_eur': 3., 'rest_eur': 4., 'full_eur': 7., 'seconds': 3600,
-             'vehicles': {'car/a': {'eur': 2., 'kwh': 8.}, 'car/b': {'eur': 1., 'kwh': 4.}}}
-    result = savings.report(total, {'car': 1.5, 'car/a': 1., 'car/b': .5}, {'house': 3., 'heat': 1.})
+    total = {**savings.empty(), 'actual_eur': 3., 'rest_eur': 4., 'full_eur': 7., 'pv_eur': 1., 'seconds': 3600,
+             'vehicles': {'car/a': {'eur': 2., 'kwh': 8.}, 'car/b': {'eur': 1., 'kwh': 4.}},
+             'costs': {'car': 1.5, 'car/a': 1., 'car/b': .5}, 'energy': {'house': 3., 'heat': 1.}}
+    result = savings.report(total)
     consumers = result['consumers']
-    assert result['saving_eur'] == pytest.approx(4.) and result['percent'] == pytest.approx(400 / 7)
+    # Energy costs value PV at the feed-in tariff in both homes: 8 EUR without, 4 EUR with control.
+    assert result['saving_eur'] == pytest.approx(4.) and result['percent'] == pytest.approx(50)
+    assert (result['comparison_eur'], result['actual_eur']) == pytest.approx((8., 4.))
     assert consumers['car']['saving_eur'] == pytest.approx(1.5)
     assert consumers['car/a']['saving_eur'] == pytest.approx(1.) and consumers['car/b']['percent'] == pytest.approx(50)
     assert consumers['house']['saving_eur'] == pytest.approx(2.5 * .75)
-    assert consumers['heat']['comparison_eur'] == pytest.approx(1.)
-    assert consumers['house']['percent'] == consumers['heat']['percent'] == pytest.approx(62.5)
+    assert consumers['heat']['comparison_eur'] == pytest.approx(5. * .25)
+    assert consumers['house']['percent'] == consumers['heat']['percent'] == pytest.approx(50)
+
+
+def test_the_percentage_is_relative_and_negative_when_control_was_more_expensive():
+    total = {**savings.empty(), 'actual_eur': 10.5, 'rest_eur': 10., 'full_eur': 10., 'pv_eur': 0.}
+    result = savings.report(total)
+    assert result['saving_eur'] == pytest.approx(-.5) and result['percent'] == pytest.approx(-5)
 
 
 def test_no_percentage_without_a_meaningful_comparison_cost():
     total = {**savings.empty(), 'actual_eur': -2., 'rest_eur': -1., 'full_eur': -1.}
-    result = savings.report(total, {})
+    result = savings.report(total)
     assert result['saving_eur'] == pytest.approx(1.) and result['percent'] is None
+
+
+def test_the_ledger_books_real_consumer_costs_in_the_same_intervals_as_the_comparison():
+    zone = ZoneInfo('Europe/Berlin')
+    with temporary_project_directory() as directory:
+        ledger = Accounting(directory, zone)
+        ledger.configure({'pv_price_source': 'manual', 'pv_price_ct': 8, 'efficiency_source': 'manual',
+                          'capacity_wh': 10000, 'charge_efficiency': .9, 'discharge_efficiency': 1.})
+        ledger.observe(sample(NOW, battery_soc=50), (), {'battery': LIMITS})
+        ledger.observe(sample(NOW + timedelta(minutes=1), battery_soc=50), (), {'battery': LIMITS})
+        booked = savings.empty()
+        with closing(ledger.connect()) as db:
+            for (payload,) in db.execute('SELECT payload FROM savings'):
+                savings.add(booked, json.loads(payload))
+        report = ledger.report({'period': 'day'}, NOW)
+        # The real costs come from the same intervals as the comparison, not from the whole day.
+        assert booked['costs']['car'] == pytest.approx(report['consumers']['car']['total']['cost_eur'])
+        assert booked['energy']['house'] == pytest.approx(report['consumers']['house']['total']['kwh'])
+        assert booked['pv_eur'] == pytest.approx(1.8 / 60 * .08)
+        car = report['savings']['consumers']['car']
+        assert car['actual_eur'] == pytest.approx(booked['costs']['car'])
+
+
+def test_a_comparison_stored_by_another_version_starts_again():
+    zone = ZoneInfo('Europe/Berlin')
+    with temporary_project_directory() as directory:
+        ledger = Accounting(directory, zone)
+        with closing(ledger.connect()) as db, db:
+            db.execute("INSERT INTO savings VALUES (0,'2026-11-01','{}')")
+            db.execute("INSERT OR REPLACE INTO meta VALUES ('savings',?)", (json.dumps({'content': {'full': 3.}}),))
+        restarted = Accounting(directory, zone)
+        assert restarted.savings.content['full'] is None
+        with closing(restarted.connect()) as db:
+            assert db.execute('SELECT COUNT(*) FROM savings').fetchone()[0] == 0
+        assert restarted.savings.state()['version'] == savings.VERSION

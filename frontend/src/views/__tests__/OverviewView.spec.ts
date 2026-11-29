@@ -192,17 +192,28 @@ describe('energy flow', () => {
 })
 
 describe('overview figures and EOS plan', () => {
-  it('show PV today, price, grid direction and battery state', async () => {
+  it('show PV today, grid direction, battery state and the savings of today on the right', async () => {
     const { text } = open(base({ pv_today_kwh: 12.4, pv_daily_forecast: [{ kwh: 6 }], live: { ...base().live, grid: -800, price: 31.2, battery: 1500 } }))
     await flush()
     const cards = [...root.querySelectorAll('#overview-kpis > div')].map(card => [...card.children].map(item => item.textContent))
     expect(cards).toEqual([
       ['PV heute', '12,4 kWh', 'Restprognose 6 kWh'],
-      ['Strompreis jetzt', '31,2 ct/kWh', 'Bezug'],
       ['Netzanschluss', '0,8 kW', 'Einspeisung'],
       ['Speicher', '60 %', 'Lädt · 1,5 kW'],
+      ['Ersparnis heute', '—', 'noch keine Werte für heute'],
     ])
     expect(text('.flow-footer .tag')).toMatch(/13:00/)
+  })
+
+  it.each([
+    [1.25, 12.4, '+1,25 €', '12 % günstiger als ohne Steuerung'],
+    [-0.3, -4, '−0,30 €', '4 % teurer als ohne Steuerung'],
+    [0.5, null, '+0,50 €', 'gegenüber einem Haus ohne Steuerung'],
+  ])('show the savings of today with their percentage instead of the price (%s €)', async (saving, percent, value, context) => {
+    open(base({ accounting: { savings: { saving_eur: saving, percent, estimated: false, comparison_eur: 10, actual_eur: 10 - saving } } }))
+    await flush()
+    const card = [...root.querySelectorAll('#overview-kpis > div')].at(-1)
+    expect([...(card?.children ?? [])].map(item => item.textContent?.replace(/\u00a0/g, ' '))).toEqual(['Ersparnis heute', value, context])
   })
 
   it('places plan segments by time, so many short EOS changes cannot push the plan before now', async () => {

@@ -138,7 +138,14 @@ class Accounting:
         self.restored=self.previous is not None
         self.last_rate=json.loads(rows.get('last_rate','null'))
         self.cached_effective=stored_effective(json.loads(rows.get('effective','null')))
-        self.savings=savings.SavingsModel(json.loads(rows.get('savings','null')))
+        state=json.loads(rows.get('savings','null'))
+        if state is not None and (not isinstance(state,dict) or state.get('version')!=savings.VERSION):
+            # A comparison booked by another version would mix incompatible amounts.
+            with closing(self.connect()) as db, db:
+                db.execute('DELETE FROM savings')
+                db.execute("DELETE FROM meta WHERE key='savings'")
+            state=None
+        self.savings=savings.SavingsModel(state)
 
     def connect(self):
         return sqlite3.connect(self.path)
@@ -390,7 +397,7 @@ class Accounting:
                             amounts=self.allocate(row,(end-cursor).total_seconds()/3600000,effective)
                             day=cursor.astimezone(self.zone).date().isoformat()
                             stored=(self.stock['kwh']-stocked) if stocked is not None and self.stock is not None else None
-                            self.book_savings(db,row,(end-cursor).total_seconds()/3600,effective,vehicles,stored,rate,hour,day)
+                            self.book_savings(db,row,(end-cursor).total_seconds()/3600,effective,vehicles,stored,rate,hour,day,amounts)
                             for consumer,amount in amounts.items():
                                 old=db.execute('SELECT payload FROM energy WHERE hour=? AND day=? AND consumer=?',(hour,day,consumer)).fetchone()
                                 total=json.loads(old[0]) if old else empty()
@@ -424,10 +431,10 @@ class Accounting:
             result['car']=(number(consumers.get('car')),dict(self.savings_context.get('vehicle') or {}))
         return result
 
-    def book_savings(self,db,row,hours,effective,vehicles,stored,rate,hour,day):
+    def book_savings(self,db,row,hours,effective,vehicles,stored,rate,hour,day,amounts=None):
         window=savings.battery_window(effective,self.savings_context.get('battery'))
         amount=self.savings.interval(row,hours,self.grid_price(row),self.pv_price(row.get('time')),window,
-                                     self.vehicle_contexts(row,vehicles),stored,rate)
+                                     self.vehicle_contexts(row,vehicles),stored,rate,amounts)
         if amount is None: return
         old=db.execute('SELECT payload FROM savings WHERE hour=? AND day=?',(hour,day)).fetchone()
         total=savings.add(json.loads(old[0]) if old else savings.empty(),amount)
@@ -447,17 +454,9 @@ class Accounting:
             key=datetime.fromtimestamp(hour,timezone.utc).isoformat() if period=='day' else day if period=='month' else day[:7]
             savings.add(total,json.loads(payload))
             savings.add(bins.setdefault(key,savings.empty()),json.loads(payload))
-        def figures(field,selected=None):
-            result={}
-            for name,entry in consumers.items():
-                amounts=[entry.get('total',{})] if selected is None else [row for row in entry.get('bins',[]) if row['time']==selected]
-                result[name]=sum(number(amount.get(field)) or 0. for amount in amounts)
-            return result
         def compact(value):
             return {key:item for key,item in value.items() if key!='consumers'}
-        return {**savings.report(total,figures('cost_eur'),figures('kwh')),
-                'bins':[{'time':key,**compact(savings.report(value,figures('cost_eur',key),figures('kwh',key)))}
-                        for key,value in sorted(bins.items())]}
+        return {**savings.report(total),'bins':[{'time':key,**compact(savings.report(value))} for key,value in sorted(bins.items())]}
 
     def grid_price(self, row):
         stamp = instant(row.get('time'))

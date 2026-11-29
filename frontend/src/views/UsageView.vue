@@ -187,7 +187,7 @@ function centerChip() {
       </details>
     </div>
     <details v-if="savings" id="usage-savings" class="plan-panel acc" :open="open">
-      <summary><h2>{{ t('usage.savings') }}</h2><span class="tag accent">{{ savings.tag }}</span></summary>
+      <summary><h2>{{ t('usage.control_savings') }}</h2><span class="tag accent">{{ savings.tag }}</span></summary>
       <div>
         <p v-if="savings.heading" class="ph">{{ savings.heading }}</p>
         <div v-for="(row, index) in savings.rows" :key="index" class="prow" :class="{ sum: row.sum }">
