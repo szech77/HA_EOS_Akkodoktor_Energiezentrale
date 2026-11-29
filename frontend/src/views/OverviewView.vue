@@ -6,6 +6,7 @@ import KpiCards from '@/components/device/KpiCards.vue'
 import { useOverviewStore } from '@/stores/overview'
 import { isNumber } from '@/utils/format'
 import type { Card } from '@/utils/devicePage'
+import type { Report } from '@/types/usage'
 
 /** Start page: four key figures, the live energy flow and the EOS plan. */
 const { host, snapshot, format } = useOverviewStore()
@@ -26,13 +27,21 @@ const cards = computed<Card[]>(() => {
   const backup = data.power_supply?.grid_active === false
   const grid = shown('grid')
   const battery = shown('battery')
+  // Today's savings against a home without control, as the backend computed them.
+  const savings = (data.accounting as Report | null | undefined)?.savings
+  const percent = savings?.percent
+  const saved = savings
+    ? `${savings.estimated ? '≈ ' : ''}${savings.saving_eur >= 0 ? '+' : '−'}${format.euro(Math.abs(savings.saving_eur))}`
+    : '—'
+  const share = !savings ? t('metric.savings_pending')
+    : isNumber(percent) ? t(percent >= 0 ? 'metric.savings_cheaper' : 'metric.savings_dearer', { percent: host.decimal(Math.abs(percent), 0) })
+      : t('metric.savings_compared')
   return [
     {
       title: t('metric.pv_today'),
       value: isNumber(data.pv_today_kwh) ? `${host.decimal(data.pv_today_kwh)} ${t('unit.kwh')}` : '—',
       context: isNumber(remaining) ? t('metric.remaining', { energy: `${host.decimal(remaining)} ${t('unit.kwh')}` }) : t('metric.available_intervals'),
     },
-    { title: t('metric.price_now'), value: format.price(shown('price')), context: t('metric.import') },
     {
       title: t('metric.grid_connection'),
       value: backup ? t('power_supply.backup') : power('grid'),
@@ -44,6 +53,7 @@ const cards = computed<Card[]>(() => {
       value: format.percentText(shown('battery_soc')),
       context: isNumber(battery) && Math.abs(battery) >= 10 ? `${t(battery < 0 ? 'metric.discharging' : 'mode.charging')} · ${power('battery')}` : t('metric.battery_idle'),
     },
+    { title: t('metric.savings_today'), value: saved, context: share },
   ]
 })
 </script>

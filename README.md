@@ -1349,10 +1349,18 @@ Bilanz, das Ergebnis wird stündlich gespeichert:
   Einspeisung). Beide Teile ergeben zusammen immer die Gesamtersparnis. Bei mehreren
   Fahrzeugen hat jedes seinen eigenen Wert. Haus und Wärmepumpe teilen sich die Ersparnis
   der übrigen Verbraucher und deren Vergleichskosten nach ihrem Verbrauch.
-- **Prozent:** Ersparnis geteilt durch die Kosten ohne Steuerung. Sind diese Kosten kleiner
-  als 1 ct, etwa weil das Vergleichshaus überwiegend einspeist, entfällt der Prozentwert.
-- **Übersicht:** Unter **Heute** zeigt die Kachel **Ersparnis** den Wert des laufenden Tages
-  in € und %; sie öffnet die Gesamtbilanz.
+- **Kosten und Prozent:** Gezeigt werden wie in der Bilanz die Energiekosten des Verbrauchs:
+  Netzbezug zum Strompreis, PV-Strom zur Einspeisevergütung, abzüglich der Einspeisevergütung
+  für eingespeisten Strom. Der PV-Anteil ist in beiden Häusern gleich, die Ersparnis entspricht
+  also genau dem Unterschied der Stromrechnung. Der Prozentwert ist die Ersparnis bezogen auf
+  die Kosten ohne Steuerung, z. B. 5 %; war die Steuerung teurer, ist er negativ. Liegen die
+  Kosten ohne Steuerung unter 1 ct, entfällt er.
+- **Gleiche Zeiträume:** Die tatsächlichen Kosten von Auto und Verbrauchern werden im selben
+  Abschnitt wie das Vergleichshaus gebucht. Zeiten vor dem Update zählen daher nicht.
+- **Übersicht:** Die Kennzahl **Ersparnis heute** oben in der Übersicht zeigt die Ersparnis
+  des laufenden Tages in €, darunter klein, um wie viel Prozent der Tag günstiger oder teurer
+  war als ohne Steuerung. Sie ersetzt die frühere Kennzahl „Strompreis jetzt“; der aktuelle
+  Strompreis steht weiterhin im Plan, im Energiefluss-Verlauf und auf den Detailseiten.
 
 Die Rechnung beginnt mit der ersten Bilanzierung nach dem Update; frühere Zeiträume haben
 keine Ersparnis. Der virtuelle Akku startet mit dem damaligen Inhalt des echten Akkus.

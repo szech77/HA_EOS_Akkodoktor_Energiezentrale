@@ -99,16 +99,17 @@ describe('report pages', () => {
     const page = open(() => data, { code })
     const number = (value: string) => (code === 'de' ? value.replace('.', ',') : value)
     for (const [key, tag, rows] of [
-      ['total', number('3.50'), [messages['usage.savings_car'], messages['usage.savings_other']]],
-      ['grid', number('3.50'), [messages['usage.savings_scope_home']]],
+      ['total', number('3.50'), [messages['usage.control_savings_car'], messages['usage.control_savings_other']]],
+      ['grid', number('3.50'), [messages['usage.control_savings_scope_home']]],
       ['car', number('2.25'), []],
-      ['house', number('1.00'), [messages['usage.savings_scope_shared']]],
+      ['house', number('1.00'), [messages['usage.control_savings_scope_shared']]],
     ] as const) {
       page.page.show(key)
       await flush()
       const panel = page.text('#usage-savings')
-      expect(panel).toContain(messages['usage.savings_without'])
-      expect(panel).toContain(messages['usage.savings_with'])
+      expect(panel).toContain(messages['usage.control_savings'])
+      expect(panel).toContain(messages['usage.control_savings_without'])
+      expect(panel).toContain(messages['usage.control_savings_with'])
       for (const text of rows) expect(panel).toContain(text)
       expect(page.text('#usage-savings summary .tag')).toContain(tag)
     }
@@ -461,19 +462,6 @@ describe('today on the overview', () => {
     expect(tiles[2]?.textContent).toMatch(new RegExp(`${de['usage.feed_in']}2 kWh\\+0,16`))
     expect(tiles[3]?.textContent).toMatch(/4 kWh.*Ø 25 ct\/kWh/)
     expect(root.querySelector('#day-balance .panel-heading')?.textContent).toContain(de['billing.today'])
-  })
-
-  it('shows the savings of the day in euros and percent as its own tile', async () => {
-    const context = testContext({ snapshot: { zone: 'Europe/Berlin' } as PanelSnapshot, request: (async () => ({})) as BackendRequest, now: NOW })
-    const savings = { comparison_eur: 4, actual_eur: 3, saving_eur: 1, percent: 25, estimated: false, car_eur: 0, other_eur: 1,
-      car_actual_kwh: 0, car_baseline_kwh: 0, seconds: 3600, consumers: {}, bins: [] }
-    mountDayBalance(context, MOUNT_ID, report({ date: '2026-02-01', savings, consumers: { house: { total: amount(1, 0.1) } } }))
-    await flush()
-    const name = de['usage.savings_tile'] ?? 'missing'
-    const tile = [...root.querySelectorAll<HTMLAnchorElement>('.balance-card')].find(item => item.textContent?.includes(name))
-    expect(tile?.getAttribute('href')).toBe('#usage/total')
-    expect(tile?.textContent).toContain('+1,00')
-    expect(tile?.textContent).toContain((de['usage.savings_tile_percent'] ?? 'missing').replace('{percent}', '25'))
   })
 
   it('shows no unpriced day as free', async () => {
