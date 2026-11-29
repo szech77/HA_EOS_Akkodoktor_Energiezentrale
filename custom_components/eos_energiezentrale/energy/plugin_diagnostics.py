@@ -2,7 +2,7 @@
 from datetime import datetime
 from functools import wraps
 from .contracts import BatteryReading, WallboxReading, PluginInfo
-from .status import DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details
+from .status import DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details, transient_failure
 from .clients import reading, report_time, measurement_max_age
 from .domain import number
 
@@ -65,7 +65,11 @@ def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=
             plugin._read_grace = grace = TransientGrace(DEVICE_READ_GRACE_S)
         if code is None:
             grace.clear(group)
-        elif not grace.visible(group, details if code == failure_code else {}, now):
+        elif not grace.visible(group, details, now, brief=(
+                transient_failure(details) if code == failure_code else
+                # A charging wallbox that answers without its power is bridged like a timeout.
+                code == 'plugin_measurements_incomplete' and status == 'charging' and set(missing) == {'car'}
+                and not controls and all(problem.get('reason') == 'not_reported' for problem in problems))):
             code = None
     log.update(group, [{'id':group, 'code':code, 'plugin':info.identifier, 'severity':severity,
         'scope':scope or getattr(plugin, 'diagnostic_scope', 'plugin/' + info.kind),

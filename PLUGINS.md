@@ -1069,7 +1069,9 @@ Schreiboperationen `None`. Asynchrone oder abweichende Signaturen werden abgewie
 
 Antwortet das Gerät nicht, löst `_read` einen `OSError`/`ValueError` aus oder liefert
 eine Ablesung ohne Werte: beim Speicher `soc`, `charge` und `discharge` alle `None`,
-bei der Wallbox `watts=None` mit Status `unavailable`/`unknown`. Die Regelung
+bei der Wallbox `watts=None` mit Status `unavailable`/`unknown`. Eine ladende
+Wallbox, die nur keine Leistung liefert, gibt `watts=None` mit Status `charging` und
+sonst unveränderten Werten zurück. Die Regelung
 überbrückt das bis zu 30 Sekunden mit der letzten gültigen Ablesung und sendet dem
 Gerät in dieser Zeit keinen neuen Befehl (siehe `LOGGING.md`). Ein Plugin braucht
 deshalb keine eigene Wiederholung über mehrere Regelzyklen und darf keine

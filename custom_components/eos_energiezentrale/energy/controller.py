@@ -65,11 +65,14 @@ EOS_ISSUE_AREAS = ('eos', 'eos_price', 'eos_measurements', 'goal', 'battery_limi
 
 
 def read_failed(value):
-    """A device reading without any value: the device did not answer."""
+    """A device reading without a usable value: the device did not answer.
+
+    A wallbox that reports charging but no charging power counts as well.
+    """
     if isinstance(value, BatteryReading):
         return value.soc is None and value.charge is None and value.discharge is None
     if isinstance(value, WallboxReading):
-        return value.watts is None and value.status in {'', 'unknown', 'unavailable'}
+        return value.watts is None and value.status in {'', 'unknown', 'unavailable', 'charging'}
     return False
 
 
@@ -513,17 +516,22 @@ class Controller:
                     WallboxReading(None, 'unavailable', False, None, None, None, None, None))
         self.errors.pop(area, None)
         if read_failed(value):
-            held = self.held_read(area, now)
+            held = self.held_read(area, now, value)
             return value if held is None else held
         self.valid_reads[area] = (value, now)
         self.read_hold.discard(area)
         return value
 
-    def held_read(self, area, now):
-        """The last valid reading of a briefly failing read area, or None."""
+    def held_read(self, area, now, value=None):
+        """The last valid reading of a briefly failing read area, or None.
+
+        A wallbox answer without power but with any other change is never held.
+        """
         last = self.valid_reads.get(area)
         if (self.backup_paused or last is None
-                or not 0 <= (now - last[1]).total_seconds() <= READ_HOLD_S):
+                or not 0 <= (now - last[1]).total_seconds() <= READ_HOLD_S
+                or (isinstance(value, WallboxReading) and value.status == 'charging'
+                    and replace(value, watts=last[0].watts, sample=last[0].sample) != last[0])):
             self.read_hold.discard(area)
             return None
         self.read_hold.add(area)

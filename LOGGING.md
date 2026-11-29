@@ -106,6 +106,12 @@ und Warnung im Log, wenn er 30 Sekunden anhält. Andere Lesefehler, etwa HTTP 40
 oder ungültige Antworten, erscheinen sofort; die Regelung überbrückt sie trotzdem
 höchstens 30 Sekunden.
 
+Dasselbe gilt, wenn eine Wallbox „lädt“ meldet, aber keine Ladeleistung liefert und
+sich sonst nichts geändert hat: Die letzte gültige Ablesung gilt bis zu 30 Sekunden
+weiter, und `plugin_measurements_incomplete` für `car` erscheint erst, wenn die
+Leistung 30 Sekunden fehlt. Ändern sich dabei Status, Grenzen oder Phasen, oder
+fehlt die Leistung einer nicht ladenden Wallbox, wirkt das wie bisher sofort.
+
 Ist ein Gerät während der Steuerung nicht erreichbar (auch Modbus-Ausnahme 10 oder 11
 eines Gateways wie des Victron GX), erscheint statt `runtime`
 die Warnung `control_resume`: Die Steuerung ist pausiert und wird jede Minute
@@ -309,6 +315,12 @@ refused or dropped connection, HTTP 408/409/423/429/500/502/503/504) also become
 a notice and log warning only once it lasts 30 seconds. Other read failures, such
 as HTTP 404 or invalid answers, appear at once; control still bridges them for at
 most 30 seconds.
+
+The same applies when a wallbox reports charging but returns no charging power
+and nothing else changed: its last valid read stands in for up to 30 seconds, and
+`plugin_measurements_incomplete` for `car` appears only once the power has been
+missing for 30 seconds. A changed status, limit or phase count, or missing power
+of a wallbox that is not charging, still acts at once.
 
 Plugin reads are monitored independently of the selected HA measurement sources.
 Exceptions, suppressed partial failures, incomplete/invalid telemetry and missing

@@ -93,11 +93,13 @@ class Unreliable(WallboxDriver):
 
     def __init__(self):
         self.error = None
+        self.watts = 0
+        self.status = 'connected'
 
     def _read(self, states, now):
         if self.error is not None:
             raise self.error
-        return WallboxReading(0, 'connected', False, 3, 6, 1, 16, now)
+        return WallboxReading(self.watts, self.status, False, 3, 6, 1, 16, now)
 
     def _pause(self, state): pass
     def _phase(self, phases, state): return False
@@ -172,3 +174,54 @@ def test_a_fleet_keeps_its_storage_command_through_a_brief_storage_outage():
         assert app.armed and 'battery_read' in app.read_hold
         app.battery_driver.apply.assert_not_called()
         app.battery_driver.release.assert_not_called()
+
+
+def test_a_wallbox_briefly_answering_without_power_keeps_charging(case):
+    charging = plan_charging(case)
+    case.box.pause.reset_mock()
+    no_power = replace(charging, watts=None, sample=None)
+    for seconds in (145, 140 + READ_HOLD_S):
+        now = NOW + timedelta(seconds=seconds)
+        case.ha.states.return_value = case.states(when=now)
+        case.box.read.return_value = no_power
+        case.app.tick(now, seconds)
+    case.box.pause.assert_not_called()
+    case.box.charge.assert_not_called()
+    assert 'wallbox_read' in case.app.read_hold and case.app.live['car'] == charging.watts
+    # Lasting without power, control stops as before.
+    now = NOW + timedelta(seconds=141 + READ_HOLD_S)
+    case.ha.states.return_value = case.states(when=now)
+    case.app.tick(now, 141 + READ_HOLD_S)
+    case.box.pause.assert_called()
+
+
+@pytest.mark.parametrize('status', ['disconnected', 'error', 'connected'])
+def test_a_reading_without_power_is_held_only_while_charging(case, status):
+    case.box.read.return_value = reading()
+    case.app.read_control_input(case.box, {}, NOW, 'wallbox_read')
+    unplugged = WallboxReading(None, status, False, None, None, None, None, None)
+    case.box.read.return_value = unplugged
+    later = NOW + timedelta(seconds=5)
+    assert case.app.read_control_input(case.box, {}, later, 'wallbox_read') is unplugged
+
+
+def test_missing_power_of_a_charging_wallbox_is_a_notice_only_once_it_lasts():
+    driver = Unreliable()
+    driver.status = 'charging'
+    driver.read({}, NOW)
+    driver.watts = None
+    for seconds in (1, DEVICE_READ_GRACE_S):
+        driver.read({}, NOW + timedelta(seconds=seconds))
+        assert codes(driver) == []
+    driver.read({}, NOW + timedelta(seconds=DEVICE_READ_GRACE_S + 1))
+    assert codes(driver) == ['plugin_measurements_incomplete']
+    driver.watts = 0
+    driver.read({}, NOW + timedelta(seconds=DEVICE_READ_GRACE_S + 5))
+    assert codes(driver) == []
+
+
+def test_missing_power_of_an_idle_wallbox_is_shown_at_once():
+    driver = Unreliable()
+    driver.watts = None
+    driver.read({}, NOW)
+    assert codes(driver) == ['plugin_measurements_incomplete']
