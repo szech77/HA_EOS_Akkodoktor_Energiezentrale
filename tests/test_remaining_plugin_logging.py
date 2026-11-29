@@ -260,7 +260,7 @@ def test_deye_nested_power_limit_error_keeps_original_register_in_both_operation
         assert not server.writes
 
 
-def test_deye_failed_activation_and_cleanup_preserve_both_causes():
+def test_deye_failed_activation_and_cleanup_preserve_both_causes(immediate_notices):
     with deye() as (driver,server,_):
         write=driver.client.write
         def failed_ack(address,values):

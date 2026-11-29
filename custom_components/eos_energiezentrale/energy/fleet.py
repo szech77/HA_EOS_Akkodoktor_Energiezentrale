@@ -356,7 +356,7 @@ class FleetController(Controller):
         if any(app.pv_support.active for _,app,_ in self.controllers):
             command=BatteryCommand('limits',0,opts['battery_discharge_w'])
         if command is None:
-            self.battery_driver.release(rows)
+            self.battery_call(self.battery_driver.release,rows)
         else:
             minimum=max((app.config.daily['battery_pv_min_soc'] for _,app,_ in self.controllers
                          if app.pv_support.active),default=self.config.daily['battery_min_soc'])
@@ -364,7 +364,7 @@ class FleetController(Controller):
             required=max((app.pv_support.required_w for _,app,_ in self.controllers if app.pv_support.active),default=0)
             if command.net_demand_w is not None and required:
                 command=replace(command,net_demand_w=max(command.net_demand_w,required),required_discharge_w=required)
-            self.battery_driver.apply(command,rows)
+            self.battery_call(self.battery_driver.apply,command,rows)
 
     def release_battery(self,states):
         self.battery_driver.release(states)

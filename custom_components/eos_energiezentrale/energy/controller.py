@@ -20,7 +20,7 @@ from .alignment import ChargeTransitionDisplay, report_times
 from .measurement_sources import CAR_SOC_MAX_AGE_S, resolve_sources
 from .vehicle_limits import charging_profile, optional_charger, vehicle_box, vehicle_phases
 from .eos_measurements import MeasurementSync, device_samples
-from .failures import BackendError, connection_lost
+from .failures import BackendError, brief_device_failure, connection_lost
 from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
 from .pv_support import PVSupport
 from .vehicle_projection import RANGE_MIN_SOC, car_range_view, projected_vehicle_soc
@@ -54,6 +54,9 @@ EOS_RUN_HOLD_S = 900
 # control is taken back every CONNECTION_RETRY_S, at most for CONNECTION_GIVE_UP_S.
 CONNECTION_RETRY_S = 60
 CONNECTION_GIVE_UP_S = 1800
+# A storage command that briefly lacks its confirmation is sent again in the next
+# cycles for this long before it switches control off or pauses it as before.
+COMMAND_RETRY_S = DEVICE_READ_GRACE_S
 # A storage device that briefly cannot be read keeps its last confirmed grid report
 # this long; a real backup report or a longer outage pauses control as before.
 SUPPLY_GRACE_S = 60
@@ -124,6 +127,8 @@ class Controller:
         self.errors = {}
         self.error_details = {}
         self.eos_grace = TransientGrace()
+        self.failed_command = None
+        self.command_retry_since = None
         self.control_step = "startup"
         self.last_failure = None
         self.goal = None
@@ -548,6 +553,9 @@ class Controller:
                     if self.connection_restored():
                         self.errors.pop("control_resume", None)
                 except Exception as error:
+                    if self.retry_command(error, started):
+                        self.stop_event.wait(max(0.1, 5 - (monotonic() - started)))
+                        continue
                     paused = self.pause_for_connection(error, started)
                     self.errors.pop("control_resume" if not paused else "runtime", None)
                     self.record_failure("control_resume" if paused else "runtime", error)
@@ -1160,12 +1168,41 @@ class Controller:
             live["battery_control"] = self.battery_control_mode
             return
         if command is None:
-            self.config.battery.release(states)
+            self.battery_call(self.config.battery.release, states)
         else:
             minimum=max(daily['battery_min_soc'],daily['battery_pv_min_soc']) if self.pv_support.active else None
             command = self.battery_dispatch(command, live, minimum)
-            self.config.battery.apply(command, states)
+            self.battery_call(self.config.battery.apply, command, states)
         live["battery_control"] = self.battery_control_mode = command.mode if command else "auto"
+
+    def battery_call(self, action, *args):
+        """Send a storage command; a failure is remembered so that a brief one is retried."""
+        self.failed_command = None
+        try:
+            result = action(*args)
+        except Exception as error:
+            self.failed_command = error
+            raise
+        self.command_retry_since = None
+        return result
+
+    def retry_command(self, error, clock):
+        """Keep control on while a storage command briefly lacks its confirmation.
+
+        Only a timeout, lost connection or late read-back of the storage command of
+        this cycle counts, and only for COMMAND_RETRY_S. The next cycle sends the
+        command again and its read-back confirms a setting the device applied late.
+        Anything else, or a longer failure, switches control off or pauses it as before.
+        """
+        if error is not self.failed_command or not self.armed or not brief_device_failure(error):
+            self.command_retry_since = None
+            return False
+        if self.command_retry_since is None:
+            self.command_retry_since = clock
+        if clock - self.command_retry_since >= COMMAND_RETRY_S:
+            self.command_retry_since = None
+            return False
+        return True
 
     def regulate_car(self, box, live, planned, pv, now, clock, states):
         daily, opts, driver = self.config.daily, self.input_options, self.config.wallbox

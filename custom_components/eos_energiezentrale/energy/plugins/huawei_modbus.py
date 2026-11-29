@@ -8,6 +8,7 @@ the storage and the read-only PV variant.
 """
 import ipaddress
 from math import floor
+from time import monotonic
 
 from .._modbus_tcp import ModbusTCP, ModbusError, checked_host
 from ..contracts import (BatteryDriver, BatteryFeatures, BatteryReading, InverterDriver,
@@ -19,7 +20,18 @@ from ..failures import PluginParameterError
 
 # The inverter ignores requests during the first second of a new connection.
 CONNECT_DELAY_S = 1.0
-TIMEOUT_S = 5
+# The SDongle answers slowly under load and applies a written setting only after a
+# while; it also serves few requests at a time, so read-backs are spaced out.
+TIMEOUT_S = 10
+CONFIRM_TIMEOUT_S = 15
+CONFIRM_INTERVAL_S = 1.0
+# A reconnect after a dropped request is very likely the same device; its identity is
+# checked again only after this time, so an overloaded SDongle gets no extra requests.
+IDENTITY_RECHECK_S = 900
+# Battery power limits only change with the installation; commands reuse them this long.
+LIMITS_MAX_AGE_S = 600
+# A command reuses storage telemetry from the control cycle's read for this long.
+TELEMETRY_MAX_AGE_S = 10
 # Forcible charge/discharge ends on its own after this period unless renewed.
 FORCIBLE_PERIOD_MIN = 5
 SELF_CONSUMPTION = 2
@@ -61,16 +73,20 @@ class HuaweiConnection:
             if values[key]!=int(values[key]) or not 1<=values[key]<=maximum:
                 raise PluginParameterError('Invalid Modbus endpoint',key)
         self.client=ModbusTCP(host,int(values['port']),int(values['unit_id']),timeout=TIMEOUT_S,
-                              connect_delay=CONNECT_DELAY_S)
+                              connect_delay=CONNECT_DELAY_S,confirm_timeout=CONFIRM_TIMEOUT_S,
+                              confirm_interval=CONFIRM_INTERVAL_S)
         self.grid=values['grid_meter_enabled']
         self.invert=values['grid_meter_invert']
         self.owner=None
         self.diagnostics={'failure':None}
         self.problems={}
         self.identified=None
+        self.identified_at=None
         self.identified_battery=False
         self.rated=None
         self.strings=None
+        self.power_limits=None
+        self.storage_state=None
 
     def context(self,stage,address,count):
         context={'stage':stage,'unit':self.client.unit,'address':address,'count':count}
@@ -109,10 +125,19 @@ class HuaweiConnection:
         raise ModbusError(message)
 
     def identity(self,battery):
-        """Verify model, rating and string count once per connection; a new one may be another device."""
-        if self.identified==self.client.opened and self.client.connected and (not battery or self.identified_battery):
+        """Verify model, rating and string count once per connection; a new one may be another device.
+
+        A reconnect within IDENTITY_RECHECK_S of the last check keeps the verified identity.
+        """
+        if (self.identified is not None and (not battery or self.identified_battery)
+                and (self.identified==self.client.opened and self.client.connected
+                     or monotonic()-self.identified_at<IDENTITY_RECHECK_S)):
+            # The connection in use, or the one the next request opens, counts as checked;
+            # the next recheck stays due on time.
+            self.identified=self.client.opened+(0 if self.client.connected else 1)
             return
         self.identified=None
+        self.power_limits=None
         name=b''.join(word.to_bytes(2,'big') for word in self.registers(30000,15,'identity'))
         if not name.rstrip(b'\0 ').startswith(b'SUN2000'):
             self.fail('identity',30000,15,'Expected a Huawei SUN2000 inverter')
@@ -128,6 +153,7 @@ class HuaweiConnection:
             self.identified_battery=True
         self.rated,self.strings=rated,strings
         self.identified=self.client.opened
+        self.identified_at=monotonic()
 
     def problem(self,key,address,count,max_age=120):
         # Retain rejected field locations, never register contents or values.
@@ -157,11 +183,19 @@ class HuaweiConnection:
         # Positive storage power charges, negative discharges.
         power=bounded(i32(data[3:5]),-100000,100000)
         if data[0] not in STORAGE_VALID: soc=power=None
+        self.storage_state=(soc,power,monotonic())
         return soc,power
+
+    def recent_storage(self):
+        """Storage telemetry of the current control cycle, read again only when older."""
+        if self.storage_state is not None and monotonic()-self.storage_state[2]<TELEMETRY_MAX_AGE_S:
+            return self.storage_state[:2]
+        return self.storage()
 
     def read(self,now,battery):
         self.diagnostics['failure']=None
         self.problems.clear()
+        self.storage_state=None
         self.identity(battery)
         solar=self.solar()
         ac=bounded(i32(self.registers(32080,2,'inverter_ac')),-1000000,1000000)
@@ -187,11 +221,16 @@ class HuaweiConnection:
                 for key in ('battery_soc','battery_charge','battery_discharge'): self.problem(key,37762,5)
         return soc,power,{key:Measurement(value,now if value is not None else None) for key,value in values.items()}
 
-    def limits(self):
+    def limits(self,cached=False):
         self.identity(True)
-        charge,discharge=u32(self.registers(37046,2,'power_limits')),u32(self.registers(37048,2,'power_limits'))
+        if cached and self.power_limits is not None and monotonic()-self.power_limits[2]<LIMITS_MAX_AGE_S:
+            return self.power_limits[:2]
+        data=self.registers(37046,4,'power_limits')
+        charge,discharge=u32(data[:2]),u32(data[2:])
         if not 0<charge<=100000 or not 0<discharge<=100000:
+            self.power_limits=None
             self.fail('power_limits',37046,4,'Invalid LUNA2000 power limits')
+        self.power_limits=(charge,discharge,monotonic())
         return charge,discharge
 
 
@@ -238,7 +277,7 @@ class HuaweiModbus(BatteryDriver):
         # The public contract checks the configured command features first.
         connection=self.connection
         connection.identity(True)
-        soc,power=connection.storage()
+        soc,power=connection.recent_storage()
         if soc is None or power is None:
             connection.fail('battery_status',37762,5,'Fresh LUNA2000 telemetry required')
         mode,grid_charging=connection.registers(47086,2,'working_mode')
@@ -247,7 +286,7 @@ class HuaweiModbus(BatteryDriver):
         forcible=connection.registers(47100,1,'forcible_state')[0]
         if forcible not in (0,1,2) or forcible and not self.owns_forcible:
             connection.fail('forcible_state',47100,1,'Forcible charge/discharge active outside this plugin')
-        maximum_charge,maximum_discharge=connection.limits()
+        maximum_charge,maximum_discharge=connection.limits(cached=True)
         self._operation_context={'stage':'dispatch'}
         charge=floor(min(maximum_charge,command.charge_w))
         discharge=floor(min(maximum_discharge,command.discharge_w))
@@ -290,9 +329,10 @@ class HuaweiModbus(BatteryDriver):
         # A forcible command from elsewhere is left alone; an own leftover from before a
         # restart ends with its period.
         if self.owns_forcible: self._stop_forcible()
-        limits=[u32(connection.registers(address,2,'power_settings')) for address in (47075,47077)]
+        data=connection.registers(47075,4,'power_settings')
+        limits=[u32(data[:2]),u32(data[2:])]
         if self.limited or 0 in limits:
-            maximum_charge,maximum_discharge=connection.limits()
+            maximum_charge,maximum_discharge=connection.limits(cached=True)
             connection.update(47075,words32(maximum_charge),'maximum_charge_power')
             connection.update(47077,words32(maximum_discharge),'maximum_discharge_power')
         self.limited=False

@@ -1,10 +1,11 @@
 """Plugin read incidents, including partial/empty returns, without private data."""
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import wraps
 from .contracts import BatteryReading, WallboxReading, PluginInfo
 from .status import DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details, transient_failure
 from .clients import reading, report_time, measurement_max_age
 from .domain import number
+from .failures import brief_device_failure
 
 
 def entity_reading(plugin, states, now, key, kind, age, measurements, units=None):
@@ -34,7 +35,7 @@ def partial_read_failure(plugin, error, stage):
         failures.append({**failure_details(error), 'stage':stage})
 
 
-def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=(), control_problems=(), stage=None, scope=None, group='read', status=None, include_partial=True, context=None, failure_code='plugin_read_failed', severity='warning', now=None):
+def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=(), control_problems=(), stage=None, scope=None, group='read', status=None, include_partial=True, context=None, failure_code='plugin_read_failed', severity='warning', now=None, brief=None):
     info = getattr(plugin, 'info', None)
     if not isinstance(info, PluginInfo) or info.identifier in {'none','devices'}:
         return
@@ -66,7 +67,7 @@ def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=
         if code is None:
             grace.clear(group)
         elif not grace.visible(group, details, now, brief=(
-                transient_failure(details) if code == failure_code else
+                (transient_failure(details) if brief is None else brief) if code == failure_code else
                 # A charging wallbox that answers without its power is bridged like a timeout.
                 code == 'plugin_measurements_incomplete' and status == 'charging' and set(missing) == {'car'}
                 and not controls and all(problem.get('reason') == 'not_reported' for problem in problems))):
@@ -93,14 +94,18 @@ def plugin_operation(operation):
                 context=getattr(error,'_plugin_failure_context',None)
                 if context is None:
                     error._plugin_failure_context=context=dict(plugin._operation_context)
+                # A command that briefly lacked its confirmation is retried by control and
+                # becomes a notice only once it lasts, like a short read failure.
                 report_plugin_read(plugin, error=error, group=operation, scope=scope, include_partial=False,
-                    context={'stage':operation, **context}, failure_code='plugin_operation_failed', severity='error')
+                    context={'stage':operation, **context}, failure_code='plugin_operation_failed', severity='error',
+                    now=datetime.now(timezone.utc), brief=brief_device_failure(error))
                 raise
             finally:
                 plugin._operation_context=previous
             # False means that phase feedback is still pending, not confirmed.
             if result is not False:
-                report_plugin_read(plugin, group=operation, context={}, include_partial=False)
+                report_plugin_read(plugin, group=operation, context={}, include_partial=False,
+                                   now=datetime.now(timezone.utc))
             return result
         return checked
     return decorate

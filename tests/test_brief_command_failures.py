@@ -1,0 +1,103 @@
+"""A storage command that briefly lacks its confirmation is retried instead of ending control."""
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+
+from custom_components.eos_energiezentrale.energy import plugin_diagnostics
+from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.controller import COMMAND_RETRY_S
+from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
+from custom_components.eos_energiezentrale.energy.failures import brief_device_failure
+from test_energy import NOW
+from test_huawei_modbus import huawei
+from test_vehicle_power_gap import case, plan_charging, reading, tick  # noqa: F401 (fixture)
+
+
+@pytest.mark.parametrize('failure', [TimeoutError('timed out'), ConnectionResetError(),
+                                     ModbusError('late', reason='readback_mismatch')])
+def test_a_brief_storage_command_failure_is_retried_within_the_limit(case, failure):
+    plan_charging(case)
+    case.battery.apply.side_effect = failure
+    case.battery.release.side_effect = failure
+    with pytest.raises(type(failure)) as raised:
+        tick(case, 145, reading())
+    assert case.app.failed_command is raised.value
+    assert case.app.retry_command(raised.value, 1000)
+    assert case.app.retry_command(raised.value, 1000 + COMMAND_RETRY_S - 1)
+    assert not case.app.retry_command(raised.value, 1000 + COMMAND_RETRY_S)
+
+
+def test_only_a_brief_failure_of_the_storage_command_is_retried(case):
+    plan_charging(case)
+    refused = ModbusError('refused', exception_code=3, reason='rejected')
+    case.battery.apply.side_effect = refused
+    case.battery.release.side_effect = refused
+    with pytest.raises(ModbusError) as raised:
+        tick(case, 145, reading())
+    assert not case.app.retry_command(raised.value, 1000)
+    # A read or any other failure in the same cycle is not the storage command's.
+    assert not case.app.retry_command(TimeoutError('read'), 1000)
+    case.app.armed = False
+    assert not case.app.retry_command(case.app.failed_command, 1000)
+
+
+def test_a_confirmed_command_ends_the_retry(case):
+    plan_charging(case)
+    case.app.command_retry_since = 1000
+    case.battery.apply.side_effect = case.battery.release.side_effect = None
+    tick(case, 145, reading())
+    assert case.app.command_retry_since is None and case.app.failed_command is None
+
+
+def test_brief_device_failures():
+    assert brief_device_failure(TimeoutError())
+    assert brief_device_failure(ModbusError('late', reason='readback_mismatch'))
+    for error in (ModbusError('no', exception_code=3, reason='rejected'),
+                  ModbusError('ack', reason='not_acknowledged'), ValueError('invalid')):
+        assert not brief_device_failure(error)
+
+
+def test_a_brief_command_failure_is_a_notice_only_once_it_lasts():
+    with huawei() as (driver, server, _):
+        driver.client.confirm_timeout, driver.client.confirm_interval = .05, .01
+        server.ignore_writes = True
+        command = BatteryCommand('limits', 1000, 1000)
+        with pytest.raises(ModbusError):
+            driver.apply(command, {})
+        assert not getattr(driver, 'telemetry_status', [])
+        later = plugin_diagnostics.datetime.now(plugin_diagnostics.timezone.utc) + timedelta(seconds=31)
+        with patch.object(plugin_diagnostics, 'datetime') as clock, pytest.raises(ModbusError):
+            clock.now.return_value = later
+            driver.apply(command, {})
+        assert [item['code'] for item in driver.telemetry_status] == ['plugin_operation_failed']
+        # A refusal is shown at once.
+        server.ignore_writes = False
+        server.reject = True
+        with pytest.raises(ModbusError):
+            driver.release({})
+        assert any(item['scope'].endswith('/release') for item in driver.telemetry_status)
+
+
+def test_a_fleet_sends_its_storage_command_through_the_retry():
+    import json
+    from unittest.mock import Mock
+    from sample_options import DEFAULTS
+    from custom_components.eos_energiezentrale.energy.fleet import create_controller
+    from test_energy import instruction, temporary_project_directory
+    from test_fleet import LocalHA, definitions
+    with temporary_project_directory() as directory:
+        opts = {**DEFAULTS, 'vehicles': json.dumps(definitions()), 'heat_entity': '', 'phase_wait_s': 10}
+        app = create_controller(LocalHA(opts), opts, directory)
+        app.config.eos = Mock()
+        app.config.eos.plan.return_value = {'generated_at': NOW.isoformat(), 'instructions': [
+            instruction(NOW, 'NON_EXPORT')] + [{**instruction(NOW, 'NON_EXPORT'), 'resource_id': row['resource']}
+                                               for row in definitions()]}
+        app.config.eos.solution.return_value = {}
+        failure = TimeoutError('timed out')
+        app.battery_driver.apply = Mock(side_effect=failure)
+        app.battery_driver.release = Mock(side_effect=failure)
+        app.set_armed(True)
+        with pytest.raises(TimeoutError) as raised:
+            app.tick(NOW, 0)
+        assert app.failed_command is raised.value and app.retry_command(raised.value, 0)

@@ -43,8 +43,10 @@ class ModbusTCP:
     whose Modbus service also serves other clients.
     """
 
-    def __init__(self, host, port, unit, timeout=3, connect_delay=0):
+    def __init__(self, host, port, unit, timeout=3, connect_delay=0, confirm_timeout=None, confirm_interval=None):
         self.host, self.port, self.unit, self.timeout = host, port, unit, timeout
+        # Devices that apply a setting late (e.g. a Huawei SDongle) get a longer read-back window.
+        self.confirm_timeout, self.confirm_interval = confirm_timeout, confirm_interval
         # Some devices (e.g. Huawei SUN2000) ignore requests sent right after connecting.
         self.connect_delay = connect_delay
         self.transaction = 0
@@ -154,8 +156,8 @@ class ModbusTCP:
         if response != expected:
             raise ModbusError("Modbus write was not acknowledged", reason="not_acknowledged")
         # Read back until the device reports the value, bounded in time; never accept a different value.
-        deadline = monotonic() + CONFIRM_TIMEOUT
+        deadline = monotonic() + (CONFIRM_TIMEOUT if self.confirm_timeout is None else self.confirm_timeout)
         while self.read(address, len(values)) != list(values):
             if monotonic() >= deadline:
                 raise ModbusError("Modbus register did not confirm requested value", reason="readback_mismatch")
-            sleep(CONFIRM_INTERVAL)
+            sleep(CONFIRM_INTERVAL if self.confirm_interval is None else self.confirm_interval)
