@@ -447,10 +447,17 @@ class Accounting:
             key=datetime.fromtimestamp(hour,timezone.utc).isoformat() if period=='day' else day if period=='month' else day[:7]
             savings.add(total,json.loads(payload))
             savings.add(bins.setdefault(key,savings.empty()),json.loads(payload))
-        car=consumers.get('car',{})
-        car_bins={row['time']:row.get('cost_eur',0.) for row in car.get('bins',[])}
-        return {**savings.report(total,car.get('total',{}).get('cost_eur',0.)),
-                'bins':[{'time':key,**savings.report(value,car_bins.get(key,0.))} for key,value in sorted(bins.items())]}
+        def figures(field,selected=None):
+            result={}
+            for name,entry in consumers.items():
+                amounts=[entry.get('total',{})] if selected is None else [row for row in entry.get('bins',[]) if row['time']==selected]
+                result[name]=sum(number(amount.get(field)) or 0. for amount in amounts)
+            return result
+        def compact(value):
+            return {key:item for key,item in value.items() if key!='consumers'}
+        return {**savings.report(total,figures('cost_eur'),figures('kwh')),
+                'bins':[{'time':key,**compact(savings.report(value,figures('cost_eur',key),figures('kwh',key)))}
+                        for key,value in sorted(bins.items())]}
 
     def grid_price(self, row):
         stamp = instant(row.get('time'))

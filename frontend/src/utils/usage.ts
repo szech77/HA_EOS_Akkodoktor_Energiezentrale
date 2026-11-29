@@ -3,7 +3,7 @@
  * control- or display-held power; every figure comes from the backend.
  */
 import type { Host } from '@/types/host'
-import type { Amount, Balance, Fact, Period, PvFlowKey, PvGapKey, Report, ReportView, Source, SourceAmount } from '@/types/usage'
+import type { Amount, Balance, Fact, Period, PvFlowKey, PvGapKey, Report, ReportView, Source, SourceAmount, SavingsEntry } from '@/types/usage'
 import type { Card } from '@/utils/devicePage'
 import { createFormat, isNumber } from '@/utils/format'
 
@@ -235,20 +235,39 @@ export function createUsageText(host: Host, zone: () => string | undefined, vehi
     }
   }
 
-  /** Savings against a home without control; the backend computes every amount. */
-  function savings(report: Report | null): PriceTable {
+  /** Saving of a report page: the whole home on the total, PV and grid pages, else the consumer's share. */
+  function savingsEntry(key: string, report: Report | null | undefined): SavingsEntry | null {
     const value = report?.savings
-    if (!value) return { heading: null, rows: [], note: null }
+    if (!value) return null
+    return ['total', 'pv', 'grid'].includes(key) ? value : value.consumers?.[key] ?? null
+  }
+  /** "+3,50 € · 35 %"; the percentage is left out when the backend has none. */
+  function savingsText(value: SavingsEntry): string {
+    const amount = `${value.estimated ? '≈ ' : ''}${value.saving_eur >= 0 ? '+' : '−'}${money(Math.abs(value.saving_eur))}`
+    return isNumber(value.percent) ? `${amount} · ${decimal(value.percent, 0)} %` : amount
+  }
+  /** Savings against a home without control; the backend computes every amount. */
+  function savings(key: string, report: Report | null): (PriceTable & { tag: string }) | null {
+    const value = savingsEntry(key, report)
+    if (!value) return null
     const approx = value.estimated
-    const row = (label: string, amount: number, sum = false): PriceRow => ({ label, rate: '', value: moneyOr(amount, approx), sum })
+    const row = (label: string, amount: number, rate = '', sum = false): PriceRow => ({ label, rate, value: moneyOr(amount, approx), sum })
+    const share = isNumber(value.percent) ? `${decimal(value.percent, 0)} %` : ''
+    const total = report?.savings
+    const parts = ['total', 'pv', 'grid'].includes(key) && total?.consumers?.['car']
+      ? [row(t('usage.savings_car'), total.car_eur), row(t('usage.savings_other'), total.other_eur)]
+      : []
+    const scope = ['pv', 'grid'].includes(key) ? 'usage.savings_scope_home' : ['house', 'heat'].includes(key) ? 'usage.savings_scope_shared' : ''
     return {
-      heading: t('usage.savings_heading', { comparison: moneyOr(value.comparison_eur, approx), actual: moneyOr(value.actual_eur, approx) }),
+      heading: scope ? t(scope) : null,
       rows: [
-        row(t('usage.savings_car'), value.car_eur),
-        row(t('usage.savings_other'), value.other_eur),
-        row(t('usage.savings_total'), value.total_eur, true),
+        row(t('usage.savings_without'), value.comparison_eur),
+        row(t('usage.savings_with'), value.actual_eur),
+        ...parts,
+        row(t('usage.savings_total'), value.saving_eur, share, true),
       ],
       note: t('usage.savings_note'),
+      tag: savingsText(value),
     }
   }
 
@@ -376,13 +395,21 @@ export function createUsageText(host: Host, zone: () => string | undefined, vehi
       href: '#usage/total', name: t('billing.total_consumption'), value: amountText(total),
       context: costWithPrice(total) + (balance ? ` · ${t('usage.net_short', { value: moneyOr(balance.net_eur, balance.cost_partial) })}` : ''), bar: null, feed: false,
     })
+    if (report.savings) {
+      const value = report.savings
+      tiles.push({
+        href: '#usage/total', name: t('usage.savings_tile'), value: `${value.estimated ? '≈ ' : ''}${value.saving_eur >= 0 ? '+' : '−'}${money(Math.abs(value.saving_eur))}`,
+        context: isNumber(value.percent) ? t('usage.savings_tile_percent', { percent: decimal(value.percent, 0) }) : t('usage.savings_tile_none'),
+        bar: null, feed: false,
+      })
+    }
     const sum = `${total ? energy(total.kwh) : '—'} · ${costValue(total)}` + (balance ? ` · ${t('usage.feed_short', { value: feedInMoney(balance) })}` : '')
     return { total: sum, tiles, note: [t('billing.partial'), total?.cost_partial ? t('billing.unknown_cost') : '', estimatedAverageNote(total)].filter(Boolean).join(' ') }
   }
 
   return {
     format, money, energy, energyOr, moneyOr, costValue, costWithPrice, averageCostLabel, feedInMoney, price, percent,
-    name, navName, sourceBar, binLabel, fact, figures, prices, mix, quality, dayBalance, savings,
+    name, navName, sourceBar, binLabel, fact, figures, prices, mix, quality, dayBalance, savings, savingsText,
   }
 }
 
