@@ -150,18 +150,44 @@ export interface SavingsEntry {
   readonly estimated: boolean
 }
 
+/** One home of the simulation comparison (savings.compare); amounts in kWh/EUR, shares in percent. */
+export interface CompareHome {
+  readonly load_kwh: number
+  readonly import_kwh: number
+  readonly export_kwh: number
+  readonly charge_kwh: number
+  readonly discharge_kwh: number
+  readonly cost_eur: number
+  readonly autarky_percent: number | null
+  readonly self_consumption_percent: number | null
+  /** Battery SoC at the end of the period, or null without a battery reading. */
+  readonly soc: number | null
+  /** Simulated home only: PV used directly and the value of the virtual battery's energy. */
+  readonly direct_kwh?: number
+  readonly battery_eur?: number
+}
+
+/** The real home beside the simulated home without control. */
+export interface SavingsCompare {
+  readonly pv_kwh: number
+  readonly real: CompareHome
+  readonly sim: CompareHome
+}
+
 export interface SavingsTotal extends SavingsEntry {
   readonly car_eur: number
   readonly other_eur: number
   readonly car_actual_kwh: number
   readonly car_baseline_kwh: number
   readonly seconds: number
+  readonly compare?: SavingsCompare
 }
 
 /** Savings of the whole home, per consumer ('house', 'heat', 'car', 'car/<id>') and per chart bin. */
 export interface Savings extends SavingsTotal {
   readonly consumers?: Readonly<Record<string, SavingsEntry>>
-  readonly bins?: readonly (SavingsTotal & { readonly time: string })[]
+  /** Per chart bin; cumulative_saving_eur is the period's saving up to the end of the bin. */
+  readonly bins?: readonly (SavingsTotal & { readonly time: string; readonly cumulative_saving_eur?: number })[]
 }
 
 export interface Report {

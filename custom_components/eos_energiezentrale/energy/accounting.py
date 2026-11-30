@@ -467,7 +467,14 @@ class Accounting:
             savings.add(bins.setdefault(key,savings.empty()),amount)
         def compact(value):
             return {key:item for key,item in value.items() if key!='consumers'}
-        return {**savings.report(total),'bins':[{'time':key,**compact(savings.report(value))} for key,value in sorted(bins.items())]}
+        result=[]
+        cumulative=0.
+        for key,value in sorted(bins.items()):
+            entry=compact(savings.report(value))
+            # Running saving of the period up to the end of this bin, for the comparison chart.
+            cumulative+=entry['saving_eur']
+            result.append({'time':key,**entry,'cumulative_saving_eur':cumulative})
+        return {**savings.report(total),'bins':result}
 
     def grid_price(self, row):
         stamp = instant(row.get('time'))

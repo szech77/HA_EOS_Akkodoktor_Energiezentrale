@@ -33,7 +33,7 @@ export interface Vehicle {
 export function usageKeys(features: Readonly<Record<string, boolean>> | undefined, vehicles: readonly Vehicle[]): string[] {
   const enabled = (key: string) => features?.[key] !== false
   const cars = enabled('car') ? ['car', ...(vehicles.length > 1 ? vehicles.map(item => `car/${item.id ?? ''}`) : [])] : []
-  return ['pv', 'house', ...cars, ...(enabled('heat') ? ['heat'] : []), 'grid', 'total']
+  return ['pv', 'house', ...cars, ...(enabled('heat') ? ['heat'] : []), 'grid', 'total', 'simulation']
 }
 
 export interface SourceBarModel {
@@ -125,10 +125,11 @@ export function createUsageText(host: Host, zone: () => string | undefined, vehi
     if (key === 'total') return t('billing.total_consumption')
     if (key === 'grid') return t('usage.grid_title')
     if (key === 'pv') return t('usage.pv_title')
+    if (key === 'simulation') return t('usage.simulation_title')
     if (key.startsWith('car/')) return vehicles().find(item => item.id === key.slice(4))?.name ?? t('device.car')
     return t(`device.${key}`)
   }
-  const navName = (key: string) => (key === 'total' ? t('billing.total') : key === 'grid' ? t('usage.grid_nav') : name(key))
+  const navName = (key: string) => (key === 'total' ? t('billing.total') : key === 'grid' ? t('usage.grid_nav') : key === 'simulation' ? t('usage.simulation_nav') : name(key))
 
   function sourceBar(amount: Amount | null | undefined): SourceBarModel {
     if (!amount || amount.kwh <= 0) return { empty: true, label: '', parts: [] }

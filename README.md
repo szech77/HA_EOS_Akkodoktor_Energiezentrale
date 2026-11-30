@@ -1293,6 +1293,7 @@ Alle Auswertungen sind gleich aufgebaut. Oben wechseln Chips zwischen PV-Erzeugu
 - **Woher kam der Strom?** bzw. bei Netz & Einspeisung **Wohin ging der PV-Strom?** (direkt verbraucht, in den Speicher, eingespeist).
 - **Was auffällt:** Das Backend wählt beste und schwächste Zeitabschnitte, höchste Einspeisung und höchsten Bezug, Tagesdurchschnitte, Ladetage und die Ersparnis aus; die Gesamtbilanz verlinkt hier die einzelnen Verbraucher.
 - **Ersparnis durch die Energiezentrale:** geschätzte Ersparnis in € und % gegenüber einem Haus mit gleichem Verbrauch, gleicher PV-Erzeugung und gleichen Preisen, aber ohne Steuerung, mit Kosten ohne und mit Steuerung. Die Gesamtbilanz, PV-Erzeugung und Netz & Einspeisung zeigen das ganze Haus (die Gesamtbilanz zusätzlich aufgeteilt auf Auto und übrige Verbraucher), Auto und jedes Fahrzeug ihren eigenen Wert, Haus und Wärmepumpe ihren Anteil. Anders als die Kennzahl „Ersparnis gegenüber reinem Netzbezug“ vergleicht sie mit einer PV-Anlage samt gleich großem Akku, die einfach nach Eigenverbrauch arbeitet. Siehe [Ersparnis durch die Energiezentrale](#ersparnis-durch-die-energiezentrale).
+- **Simulation:** Der Chip **Simulation** stellt den Realbetrieb neben das simulierte Haus ohne Steuerung, siehe [Realbetrieb und Simulation vergleichen](#realbetrieb-und-simulation-vergleichen).
 - Auf schmalen Bildschirmen sind Preise, Herkunft, Ersparnis und „Was auffällt“ zunächst eingeklappt.
 
 Die neue lokale Bilanz speichert Stundenaggregate dauerhaft in
@@ -1372,6 +1373,28 @@ Abschnitte mit angenäherten Messwerten kennzeichnet die Anzeige mit **≈**. Wa
 Energiezentrale durch Verschieben der Wärmepumpe spart, ist nicht enthalten: Deren
 Verbrauch fließt im Vergleichshaus zu denselben Zeiten ein. Akkuverschleiß und eine
 Einspeisebegrenzung werden nicht berücksichtigt.
+
+### Realbetrieb und Simulation vergleichen
+
+Unter **Auswertung → Simulation** steht der Realbetrieb neben dem simulierten Haus ohne
+Steuerung, für denselben Tag, Monat oder dasselbe Jahr wie in den übrigen Auswertungen:
+
+- **Kennzahlen:** Energiekosten des Realbetriebs (Netto der Bilanz ohne Grundpreis) und der
+  Simulation, die Ersparnis in € und % sowie die Autarkie beider Häuser.
+- **Vergleichswerte:** Tabelle mit Realbetrieb, Simulation und Differenz (Realbetrieb −
+  Simulation) für PV-Erzeugung, Verbrauch, Netzbezug, Einspeisung, Speicher geladen und
+  entladen, Autarkie, Eigenverbrauchsquote, Speicher-SoC am Ende des Zeitraums und
+  Energiekosten. Darunter steht, wie viel Energie der virtuelle Akku geliefert hat und was sie
+  zum Einspeisetarif einschließlich der Verluste gekostet hat.
+- **Diagramme** je Stunde, Tag oder Monat: Energiekosten beider Häuser, die seit Beginn des
+  Zeitraums aufgelaufene Ersparnis, Netzbezug und Einspeisung beider Häuser sowie in der
+  Tagesansicht der Speicher-SoC am Ende jeder Stunde (sonst die entladene Speicherenergie).
+  Zeigen oder Tippen auf einen Abschnitt zeigt seine Werte.
+
+Autarkie ist der Anteil des Verbrauchs, der nicht aus dem Netz kam; Netzladen des echten Akkus
+zählt dabei als Netzbezug. Die Eigenverbrauchsquote ist der Anteil der PV-Erzeugung, der nicht
+eingespeist wurde. Die Werte des Realbetriebs sind die Messwerte derselben Abschnitte, in denen
+die Simulation gerechnet wurde. Alle Werte berechnet das Backend; das Panel zeigt sie nur an.
 
 ### Einstellungen zur Bilanzierung
 
