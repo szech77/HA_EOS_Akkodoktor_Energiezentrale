@@ -237,7 +237,11 @@ jobs:
   clean_changelog:
     name: Remove released entries from branch draft
     needs: [tests, security, integration]
+    # The skipped reuse job is an ancestor; without a status function GitHub would skip
+    # this job, so the results of its direct needs are checked explicitly.
     if: >-
+      !cancelled() && needs.tests.result == 'success' && needs.security.result == 'success' &&
+      needs.integration.result == 'success' &&
       github.event_name == 'push' &&
       github.repository == 'szech77/HA_EOS_Akkodoktor_Energiezentrale' &&
       (startsWith(github.ref, 'refs/heads/feature/') ||

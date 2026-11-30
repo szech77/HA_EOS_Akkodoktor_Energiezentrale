@@ -150,3 +150,23 @@ def test_the_dispatch_run_skips_only_tests_and_integration_after_a_verified_reus
     assert 'reuse' in jobs['required']['needs']
     assert 'test "$TESTS" = skipped' in enforce and 'test "$TESTS" = success' in enforce
     assert 'test "$SECURITY" = success' in enforce and 'test "$REUSE" = success' in enforce
+
+
+def test_jobs_behind_the_reuse_job_never_inherit_its_skip():
+    """GitHub skips a job without a status function when any ancestor was skipped."""
+    workflow = yaml.safe_load((Path(__file__).resolve().parents[1] / '.github/workflows/ci.yml').read_text())
+    jobs = workflow['jobs']
+
+    def ancestors(key):
+        found = set()
+        for name in [jobs[key].get('needs', [])] if isinstance(jobs[key].get('needs', []), str) else jobs[key].get('needs', []):
+            found |= {name} | ancestors(name)
+        return found
+
+    for key, job in jobs.items():
+        if key != 'reuse' and 'reuse' in ancestors(key):
+            condition = str(job.get('if', ''))
+            assert any(name in condition for name in ('always()', '!cancelled()', 'success()', 'failure()')), key
+    cleanup = jobs['clean_changelog']['if']
+    for name in ('tests', 'security', 'integration'):
+        assert f"needs.{name}.result == 'success'" in cleanup
