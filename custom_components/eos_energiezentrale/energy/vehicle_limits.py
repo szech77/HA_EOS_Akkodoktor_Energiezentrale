@@ -16,6 +16,18 @@ def switchable(driver):
     return getattr(getattr(driver, 'features', None), 'phase_switching', False) is True
 
 
+def fixed_phases(box, driver, daily):
+    """Phases the wallbox is held on when automatic phase selection is off, or None.
+
+    None keeps the wallbox on the phases it currently uses, as before this setting existed.
+    The choice only applies to a wallbox that can switch and never exceeds its connection.
+    """
+    choice = daily.get('fixed_phases')
+    if daily.get('phase_auto') or choice not in (1, 3) or not switchable(driver):
+        return None
+    return 1 if choice == 1 or box.max_phases == 1 else 3
+
+
 def vehicle_box(box, driver, options):
     """The wallbox reading as the vehicle uses it.
 
@@ -35,7 +47,8 @@ def vehicle_box(box, driver, options):
 def charging_profile(box, driver, options, daily, connected):
     if box.max_phases is None or box.maximum is None or box.nominal_voltage is None:
         return (None, None, (0.,), False)
-    phases = box.max_phases if daily['phase_auto'] and driver.features.phase_switching else box.phases
+    phases = box.max_phases if daily['phase_auto'] and driver.features.phase_switching else (
+        fixed_phases(box, driver, daily) or box.phases)
     if phases in (1,3) and vehicle_phases(options) == 1:
         phases = 1
     if phases not in (1,3):

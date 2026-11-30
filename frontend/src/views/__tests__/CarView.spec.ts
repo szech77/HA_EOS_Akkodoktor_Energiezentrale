@@ -236,6 +236,29 @@ describe('charging switches and limits', () => {
     expect($<HTMLInputElement>('input[name=pv]')?.checked).toBe(false)
   })
 
+  it('offer fixed phases while automatic phase selection is off and save the choice', async () => {
+    const settings = { pv: true, fast: false, pv_target_soc: 70, target_soc: 80 }
+    const { $, request, refreshWith } = open('car/id4', fleet({ settings: { ...settings, phase_auto: true } }))
+    await flush()
+    expect($('select[name=fixed_phases]')).toBeNull()
+    await refreshWith(fleet({ settings: { ...settings, phase_auto: false, fixed_phases: 1 } }))
+    const select = $<HTMLSelectElement>('select[name=fixed_phases]')
+    expect(select?.value).toBe('1')
+    expect([...(select?.options ?? [])].map(option => option.value)).toEqual(['keep', '1', '3'])
+    if (!select) throw new Error('missing select')
+    select.value = '3'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    expect(sent(request)).toEqual(['settings', { fixed_phases: 3, vehicle_id: 'id4' }])
+    select.value = 'keep'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    expect(sent(request, 1)).toEqual(['settings', { fixed_phases: null, vehicle_id: 'id4' }])
+    // A wallbox without phase switching offers no choice.
+    await refreshWith(fleet({ settings: { ...settings, phase_auto: false }, plugins: { wallbox: { features: { phase_switching: false } } } }))
+    expect($('select[name=fixed_phases]')).toBeNull()
+  })
+
   it('disable automatic phase switching for a wallbox without it', async () => {
     const { $ } = open('car/id4', fleet({ plugins: { wallbox: { features: { phase_switching: false } } } }))
     await flush()
@@ -320,6 +343,50 @@ describe('charging goals', () => {
     view.show('car/a%2Fb')
     await flush()
     expect(goals()[0]?.querySelector('.goal-when b')?.textContent).toBe('72 %')
+  })
+})
+
+describe('vehicle at the wallbox', () => {
+  const assignment = (values: object = {}) => ({
+    vehicle: 'id4', name: 'VW ID.4', source: 'sensor', manual: false, pending: false, window_s: 300,
+    choices: [{ id: 'id4', name: 'VW ID.4' }, { id: 'zoe', name: 'Zoe' }], soc_source: 'vehicle', plan_available: true, ...values,
+  })
+
+  it('shows the detected vehicle and saves another choice for this wallbox', async () => {
+    const { $, text, request } = open('car/id4', fleet({ assignment: assignment() } as Partial<VehicleData>))
+    await flush()
+    const select = $<HTMLSelectElement>('#vehicle-assignment select')
+    expect([...(select?.options ?? [])].map(option => [option.value, option.textContent])).toEqual([
+      ['auto', 'Automatisch: VW ID.4'], ['id4', 'VW ID.4'], ['zoe', 'Zoe'], ['guest', 'Gastfahrzeug']])
+    expect(select?.value).toBe('auto')
+    expect(text('#vehicle-assignment .assignment-source')).toContain('eingesteckt')
+    input(select as unknown as HTMLInputElement, 'guest', ['change'])
+    await flush()
+    expect(sent(request)).toEqual(['settings', { assigned_vehicle: 'guest', vehicle_id: 'id4' }])
+  })
+
+  it('asks for a choice when the detection is ambiguous', async () => {
+    const { text } = open('car/id4', fleet({ assignment: assignment({ vehicle: null, name: null, source: 'ambiguous', pending: true }) } as Partial<VehicleData>))
+    await flush()
+    expect(text('#vehicle-assignment')).toContain('Automatisch: kein Fahrzeug')
+    expect(text('#vehicle-assignment .assignment-source')).toContain('Bitte Fahrzeug auswählen.')
+    expect(text('#vehicle-assignment .assignment-source')).toContain('5 min')
+  })
+
+  it('offers only fast and PV charging without a vehicle SoC', async () => {
+    const guest = assignment({ vehicle: 'guest', name: null, source: 'manual', manual: true, soc_source: 'none', plan_available: false })
+    const { $, text } = open('car/id4', fleet({ assignment: guest } as Partial<VehicleData>))
+    await flush()
+    expect($<HTMLSelectElement>('#vehicle-assignment select')?.value).toBe('guest')
+    expect(text('#vehicle-assignment .assignment-soc')).toContain('Nur Schnellladen und PV-Überschussladen')
+    expect(text('#vehicle-daily .switch')).toContain('bis das Fahrzeug voll ist')
+    for (const selector of ['#vehicle-daily .car-limits', '#car-goal', '#car-plan', '#vehicle-goals']) expect($(selector)).toBeNull()
+  })
+
+  it('is absent without an assignment from the backend', async () => {
+    const { $ } = open('car/id4')
+    await flush()
+    expect($('#vehicle-assignment')).toBeNull()
   })
 })
 

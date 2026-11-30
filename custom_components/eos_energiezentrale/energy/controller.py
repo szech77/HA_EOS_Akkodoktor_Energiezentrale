@@ -18,7 +18,7 @@ from .presentation import daily_pv_forecast, heat_utilization, power_references,
 from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
 from .measurement_sources import CAR_SOC_MAX_AGE_S, resolve_sources
-from .vehicle_limits import charging_profile, optional_charger, vehicle_box, vehicle_phases
+from .vehicle_limits import charging_profile, fixed_phases, optional_charger, vehicle_box, vehicle_phases
 from .eos_measurements import MeasurementSync, device_samples
 from .failures import BackendError, brief_device_failure, connection_lost
 from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
@@ -30,6 +30,8 @@ from .pv_availability import PVAvailability
 from .power_supply import checked_supply, configured_supply, requires_pause, supply_view
 from .contracts import BatteryReading, PowerSupplyReading, WallboxReading
 from .vehicle_idle import AREA as VEHICLE_IDLE, IdleReleaseWatch
+from .vehicle_assignment import (DEFAULT_WINDOW_S, GUEST, Assignments, car_profile, connected_state,
+                                 guest_profile, load_assignments, save_assignments)
 
 _LOGGER = logging.getLogger(__name__)
 # While EOS replans after changed vehicle inputs, a running plan-based charge keeps
@@ -173,6 +175,7 @@ class Controller:
         self.plan_hold_since = None
         self.external_vehicle_sync = False
         self.eos_measurements = MeasurementSync()
+        self.setup_assignment()
         self.last_vehicle_sync = -1000
         self.pv_support = PVSupport()
         self.stop_unconfirmed = False
@@ -791,8 +794,122 @@ class Controller:
                 return
         self.errors.pop('forecast', None)
 
+    def setup_assignment(self):
+        """A single vehicle at its wallbox; a guest vehicle can be chosen instead.
+
+        A fleet replaces this with the shared assignment of all its wallboxes."""
+        options = getattr(self.config, 'options', {})
+        self.assignment_point = 'vehicle'
+        self.assignment_owner = True
+        self.assignment_entities = {}
+        self.home_car = car_profile(options)
+        self.car_profiles = {'vehicle': self.home_car}
+        self.assigned_car = 'vehicle'
+        # 'sensor' or 'plugin' while a vehicle SoC source exists, 'none' without one.
+        self.soc_mode = None
+        self.assignments = None
+        directory = getattr(self.config, 'directory', None)
+        if options.get('wallbox_type', 'none') == 'none' or directory is None:
+            return
+        self.assignment_path = directory / 'assignment.json'
+        self.assignments = Assignments({'vehicle': {'name': str(options.get('vehicle_name') or 'E-Auto').strip()}},
+                                       {'vehicle': 'vehicle'}, options.get('vehicle_match_window_s', DEFAULT_WINDOW_S),
+                                       load_assignments(self.assignment_path))
+
+    def assignment_sensors(self, states):
+        return {car: connected_state(states, entity) for car, entity in self.assignment_entities.items()}
+
+    def store_assignments(self):
+        if self.assignments is None or not self.assignments.changed:
+            return
+        try:
+            save_assignments(self.assignment_path, self.assignments.state())
+        except OSError as error:
+            # Control continues with the assignment in memory; only a restart loses it.
+            self.record_failure('assignment_save', error)
+        else:
+            self.assignments.changed = False
+            self.errors.pop('assignment_save', None)
+
+    def update_assignment(self, box, states, now):
+        """Apply the vehicle connected to this wallbox before its values are read."""
+        if self.assignments is None:
+            return
+        if self.assignment_owner:
+            plugged = box.plugged if box.status not in ('unknown', 'unavailable', '') else None
+            self.assignments.observe(now, {self.assignment_point: plugged}, self.assignment_sensors(states))
+            self.store_assignments()
+        self.apply_car(self.assignments.vehicle(self.assignment_point))
+
+    def apply_car(self, vehicle):
+        """Use the charging parameters and SoC sensor of the assigned vehicle.
+
+        A guest or unassigned vehicle has no SoC sensor; it keeps the limits of the
+        wallbox's own vehicle. A change starts a new SoC estimate and EOS goal."""
+        if vehicle == self.assigned_car:
+            return
+        profile = self.car_profiles.get(vehicle) if vehicle not in (None, GUEST) else None
+        self.config.options.update(profile or guest_profile(self.home_car))
+        self.assigned_car = vehicle
+        self.soc = self.soc_report = self.soc_time = None
+        self.soc_w = 0
+        self.range_per_soc = None
+        self.soc_missing_since = None
+        self.last_soc_publish = None
+        self.goal_sync_revision += 1
+        self.goal_at = None
+        self.vehicle_profile_confirmed = None
+        self.last_vehicle_sync = -1000
+
+    def assign_vehicle(self, point, choice, now):
+        """Manual choice for a wallbox: a vehicle id, 'guest' or 'auto'."""
+        if self.assignments is None:
+            raise BackendError('No wallbox configured', reason='invalid_vehicle', fields=('assigned_vehicle',))
+        if not isinstance(choice, str):
+            raise BackendError('Invalid vehicle choice', reason='invalid_vehicle', fields=('assigned_vehicle',))
+        controllers = self.assignment_controllers()
+        point = self.assignment_point if point is None else point
+        if point not in {app.assignment_point for app in controllers}:
+            raise BackendError('Unknown wallbox', reason='invalid_vehicle', fields=('vehicle_id',))
+        try:
+            self.assignments.choose(point, None if choice == 'auto' else choice, now)
+        except ValueError as error:
+            raise BackendError('Unknown vehicle', reason='invalid_vehicle', fields=('assigned_vehicle',)) from error
+        self.store_assignments()
+        for app in controllers:
+            app.apply_car(self.assignments.vehicle(app.assignment_point))
+
+    def assignment_controllers(self):
+        return (self,)
+
+    def vehicle_capacity(self):
+        """The capacity EOS plans with; only sent where several vehicles share wallboxes."""
+        if len(self.car_profiles) < 2:
+            return None
+        return self.config.options.get('capacity_wh')
+
+    def assignment_view(self):
+        if self.assignments is None:
+            return None
+        soc = {'sensor': 'vehicle', 'plugin': 'wallbox', 'none': 'none'}.get(self.soc_mode)
+        return {**self.assignments.view(self.assignment_point), 'soc_source': soc,
+                'plan_available': self.soc_mode != 'none'}
+
+    def update_soc_mode(self):
+        if self.config.options.get('wallbox_type') == 'none':
+            self.soc_mode = None
+            return
+        source = self.source_configuration['sources'].get('car_soc', {}).get('source')
+        self.soc_mode = 'none' if source is None else source.get('type', 'sensor')
+
     def update_soc(self, states, box, now):
         if self.config.options.get("wallbox_type") == "none":
+            return False
+        if self.soc_mode == 'none':
+            # Neither the vehicle nor the wallbox report a SoC: no estimate, no warning.
+            self.soc = self.soc_report = self.soc_time = None
+            self.soc_w = 0
+            self.report_soc_availability(None, now)
             return False
         options = self.input_options
         entity = options["car_soc_entity"]
@@ -840,6 +957,11 @@ class Controller:
         source = report['sources'].get('car_soc')
         if source is None:
             return
+        if source['source'] is None:
+            # Without a configured SoC source only fast and PV charging are offered.
+            for status in ('missing', 'unavailable'):
+                report[status] = [key for key in report[status] if key != 'car_soc']
+            return
         source['available'] = raw is not None
         source['value'] = raw
         for status in ('missing', 'unavailable'):
@@ -859,7 +981,9 @@ class Controller:
         daily = self.config.daily
         ready = (not optional_charger(self.config.wallbox) or
                  self.vehicle_profile is not None and self.vehicle_profile[-1])
-        goal = (self.goal_target(now), departure) if departure and self.vehicle_connected is not False and ready else None
+        # Goal charging needs a vehicle SoC; without one EOS gets no goal.
+        goal = ((self.goal_target(now), departure) if departure and self.vehicle_connected is not False and ready
+                and self.soc_mode != 'none' else None)
         if self.external_goal_sync:
             self.goal_sync_ready = True
             return goal is not None and goal == self.goal and self.goal_at is not None
@@ -925,7 +1049,9 @@ class Controller:
                 clock - self.last_vehicle_sync >= (60 if profile == self.vehicle_profile_confirmed else 30)):
             self.last_vehicle_sync = clock
             try:
-                self.config.eos.set_vehicle_charging_limits(self.config.options['vehicle_resource'], *profile)
+                capacity = self.vehicle_capacity()
+                self.config.eos.set_vehicle_charging_limits(self.config.options['vehicle_resource'], *profile,
+                                                            **({'capacity_wh': capacity} if capacity else {}))
             except Exception as error:
                 self.record_failure('vehicle_limits', error)
                 self.vehicle_profile_confirmed = None
@@ -1025,12 +1151,15 @@ class Controller:
         # recovery after backup or an unknown status has been observed.
         if requires_pause(self.power_supply, now, opts, states):
             self.backup_paused = True
-        box = vehicle_box(self.read_control_input(self.config.wallbox, states, now, 'wallbox_read'),
-                          self.config.wallbox, self.config.options)
+        box = self.read_control_input(self.config.wallbox, states, now, 'wallbox_read')
+        self.update_assignment(box, states, now)
+        opts = self.config.options
+        box = vehicle_box(box, self.config.wallbox, opts)
         self.update_vehicle(box, now, clock)
         opts, states, self.source_configuration = resolve_sources(opts, states,
             ((self.config.battery, battery), (self.config.wallbox, box)), now, eos_prices=self.eos_prices)
         self.input_options = opts
+        self.update_soc_mode()
         self.pv_availability.observe(states, opts['pv_entity'], now)
         measured = self.update_soc(states, box, now)
         car_range = self.update_range(states, now, measured)
@@ -1129,7 +1258,9 @@ class Controller:
             maximum_power = self.vehicle_profile[0] or 0
         if self.vehicle_connected is False:
             maximum_power = 0
-        if daily["fast"] and self.soc is not None and self.soc < daily["target_soc"]:
+        # Without any SoC source the vehicle decides when it is full.
+        no_soc = self.soc_mode == 'none'
+        if daily["fast"] and (no_soc or self.soc is not None and self.soc < daily["target_soc"]):
             planned = maximum_power
         elif (plan_ready
               and car_order and car_order.mode in {"GRID_SUPPORT_IMPORT", "FORCED_CHARGE"}
@@ -1137,8 +1268,8 @@ class Controller:
             planned = maximum_power * car_order.factor
         plan_pv = (self.soc is not None and not daily["fast"] and not daily["pv"] and plan_ready
                    and car_order and car_order.mode == "NON_EXPORT" and self.soc < self.goal_target(now))
-        pv = (self.soc is not None and not daily["fast"] and
-              ((daily["pv"] and self.soc < daily["pv_target_soc"]) or plan_pv))
+        pv = (not daily["fast"] and ((daily["pv"] and (no_soc or self.soc is not None and self.soc < daily["pv_target_soc"]))
+                                     or bool(plan_pv)))
         planned, pv = self.hold_plan_decision(car_enabled and plan_ready, planned, bool(plan_pv), pv, box, now, clock)
         if not (pv and planned == 0):
             self.pv_session = False
@@ -1208,7 +1339,8 @@ class Controller:
         daily, opts, driver = self.config.daily, self.input_options, self.config.wallbox
         voltage = box.nominal_voltage or 230
         minimum_power = 6 * voltage
-        support_phases = 1 if daily['phase_auto'] and driver.features.phase_switching else box.phases
+        fixed = fixed_phases(box, driver, daily)
+        support_phases = 1 if daily['phase_auto'] and driver.features.phase_switching else fixed or box.phases
         support_minimum = minimum_power * (support_phases or 3)
         values = [live.get(key) for key in ('solar','grid','battery_charge','battery_discharge')]
         valid = (all(value is not None for value in values) and box.watts is not None
@@ -1323,6 +1455,9 @@ class Controller:
                 phase = 1
             elif phase == 1 and desired >= 3 * minimum_power + 150 and (not solar_only or box.amps >= maximum - 0.05):
                 phase = 3
+        elif fixed is not None:
+            # Automatic selection is off and the user fixed the phases for this wallbox.
+            phase = fixed
         if vehicle_phases(opts) == 1:
             # A single-phase vehicle never gains from three phases; keep the wallbox on one.
             phase = 1
@@ -1474,7 +1609,7 @@ class Controller:
         """Describe normal synchronization separately from API failures."""
         daily = self.config.daily
         if ('vehicle' not in self.control_domains() or self.config.options.get("wallbox_type") == "none"
-                or daily["fast"] or self.vehicle_connected is False
+                or daily["fast"] or self.vehicle_connected is False or self.soc_mode == 'none'
                 or (self.vehicle_profile is not None and not self.vehicle_profile[-1])
                 or (self.soc is not None and self.soc >= self.goal_target(now))):
             return None
@@ -1542,6 +1677,7 @@ class Controller:
                     "vehicle_limits": {"profile":self.vehicle_profile,
                         "confirmed":self.vehicle_profile is not None and self.vehicle_profile == self.vehicle_profile_confirmed},
                     "vehicle_planning": self.vehicle_planning_state(now),
+                    "assignment": self.assignment_view(),
                     "vehicle_plan_hold": self.plan_hold_since is not None,
                     "power_reference":power_references(opts,self.live,getattr(self.config.wallbox,"features",None)),
                     "heat_load_configured":bool(opts.get("heat_load_entity")), "live": dict(self.live), "display": dict(self.display), "flow_display": dict(self.flow_display), "settings": dict(self.config.daily),

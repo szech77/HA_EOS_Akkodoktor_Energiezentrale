@@ -509,6 +509,7 @@ an Mindest- und Maximal-SoC, wenn der Mindestwert nicht kleiner ist). Die
 | Einspeisereserve | 0–500 W; bei 0 W regelt die PV-Ladung möglichst nahe an Null-Netzleistung. |
 | Regelintervall | 5–120 s; Mindestabstand zwischen Stromanpassungen, zusätzlich ist eine neue Netzmessung erforderlich. |
 | Phasenautomatik | Automatischer Wechsel zwischen ein- und dreiphasigem Laden. Bei einem Fahrzeug mit `max_phases` = 1 bleibt die Wallbox einphasig. |
+| Phasen ohne automatische Wahl | Erscheint in der Fahrzeugansicht, wenn die Phasenautomatik aus ist und die Wallbox Phasen umschalten kann: **Wallbox-Einstellung beibehalten** (Standard, die Energiezentrale ändert die Phasen nicht), **Fest 1-phasig** oder **Fest 3-phasig**. Die Energiezentrale schaltet die Wallbox dann bei Bedarf auf die gewählte Phasenzahl und plant mit EOS entsprechend. Ein Fahrzeug mit `max_phases` = 1 lädt immer einphasig, eine einphasig angeschlossene Wallbox nie dreiphasig. |
 | Speicherunterstützung | Kann während tatsächlicher Auto-PV-Ladung die EOS-Entladesperre unter Beachtung der SoC-Grenzen aufheben. |
 | Speichergestützter PV-Ladestart | Eigener Schalter, standardmäßig aus; ermöglicht den Start bei kleinem Überschuss unterhalb der Fahrzeug-Mindestleistung. Benötigt zusätzlich Speicherunterstützung und aktives PV-Laden. |
 | Hausspeicher-Mindest-SoC für unterstützte PV-Ladestarts | Standard 50 %, einstellbar 0–98 %. Wirksam ist die höhere Grenze aus diesem Wert und dem allgemeinen Speicher-Mindest-SoC. Start ab zwei Prozentpunkten darüber, Ende der Unterstützung an der Grenze. |
@@ -1062,8 +1063,48 @@ andere Fahrzeuge bleiben fehlende Prognosen leer. Ungültige SoC-Werte bleiben
 Lücken; die Ladeleistung benötigt zusätzlich gültige Kapazität und Ladeeffizienz.
 Eine SoC-Prognose überschreibt keine aktuellen Fahrzeugmesswerte.
 
+#### Welches Fahrzeug steht an welcher Wallbox?
+
+Ein Fahrzeug kann auch **ohne eigene Wallbox** in die Liste aufgenommen werden
+(Plugin **No own wallbox (vehicle only)**). Es hat keine EOS-Ressource und lädt an
+der Wallbox, der es zugeordnet ist. Mindestens ein Fahrzeug braucht eine Wallbox.
+Jede Wallbox ordnet bei jedem Einstecken ein Fahrzeug zu:
+
+1. **Von Hand gewählt** in der Fahrzeugansicht unter **Fahrzeug an dieser Wallbox**.
+   Die Wahl gilt bis zum Abstecken; eine Wahl bei abgestecktem Kabel gilt für das
+   nächste Einstecken.
+2. **Erkannt über den Steckersensor**: Optional erhält jedes Fahrzeug einen Sensor
+   **Fahrzeug eingesteckt** (`connected_entity`, z. B. ein `binary_sensor` der
+   Fahrzeugintegration). Meldet genau ein Fahrzeug „eingesteckt“ innerhalb des
+   Zeitfensters vor oder nach der Wallbox, wird es zugeordnet. Das Zeitfenster stellt
+   **Grenzen → Zeitfenster Fahrzeugerkennung** ein (Standard 300 s, 30–3600 s).
+3. **Einziges Fahrzeug**: Gibt es nur ein Fahrzeug, ist es immer zugeordnet.
+4. **Ausschluss**: Melden alle anderen Fahrzeuge „nicht eingesteckt“ oder stehen sie
+   an einer anderen Wallbox, bleibt genau ein Fahrzeug übrig.
+5. **Fahrzeug der Wallbox**: Ohne solche Hinweise gilt das Fahrzeug, mit dem die
+   Wallbox eingetragen ist, solange sein Sensor nicht „nicht eingesteckt“ meldet.
+
+Melden mehrere Fahrzeuge im Zeitfenster „eingesteckt“ oder passt keine Regel, bleibt
+die Wallbox ohne Fahrzeug, bis eine Auswahl getroffen wird; bis dahin wird kein
+Fahrzeug-SoC angezeigt. Bis das Zeitfenster abgelaufen ist, kann eine spätere
+Fahrzeugmeldung das Ergebnis noch ändern; danach bleibt es für dieses Einstecken
+bestehen. Die Zuordnung wird in `assignment.json` gespeichert und übersteht einen
+Neustart. Mit mehreren Fahrzeugen übergibt die Energiezentrale EOS die Kapazität des
+zugeordneten Fahrzeugs zusammen mit den Ladegrenzen der Wallbox.
+
+Zusätzlich lässt sich **Gastfahrzeug** wählen, auch bei nur einem Fahrzeug. Ein
+Gastfahrzeug nutzt keine Fahrzeugsensoren, aber die Ladegrenzen (Strom, Phasen,
+Wirkungsgrad, Kapazität) des Fahrzeugs der Wallbox. Für ein Gastfahrzeug, ein nicht
+zugeordnetes Fahrzeug oder ein Fahrzeug ohne SoC-Sensor sind nur **Schnellladen** und
+**PV-Überschussladen** möglich: Beide laden, bis das Fahrzeug selbst aufhört, ohne
+Ziel-SoC. Ladeziele und EOS-Ladeplanung ruhen; EOS erhält dann kein Ladeziel. Liefert
+das Wallbox-Plugin einen Fahrzeug-SoC, gelten wieder alle Lademodi. Das generische
+Wallbox-Plugin kann dafür einen SoC-Sensor der Wallbox (`soc`, in %) lesen; der Wert
+zählt nur, solange ein Fahrzeug eingesteckt ist. Ein eingetragener, aber gerade
+fehlender SoC-Sensor sperrt das Laden weiterhin, bis wieder ein gültiger Wert vorliegt.
+
 Unter **Inbetriebnahme → EOS-Verbindung** erscheint bei einer eingerichteten
-Fahrzeugliste für jedes Auto ein eigenes Ressourcenfeld, beschriftet mit Name und
+Fahrzeugliste für jedes Auto mit eigener Wallbox ein eigenes Ressourcenfeld, beschriftet mit Name und
 stabiler Fahrzeug-ID. Dort beispielsweise `ev1` dem ID.4 und `ev2` einem zweiten
 Fahrzeug zuordnen. Die Ressourcen müssen bereits in EOS vorhanden und untereinander
 sowie gegenüber der Speicherressource eindeutig sein. Änderungen werden in derselben

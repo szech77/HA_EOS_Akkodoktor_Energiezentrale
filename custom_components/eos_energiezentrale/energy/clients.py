@@ -385,11 +385,16 @@ class EOS:
         returned = request(self.url + "/v1/config").get("devices", {}).get("batteries", {}).get(resource)
         confirmed(returned,desired)
 
-    def set_vehicle_charging_limits(self, resource, maximum, minimum, rates, active):
+    def set_vehicle_charging_limits(self, resource, maximum, minimum, rates, active, capacity_wh=None):
         """EOS requires positive maximum power; disable an absent EV via rates.
 
+        ``capacity_wh`` follows the vehicle connected to the wallbox where several
+        vehicles share wallboxes; otherwise the configured EOS capacity stays.
         Schema: devices/settings/batterysettings.py in Akkudoktor-EOS/EOS.
         """
+        if capacity_wh is not None and (isinstance(capacity_wh, bool) or number(capacity_wh) is None
+                                        or not 100 <= capacity_wh <= 1000000):
+            raise ValueError('Invalid vehicle capacity')
         if (type(active) is not bool or not isinstance(rates, (tuple,list)) or not rates
                 or (active and (maximum is None or minimum is None))
                 or any(isinstance(rate,bool) or number(rate) is None or not 0<=rate<=1 for rate in rates)
@@ -402,6 +407,7 @@ class EOS:
             if not isinstance(vehicles,dict) or not isinstance(vehicles.get(resource),dict):
                 raise BackendError('Configured vehicle is missing in EOS', reason='resource_missing')
             desired = {'charge_rates':list(rates) if active else [0.]}
+            if capacity_wh is not None: desired['capacity_wh']=capacity_wh
             if maximum is not None: desired['max_charge_power_w']=maximum
             if minimum is not None: desired['min_charge_power_w']=minimum
             if not active:

@@ -17,13 +17,18 @@ from .display import DisplayValues
 from .alignment import ChargeTransitionDisplay, report_times
 from .vehicle_limits import optional_charger
 from .power_supply import configured_supply, requires_pause, supply_view
+from .vehicle_assignment import DEFAULT_WINDOW_S, Assignments, car_profile, load_assignments
 
 SHARED_BATTERY_SETTINGS = {'battery_min_soc','battery_max_soc','battery_pv_support',
                            'battery_pv_start','battery_pv_min_soc','battery_pv_wait_s','battery_pv_surplus_w',
                            'reserve_w', 'regulation_interval_s', 'holiday_state', 'holiday_locality', 'holiday_catholic'}
 
 
-def vehicle_options(options):
+def vehicle_options(options, *, include_vehicles=False):
+    """Validated vehicle rows: by default only those with a wallbox (charging points).
+
+    A row with ``wallbox_type`` "none" is a vehicle without its own wallbox; it can be
+    assigned to any wallbox. ``include_vehicles`` returns those rows as well."""
     raw=options.get("vehicles", "[]")
     rows=json.loads(raw) if isinstance(raw,str) else raw
     if not isinstance(rows,list) or len(rows)>8:
@@ -34,7 +39,9 @@ def vehicle_options(options):
     controls=set()
     devices=set()
     allowed={"id","name","resource","soc_entity","soc_scale","range_entity","capacity_wh",
-             "charging_efficiency","max_current_a","max_phases","wallbox_type","wallbox_parameters"}
+             "charging_efficiency","max_current_a","max_phases","wallbox_type","wallbox_parameters",
+             "connected_entity"}
+    vehicles_only=[]
     for row in rows:
         if not isinstance(row,dict) or row.keys()-allowed:
             raise ValueError("Invalid vehicle definition")
@@ -48,10 +55,18 @@ def vehicle_options(options):
                 # A single listed vehicle may use the range sensor from the source sensors.
                 "car_range_entity":row.get("range_entity") or (options.get("car_range_entity","") if len(rows)==1 else ""),
                 "wallbox_type":row.get("wallbox_type","nrgkick"),
-                "wallbox_parameters":json.dumps(row.get("wallbox_parameters",{}))}
+                "wallbox_parameters":json.dumps(row.get("wallbox_parameters",{})),
+                "car_connected_entity":row.get("connected_entity","")}
         for key in ("capacity_wh","charging_efficiency","max_current_a","max_phases"):
             if key in row:
                 values[key]=row[key]
+        connected=values["car_connected_entity"]
+        if not isinstance(connected,str) or connected and not re.fullmatch(r"(binary_sensor|sensor|input_boolean)\.[a-z0-9_]+",connected):
+            raise ValueError("Invalid vehicle connection sensor")
+        if values["wallbox_type"] == "none":
+            # A vehicle without its own wallbox charges at the wallbox it is assigned to.
+            vehicles_only.append((identity,{**values,"vehicle_resource":""}))
+            continue
         if values["vehicle_resource"] in resources:
             raise ValueError("Each vehicle needs its own EOS resource")
         resources.add(values["vehicle_resource"])
@@ -68,6 +83,11 @@ def vehicle_options(options):
                 raise ValueError("Direct wallboxes cannot be shared by vehicles")
             devices.add(device_key)
         result.append((identity,values))
+    if vehicles_only and not result:
+        raise ValueError("At least one vehicle needs a wallbox")
+    if include_vehicles:
+        order={row["id"]:index for index,row in enumerate(rows)}
+        return sorted(result+vehicles_only,key=lambda item:order[item[0]])
     return result
 
 
@@ -127,11 +147,11 @@ def create_controller(ha,options,directory):
     vehicles=vehicle_options(options)
     if not vehicles:
         return Controller(ha,Configuration(options,ha,directory))
-    return FleetController(ha,options,directory,vehicles)
+    return FleetController(ha,options,directory,vehicles,vehicle_options(options,include_vehicles=True))
 
 
 class FleetController(Controller):
-    def __init__(self,ha,options,directory,vehicles):
+    def __init__(self,ha,options,directory,vehicles,cars=None):
         self.real_ha,self.targets,self.controllers=ha,{},[]
         self.vehicle_snapshots=[]
         self.global_options=options
@@ -170,7 +190,38 @@ class FleetController(Controller):
             controller.owned = self.armed
             self.controllers.append((identity,controller,proxy))
         self.fleet_resources={self.config.options["battery_resource"],*(app.config.options["vehicle_resource"] for _,app,_ in self.controllers)}
+        self.share_assignment(directory,cars if cars is not None else vehicles)
         self.share_general_settings()
+
+    def share_assignment(self,directory,cars):
+        """One assignment of all vehicles to all wallboxes; the fleet observes it once per poll."""
+        assignments=Assignments({identity:{"name":str(values.get("vehicle_name") or identity).strip(),
+                                           "connected_entity":values.get("car_connected_entity","")}
+                                 for identity,values in cars},
+                                {identity:identity for identity,_,_ in self.controllers},
+                                self.global_options.get("vehicle_match_window_s",DEFAULT_WINDOW_S),
+                                load_assignments(directory/"assignment.json"))
+        profiles={identity:car_profile(values) for identity,values in cars}
+        entities={identity:values.get("car_connected_entity","") for identity,values in cars
+                  if values.get("car_connected_entity")}
+        for identity,app,_ in self.controllers:
+            app.assignments=assignments
+            app.assignment_path=directory/"assignment.json"
+            app.assignment_point=identity
+            app.assignment_owner=False
+            app.car_profiles=profiles
+            app.home_car=profiles[identity]
+            app.assigned_car=identity
+        self.assignment_entities=entities
+
+    def assignment_controllers(self):
+        return tuple(app for _,app,_ in self.controllers)
+
+    def observe_assignment(self,boxes,rows,now):
+        plugged={key:box.plugged if box.status not in ('unknown','unavailable','') else None
+                 for key,box in boxes.items()}
+        self.assignments.observe(now,plugged,self.assignment_sensors(rows))
+        self.store_assignments()
 
     def close_resources(self):
         for _, app, _ in self.controllers:
@@ -233,8 +284,10 @@ class FleetController(Controller):
         opts,rows,shared_sources=resolve_sources(opts,rows,
             ((self.battery_driver,battery),(self.config.wallbox,primary_box)),now,keys=shared_keys,eos_prices=self.eos_prices)
         grid=reading(rows,opts["grid_entity"],now,"power",45)
-        actual={key:app.read_control_input(app.config.wallbox,rows,now,'wallbox_read').watts
-                for key,app,_ in self.controllers}
+        boxes={key:app.read_control_input(app.config.wallbox,rows,now,'wallbox_read')
+               for key,app,_ in self.controllers}
+        actual={key:box.watts for key,box in boxes.items()}
+        self.observe_assignment(boxes,rows,now)
         complete=all(value is not None for value in actual.values())
         snapshots=[]
         for key,app,proxy in self.controllers:
