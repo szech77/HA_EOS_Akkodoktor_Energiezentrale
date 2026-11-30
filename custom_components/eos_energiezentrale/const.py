@@ -39,6 +39,7 @@ DEFAULTS = {'display_transition_s': 30, 'sensor_alignment_s': 10, 'command_settl
  'max_current_a': 16,
  'max_phases': 3,
  'phase_wait_s': 60,
+ 'vehicle_match_window_s': 300,
  'regulation_interval_s': 20,
  'influx_url': '',
  'influx_database': 'homeassistant',
@@ -72,5 +73,6 @@ GROUPS = {'connection': ['eos_url', 'eos_timeout_s', 'language', 'battery_resour
             'max_current_a',
             'max_phases',
             'phase_wait_s',
+            'vehicle_match_window_s',
             'regulation_interval_s'],
  'history': ['influx_url', 'influx_database', 'influx_user', 'influx_password', 'influx_password_env']}

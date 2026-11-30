@@ -1,10 +1,10 @@
 """Generic wallbox: HA entities/helpers drive HA automations or hardware entities."""
 from dataclasses import replace
 
-from ..contracts import PluginInfo, PluginField, WallboxFeatures
+from ..contracts import Measurement, PluginInfo, PluginField, WallboxFeatures
 from ..entity_wallbox import EntityWallbox
 from ..plugin_parameters import parameters
-from ..domain import number
+from ..domain import instant, number
 from ..plugin_diagnostics import entity_reading, plugin_operation
 from ..failures import PluginParameterError
 
@@ -21,6 +21,8 @@ class GenericWallbox(EntityWallbox):
         PluginField("phase_feedback","Actual phase count (required with phase helpers)",required=False,default="",domains=("sensor","number","select")),
         PluginField("phase_switching","Supports phase switching","boolean",default=True),
         PluginField("status_map","Status mapping","json",default={"connected":"connected","charging":"charging","disconnected":"disconnected","wakeup":"wakeup","error":"error"}),
+        # Some wallboxes report the SoC of any connected vehicle, guests included.
+        PluginField("soc","Vehicle SoC reported by the wallbox (%)",required=False,default="",domains=("sensor",)),
     )
 
     def __init__(self,ha,params):
@@ -38,6 +40,9 @@ class GenericWallbox(EntityWallbox):
         if any(value not in {"connected","charging","wakeup","disconnected","unknown","unavailable","error"} for value in self.status_map.values()):
             raise PluginParameterError("Invalid normalized wallbox status",'status_map')
         self.zero_sample = self.zero_after = self.phase_requested = None
+        self.soc_entity = values["soc"]
+        if self.soc_entity:
+            self.measurement_keys = ("car","car_soc")
 
     def _read(self,states,now):
         self._source_problems={}
@@ -70,6 +75,13 @@ class GenericWallbox(EntityWallbox):
             if plug == "off": status = "disconnected"
             elif plug != "on": status = "unknown"
             elif not self.ids["status"]: status = "charging" if state.enabled and (state.watts or 0)>500 else "connected"
+        if self.soc_entity:
+            row = states.get(self.soc_entity,{})
+            value = number(row.get("state")) if row.get("attributes",{}).get("unit_of_measurement") == "%" else None
+            stamp = instant(row.get("last_reported") or row.get("last_updated"))
+            # Only while a vehicle is plugged in does the value belong to it.
+            plugged = status in {"connected","charging","wakeup"}
+            state = replace(state,measurements={"car_soc":Measurement(value if plugged else None,stamp if plugged else None)})
         return replace(state,status=status)
 
     @plugin_operation('pause')

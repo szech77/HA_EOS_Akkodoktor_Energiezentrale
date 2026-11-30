@@ -63,7 +63,11 @@
           "sensor_alignment_s": "Display measurement alignment tolerance (seconds)",
           "command_settle_s": "Measurement timeout after charging command (seconds)",
           "display_transition_s": "Hold display jump while vehicle power is delayed (seconds)",
-          "pv_peak_w": "PV reference power for the ring (W)"
+          "pv_peak_w": "PV reference power for the ring (W)",
+          "vehicle_match_window_s": "Vehicle detection window (s)"
+        },
+        "data_description": {
+          "vehicle_match_window_s": "Maximum time between \"plugged in\" at the wallbox and at the vehicle for an automatic assignment."
         }
       },
       "history": {
@@ -232,7 +236,11 @@
           "sensor_alignment_s": "Display measurement alignment tolerance (seconds)",
           "command_settle_s": "Measurement timeout after charging command (seconds)",
           "display_transition_s": "Hold display jump while vehicle power is delayed (seconds)",
-          "pv_peak_w": "PV reference power for the ring (W)"
+          "pv_peak_w": "PV reference power for the ring (W)",
+          "vehicle_match_window_s": "Vehicle detection window (s)"
+        },
+        "data_description": {
+          "vehicle_match_window_s": "Maximum time between \"plugged in\" at the wallbox and at the vehicle for an automatic assignment."
         }
       },
       "history": {
@@ -284,9 +292,13 @@
           "wallbox_enable": "Charging enabled",
           "wallbox_current": "Charging current",
           "wallbox_phases": "Number of phases",
-          "wallbox_parameters": "Plugin settings"
+          "wallbox_parameters": "Plugin settings",
+          "connected_entity": "Vehicle plugged-in sensor (optional)"
         },
-        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing."
+        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing.",
+        "data_description": {
+          "connected_entity": "Reports whether the vehicle itself is plugged in. If it switches on within the detection window of a wallbox, the vehicle is assigned to that wallbox."
+        }
       },
       "vehicle_edit": {
         "title": "Edit vehicle",
@@ -306,9 +318,13 @@
           "wallbox_status": "Charger status",
           "wallbox_enable": "Charging enabled",
           "wallbox_current": "Charging current",
-          "wallbox_phases": "Number of phases"
+          "wallbox_phases": "Number of phases",
+          "connected_entity": "Vehicle plugged-in sensor (optional)"
         },
-        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing."
+        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing.",
+        "data_description": {
+          "connected_entity": "Reports whether the vehicle itself is plugged in. If it switches on within the detection window of a wallbox, the vehicle is assigned to that wallbox."
+        }
       },
       "vehicle_remove": {
         "title": "Remove vehicle",
@@ -328,9 +344,13 @@
           "wallbox_status": "Charger status",
           "wallbox_enable": "Charging enabled",
           "wallbox_current": "Charging current",
-          "wallbox_phases": "Number of phases"
+          "wallbox_phases": "Number of phases",
+          "connected_entity": "Vehicle plugged-in sensor (optional)"
         },
-        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing."
+        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing.",
+        "data_description": {
+          "connected_entity": "Reports whether the vehicle itself is plugged in. If it switches on within the detection window of a wallbox, the vehicle is assigned to that wallbox."
+        }
       },
       "hardware_parameters": {
         "title": "Configure hardware plugins",
@@ -366,9 +386,13 @@
           "wallbox_enable": "Charging enabled",
           "wallbox_current": "Charging current",
           "wallbox_phases": "Number of phases",
-          "wallbox_parameters": "Plugin settings"
+          "wallbox_parameters": "Plugin settings",
+          "connected_entity": "Vehicle plugged-in sensor (optional)"
         },
-        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing."
+        "description": "Each charger needs distinct entities and a resource already configured in EOS. Keep the stable ID when editing.",
+        "data_description": {
+          "connected_entity": "Reports whether the vehicle itself is plugged in. If it switches on within the detection window of a wallbox, the vehicle is assigned to that wallbox."
+        }
       },
       "devices": {
         "title": "Devices and plugins",
@@ -451,7 +475,8 @@
       "no_vehicles": "No vehicle configured",
       "invalid_plugin": "Plugin unavailable or invalid.",
       "no_devices": "No devices configured.",
-      "use_device_manager": "This site uses the device list. Edit the selected device under Devices."
+      "use_device_manager": "This site uses the device list. Edit the selected device under Devices.",
+      "wallbox_required": "At least one vehicle needs a wallbox."
     }
   },
   "entity": {
@@ -1006,6 +1031,9 @@
         },
         "status_map": {
           "name": "Status mapping"
+        },
+        "soc": {
+          "name": "Vehicle SoC reported by the wallbox (%)"
         }
       }
     },

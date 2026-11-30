@@ -1690,6 +1690,49 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stored[1]["id"],"second")
         self.assertEqual(result["data"]["battery_type"],DEFAULTS["battery_type"])
 
+    async def test_vehicle_manager_adds_a_vehicle_without_own_wallbox(self):
+        flow=OptionsFlow()
+        flow.hass=self.hass
+        flow.handler=self.entry.entry_id
+        flow.context={"entry_id":self.entry.entry_id}
+        choice=await flow.async_step_vehicle_add()
+        options=choice["data_schema"].schema["wallbox_type"].config["options"]
+        self.assertIn({"value":"none","label":"No own wallbox (vehicle only)"},options)
+        form=await flow.async_step_vehicle_plugin({"wallbox_type":"none"})
+        self.assertNotIn("resource",{str(key) for key in form["data_schema"].schema})
+        self.assertIn("connected_entity",{str(key) for key in form["data_schema"].schema})
+        result=await flow.async_step_vehicle_parameters({"id":"zoe","name":"Zoe","soc_entity":"sensor.soc_zoe",
+            "connected_entity":"binary_sensor.zoe_plug","soc_scale":"percent","capacity_wh":52000,
+            "charging_efficiency":.9,"max_current_a":16,"max_phases":3})
+        self.assertEqual(result["type"],"create_entry")
+        stored=json.loads(result["data"]["vehicles"])
+        self.assertEqual([row["id"] for row in stored],["vehicle1","zoe"])
+        self.assertEqual((stored[1]["wallbox_type"],stored[1]["connected_entity"]),("none","binary_sensor.zoe_plug"))
+        # The vehicle that remains without the only wallbox could not charge anywhere.
+        self.hass.config_entries.async_update_entry(self.entry,options=result["data"])
+        removed=await flow.async_step_vehicle_remove({"vehicle_id":"vehicle1"})
+        self.assertEqual((removed["type"],removed["reason"]),("abort","wallbox_required"))
+
+    async def test_the_vehicle_at_a_wallbox_is_chosen_through_the_settings_request(self):
+        from custom_components.eos_energiezentrale.energy.fleet import create_controller
+        for fleet in (False, True):
+            with self.subTest(fleet=fleet):
+                options = {**DEFAULTS, "vehicles": json.dumps([{"id":"car", "resource":"ev1"}]) if fleet else "[]"}
+                app = create_controller(Mock(), options, self.directory)
+                app.config.eos = Mock()
+                coordinator = EnergyCoordinator(self.hass, self.entry, app)
+                point = {"vehicle_id":"car"} if fleet else {}
+                await coordinator.async_change(settings={"assigned_vehicle":"guest", **point})
+                self.assertEqual(coordinator.data["assignment"]["vehicle"] if not fleet else
+                                 app.assignments.vehicle("car"), "guest")
+                self.assertEqual(app.config.options["car_soc_entity"], "")
+                with self.assertRaises(ValueError):
+                    await coordinator.async_change(settings={"assigned_vehicle":"guest", "target_soc":70, **point})
+                with self.assertRaises(ValueError):
+                    await coordinator.async_change(settings={"assigned_vehicle":"other", **point})
+                await coordinator.async_change(settings={"assigned_vehicle":"auto", **point})
+                self.assertNotEqual(app.assignments.vehicle("car" if fleet else "vehicle"), "guest")
+
     async def test_removing_last_vehicle_does_not_restore_legacy_charger(self):
         flow=OptionsFlow()
         flow.hass=self.hass

@@ -6,6 +6,7 @@ import ChargingForm from '@/components/car/ChargingForm.vue'
 import FleetCards from '@/components/car/FleetCards.vue'
 import GoalCard from '@/components/car/GoalCard.vue'
 import GoalsEditor from '@/components/car/GoalsEditor.vue'
+import VehicleAssignment from '@/components/car/VehicleAssignment.vue'
 import ChartPanel from '@/components/device/ChartPanel.vue'
 import KpiCards from '@/components/device/KpiCards.vue'
 import ModeTimeline from '@/components/device/ModeTimeline.vue'
@@ -30,6 +31,8 @@ const instructions = computed(() => {
   return data.value && !plan.value ? page.plan('car', data.value) : null
 })
 const inactive = computed(() => Boolean(data.value && !page.vehicleActive(data.value.snapshot)))
+// Charging goals need a vehicle SoC; a guest or a vehicle without one charges fast or with PV only.
+const goals = computed(() => vehicle.value?.assignment?.plan_available !== false)
 
 async function showPlan() {
   scrollToPlan.value = false
@@ -49,13 +52,14 @@ watch([scrollToPlan, plan], ([wanted, current]) => {
     <a class="back usage-link" :href="`#usage/${route.key}`">{{ host.t('billing.open') }}</a>
     <FleetCards v-if="fleet" />
     <div v-else-if="vehicle" id="car-view" :key="vehicle.id ?? ''">
+      <VehicleAssignment />
       <div class="car-top">
-        <GoalCard v-if="plan" :plan="plan" :live="vehicle.live" @to-plan="showPlan" />
+        <GoalCard v-if="plan && goals" :plan="plan" :live="vehicle.live" @to-plan="showPlan" />
         <ChargingForm />
       </div>
-      <ChargePlanPanel v-if="plan" ref="planPanel" :plan="plan" />
+      <ChargePlanPanel v-if="plan && goals" ref="planPanel" :plan="plan" />
     </div>
-    <GoalsEditor v-if="vehicle && !fleet" :key="vehicle.id ?? ''" />
+    <GoalsEditor v-if="vehicle && !fleet && goals" :key="vehicle.id ?? ''" />
     <KpiCards v-if="cards.length" :cards="cards" :inactive="inactive" />
     <ChartPanel :charts="charts">
       <template v-if="!fleet" #timeline>
