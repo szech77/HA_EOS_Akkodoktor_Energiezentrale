@@ -8,7 +8,10 @@ Mit einem Beitrag bestätigst du, dass du die erforderlichen Rechte besitzt.
 Für Coding-Agents gelten ergänzend die [Arbeitsanweisungen in AGENTS.md](AGENTS.md),
 einschließlich der Nachbearbeitung von Dependabot-PRs.
 
-1. Branch unter `feature/` oder `bug/` anlegen.
+1. Branch unter `feature/` oder `bug/` von einem aktuellen `main` anlegen und vor dem
+   ersten Push `python tools/release.py clean-draft` ausführen. Der Befehl entfernt
+   die Stichpunkte des letzten stabilen Releases aus `New Version` (öffentliche
+   GitHub-API, kein Token nötig); so entfällt der Bot-Commit der CI.
 2. Änderungen klein und fachlich nachvollziehbar halten.
 3. Verhalten und relevante Fehlerfälle testen. Keine Tests schreiben, die nur die
    aktuelle Implementierungsstruktur spiegeln.
@@ -27,6 +30,9 @@ Die CI erhöht bei neuen Breaking Changes Major, bei Features Minor, sonst Patch
 Bereits veröffentlichte Stichpunkte unter `New Version` entfernt die CI nach
 erfolgreichen Tests, Sicherheits- und Integrationsprüfungen beim Push auf einen
 Arbeitsbranch durch einen Bot-Commit. Diesen mit `git pull --ff-only` übernehmen.
+Der Folgelauf für diesen Commit übernimmt die Test- und Integrationsergebnisse des
+geprüften Elterncommits, wenn nachweislich nur veröffentlichte Stichpunkte entfernt
+wurden; Sicherheits- und Release-Prüfungen laufen erneut.
 Nur neue/geänderte Stichpunkte gehen in den nächsten Release ein; die stabile
 Historie verhindert Wiederholungen auch nach der Bereinigung. Die vollständige
 nummerierte Historie steht im jeweiligen Release-Tag.

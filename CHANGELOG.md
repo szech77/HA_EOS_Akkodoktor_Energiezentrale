@@ -7,13 +7,11 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Feste Phasenzahl ohne Phasenautomatik: Ist die automatische Phasenwahl eines Fahrzeugs aus und kann die Wallbox Phasen umschalten, lässt sich in der Fahrzeugansicht unter „Phasen ohne automatische Wahl“ zwischen „Wallbox-Einstellung beibehalten“ (Standard, bisheriges Verhalten), „Fest 1-phasig“ und „Fest 3-phasig“ wählen. Die Energiezentrale schaltet die Wallbox dann auf die gewählte Phasenzahl, regelt Strom und Leistung dafür und übergibt EOS das passende Ladeprofil. Ein Fahrzeug mit einphasigem Ladegerät (`max_phases` = 1) lädt weiterhin immer einphasig.
-- Fahrzeuge und Wallboxen zuordnen: Ein Fahrzeug kann ohne eigene Wallbox in die Fahrzeugliste aufgenommen werden und an jeder Wallbox laden. Beim Einstecken ordnet die Energiezentrale das Fahrzeug zu, dessen optionaler Sensor „Fahrzeug eingesteckt“ innerhalb eines einstellbaren Zeitfensters (Standard 5 Minuten) vor oder nach der Wallbox „eingesteckt“ meldet. Ohne eindeutige Meldung gilt das einzige Fahrzeug, das einzige nicht ausgeschlossene Fahrzeug oder das Fahrzeug der Wallbox; bei mehreren gleichzeitigen Meldungen bleibt die Wallbox ohne Fahrzeug und ohne SoC-Anzeige, bis eine Auswahl getroffen wird. In der Fahrzeugansicht lässt sich das Fahrzeug an der Wallbox bis zum Abstecken von Hand wählen, auch ein Gastfahrzeug. SoC-Sensor, Kapazität und Ladegrenzen kommen vom zugeordneten Fahrzeug; mit mehreren Fahrzeugen erhält EOS die Kapazität des zugeordneten Fahrzeugs. Die Zuordnung übersteht einen Neustart.
-- Laden ohne Fahrzeug-SoC: Für ein Gastfahrzeug, ein nicht zugeordnetes Fahrzeug oder ein Fahrzeug ohne SoC-Sensor sind Schnellladen und PV-Überschussladen jetzt ohne Ziel-SoC möglich, bis das Fahrzeug selbst aufhört. Ladeziele und EOS-Ladeplanung ruhen dann, und ein fehlender SoC-Sensor ist keine Warnung mehr. Bisher lud ein Fahrzeug ohne SoC-Sensor gar nicht. Liefert das Wallbox-Plugin einen SoC, gelten alle Lademodi; das generische Wallbox-Plugin kann dafür einen SoC-Sensor der Wallbox lesen. Ein eingetragener, aber fehlender SoC-Sensor sperrt das Laden weiterhin.
+- Keine.
 
 ### Bugfixes
 
-- Keine.
+- CI: Der Folgelauf nach der automatischen Changelog-Bereinigung eines Arbeitsbranches wiederholt Tests und Home-Assistant-/HACS-Prüfung nicht mehr, wenn der Bot-Commit nachweislich nur veröffentlichte Stichpunkte aus `New Version` entfernt und dieselben Prüfungen für den Elterncommit erfolgreich waren; Security und Release-Metadaten laufen weiter. Neu ist `python tools/release.py clean-draft`, das die Bereinigung vor dem ersten Push lokal erledigt, sodass gar kein Bot-Commit entsteht.
 
 ### Breaking Changes
 

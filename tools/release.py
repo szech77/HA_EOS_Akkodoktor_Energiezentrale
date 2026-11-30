@@ -20,6 +20,8 @@ VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z
 BUILD_VERSION = re.compile(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:b[1-9][0-9]*)?\Z')
 MANIFEST = 'custom_components/eos_energiezentrale/manifest.json'
 ORIGIN = '.release-source.json'
+# The original repository; its stable releases define which draft bullets are released.
+DEFAULT_REPOSITORY = 'szech77/HA_EOS_Akkodoktor_Energiezentrale'
 # Pinned dependencies whose patch/minor or unversioned commit updates get release notes.
 REQUIREMENTS = ('requirements-dev.txt', 'requirements-test.txt')
 FRONTEND_PACKAGE = 'frontend/package.json'
@@ -269,6 +271,83 @@ def includes_stable_source(github, latest_source, source):
     return False
 
 
+def cleaned_changelog(text, baseline):
+    """The changelog without draft bullets of the latest stable release, or None if unchanged."""
+    current = draft_sections(text or '')
+    if current is None:
+        raise ValueError('Changelog cleanup requires New Version')
+    remaining = added_notes(current, baseline['notes'])
+    if remaining == current:
+        return None
+    headings = list(re.finditer(r'^## (.+)$', text, re.MULTILINE))
+    history = text[headings[1].start():] if len(headings) > 1 else ''
+    return text[:headings[0].end()]+'\n\n'+render_notes(remaining)+'\n'+history
+
+
+def draft_only_removed(old, new):
+    """True when ``new`` differs from ``old`` only by draft bullets removed from New Version."""
+    before, after = draft_sections(old or ''), draft_sections(new or '')
+    if before is None or after is None:
+        return False
+    head = lambda text: text[:re.search(r'^## ', text, re.MULTILINE).start()]
+    return (head(old) == head(new) and version_history(old) == version_history(new)
+            and not any(added_notes(after, before).values()))
+
+
+def reusable_checks(github, commit, jobs):
+    """The checked parent whose results also hold for ``commit``, or None.
+
+    A draft cleanup commit changes only the released bullets of New Version. Its code
+    is that of its single parent, so the parent's successful test, security and
+    integration jobs of a push or dispatch run (both check exactly that commit) apply.
+    Anything else, including an unexpected API answer, returns None: run everything.
+    """
+    if not re.fullmatch(r'[0-9a-f]{40}', commit or '') or not jobs:
+        raise ValueError('Reusing checks needs a full commit SHA and job names')
+    try:
+        parents = [row['sha'] for row in (github.request('/git/commits/'+commit) or {}).get('parents', [])]
+        if len(parents) != 1:
+            return None
+        parent = parents[0]
+        comparison = github.request('/compare/'+parent+'...'+commit) or {}
+        if (comparison.get('status') != 'ahead' or comparison.get('ahead_by') != 1
+                or [row.get('filename') for row in comparison.get('files', [])] != ['CHANGELOG.md']):
+            return None
+        if not draft_only_removed(file_at(github, parent, 'CHANGELOG.md'), file_at(github, commit, 'CHANGELOG.md')):
+            return None
+        runs = github.request('/actions/runs?head_sha='+parent+'&per_page=50') or {}
+        for run in runs.get('workflow_runs', []):
+            if (run.get('head_sha') != parent or run.get('event') not in ('push', 'workflow_dispatch')
+                    or run.get('path') != WORKFLOWS+'/ci.yml'):
+                continue
+            listed = github.request('/actions/runs/'+str(int(run['id']))+'/jobs?per_page=100') or {}
+            results = {row.get('name'): row.get('conclusion') for row in listed.get('jobs', [])}
+            if all(results.get(name) == 'success' for name in jobs):
+                return parent
+    except (HTTPError, OSError, KeyError, TypeError, ValueError):
+        return None
+    return None
+
+
+def clean_local_changelog(root, github, git=None):
+    """Clean the local draft before the first push, as the CI would; True if changed."""
+    baseline = stable_baseline(github)
+    if baseline is None:
+        return False
+    run = git or (lambda *args: subprocess.run(['git', *args], cwd=root, capture_output=True, text=True,
+                                               check=False).returncode)  # nosec B603 B607
+    if run('merge-base', '--is-ancestor', baseline['source'], 'HEAD') != 0:
+        raise ValueError('Update the branch with the latest stable source (git fetch, merge origin/main) first')
+    path = Path(root)/'CHANGELOG.md'
+    raw = path.read_bytes().decode('utf-8')
+    cleaned = cleaned_changelog(raw.replace('\r\n', '\n'), baseline)
+    if cleaned is None:
+        return False
+    # Keep the file's line endings so only the removed bullets show in the diff.
+    path.write_bytes(cleaned.replace('\n', '\r\n' if '\r\n' in raw else '\n').encode('utf-8'))
+    return True
+
+
 def clean_branch_changelog(github, source, branch):
     """Remove stable bullets with a fast-forward commit and recheck its head."""
     if not re.fullmatch(r'[0-9a-f]{40}', source or ''):
@@ -276,20 +355,16 @@ def clean_branch_changelog(github, source, branch):
     if not re.fullmatch(r'(?:feature|bug|bugfix)/[^\s\x00-\x1f]+', branch or ''):
         raise ValueError('Changelog cleanup is restricted to working branches')
     text = file_at(github, source, 'CHANGELOG.md')
-    current = draft_sections(text or '')
-    if current is None:
+    if draft_sections(text or '') is None:
         raise ValueError('Changelog cleanup requires New Version')
     baseline = stable_baseline(github)
     if baseline is None:
         return None
     if not includes_stable_source(github, baseline['source'], source):
         raise ValueError('Update the branch with the latest stable source before cleanup')
-    remaining = added_notes(current, baseline['notes'])
-    if remaining == current:
+    cleaned = cleaned_changelog(text, baseline)
+    if cleaned is None:
         return None
-    headings = list(re.finditer(r'^## (.+)$', text, re.MULTILINE))
-    history = text[headings[1].start():] if len(headings) > 1 else ''
-    cleaned = text[:headings[0].end()]+'\n\n'+render_notes(remaining)+'\n'+history
     ref = 'heads/'+quote(branch, safe='')
     head = github.request('/git/ref/'+ref)['object']['sha']
     original = github.request('/git/commits/'+source)
@@ -563,7 +638,8 @@ def publish_release(github, version, notes, commit, *, prerelease=False, title=N
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate", "prepare", "publish", "plan", "clean-branch"))
+    parser.add_argument("command", choices=("validate", "prepare", "publish", "plan", "clean-branch",
+                                            "clean-draft", "reuse-checks"))
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--notes", type=Path)
     parser.add_argument("--repository")
@@ -572,14 +648,32 @@ def main():
     parser.add_argument('--channel', choices=('stable','beta'))
     parser.add_argument('--beta-number')
     parser.add_argument('--branch', default='main')
+    parser.add_argument('--job', action='append', default=[],
+                        help='reuse-checks: name of a job that must have succeeded for the parent')
     args = parser.parse_args()
     try:
+        if args.command == 'reuse-checks':
+            # Read-only: decide whether a dispatch run may reuse its parent's results.
+            github = GitHub(args.repository or '', os.environ.get('GH_TOKEN', ''), read_only=True)
+            parent = reusable_checks(github, args.commit, args.job)
+            output = os.environ.get('GITHUB_OUTPUT')
+            if output:
+                with open(output, 'a', encoding='utf-8') as stream:
+                    stream.write(f"reuse={'true' if parent else 'false'}\nparent={parent or ''}\n")
+            print('Checks reused from parent:', parent if parent else 'no, running all checks')
+            return
         version, notes = release_metadata(args.root)
         if args.check_local_tag and not re.fullmatch(r'[0-9a-f]{40}', args.commit or ''):
             raise ValueError('Release target must be a full commit SHA')
         if args.check_local_tag and version is not None:
             check_local_tag(args.root, version, args.commit or "")
-        if args.command == 'clean-branch':
+        if args.command == 'clean-draft':
+            # Local cleanup before the first push; the public API needs no token.
+            github = GitHub(args.repository or DEFAULT_REPOSITORY, os.environ.get('GH_TOKEN', ''), read_only=True)
+            changed = clean_local_changelog(args.root, github)
+            print('Released entries removed from CHANGELOG.md' if changed else 'CHANGELOG.md draft needs no cleanup')
+            version, notes = release_metadata(args.root)
+        elif args.command == 'clean-branch':
             github = GitHub(args.repository or '', os.environ.get('GH_TOKEN', ''))
             target = clean_branch_changelog(github, args.commit, args.branch)
             print('Branch changelog cleaned and CI dispatched:', target or 'no cleanup needed')

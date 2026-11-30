@@ -16,8 +16,41 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # A changelog cleanup commit only removes released draft bullets; its code is that of
+  # its parent. Its dispatch run reuses the parent's test and integration results when
+  # tools/release.py verifies this and the parent's jobs succeeded; otherwise it runs all.
+  reuse:
+    name: Reuse checks of the cleaned parent
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reuse: ${{ steps.decide.outputs.reuse }}
+      parent: ${{ steps.decide.outputs.parent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Verify a draft-only cleanup of a checked parent
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: >-
+          python tools/release.py reuse-checks --repository "$REPOSITORY" --commit "$COMMIT"
+          --job "Tests Home Assistant 2026.11" --job "Home Assistant and HACS metadata"
+
   tests:
     name: Tests Home Assistant 2026.11
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -154,6 +187,8 @@ jobs:
 
   integration:
     name: Home Assistant and HACS metadata
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -231,7 +266,7 @@ jobs:
 
   required:
     name: Required checks
-    needs: [tests, security, integration, release_metadata, clean_changelog]
+    needs: [reuse, tests, security, integration, release_metadata, clean_changelog]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -243,15 +278,29 @@ jobs:
           INTEGRATION: ${{ needs.integration.result }}
           RELEASE: ${{ needs.release_metadata.result }}
           CLEANUP: ${{ needs.clean_changelog.result }}
+          REUSE: ${{ needs.reuse.result }}
+          REUSED: ${{ needs.reuse.outputs.reuse }}
+          DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
           CLEANUP_EXPECTED: >-
             ${{ github.event_name == 'push' &&
             github.repository == 'szech77/HA_EOS_Akkodoktor_Energiezentrale' &&
             (startsWith(github.ref, 'refs/heads/feature/') ||
             startsWith(github.ref, 'refs/heads/bug/') || startsWith(github.ref, 'refs/heads/bugfix/')) }}
         run: |
-          test "$TESTS" = success
+          if [ "$DISPATCH" = true ]; then
+            test "$REUSE" = success
+          else
+            test "$REUSE" = skipped
+          fi
+          if [ "$REUSED" = true ]; then
+            # Verified draft-only cleanup: the parent's tests and integration checks apply.
+            test "$TESTS" = skipped
+            test "$INTEGRATION" = skipped
+          else
+            test "$TESTS" = success
+            test "$INTEGRATION" = success
+          fi
           test "$SECURITY" = success
-          test "$INTEGRATION" = success
           test "$RELEASE" = success
           if [ "$CLEANUP_EXPECTED" = true ]; then
             test "$CLEANUP" = success
