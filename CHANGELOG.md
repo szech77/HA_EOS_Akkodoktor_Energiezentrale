@@ -12,7 +12,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- CI: Der Folgelauf nach der automatischen Changelog-Bereinigung eines Arbeitsbranches wiederholt Tests und Home-Assistant-/HACS-Prüfung nicht mehr, wenn der Bot-Commit nachweislich nur veröffentlichte Stichpunkte aus `New Version` entfernt und dieselben Prüfungen für den Elterncommit erfolgreich waren; Security und Release-Metadaten laufen weiter. Neu ist `python tools/release.py clean-draft`, das die Bereinigung vor dem ersten Push lokal erledigt, sodass gar kein Bot-Commit entsteht.
+- Keine.
 
 ### Breaking Changes
 
