@@ -19,6 +19,7 @@ from .energy.eos_measurements import MeasurementSync
 from .energy.controller import Controller
 from .energy.domain import instant, next_departure
 from .energy.drivers import DeviceNotReady
+from .energy.failures import BackendError
 from .energy.settings import changed_settings, settings_payload, save
 from .energy.source_diagnostics import source_diagnostics
 from .energy.status import IssueLog, TransientGrace, view_state, failure_details
@@ -228,7 +229,7 @@ class EnergyCoordinator(DataUpdateCoordinator):
 
     @staticmethod
     def _desired_goal(app, now):
-        if app.vehicle_connected is False:
+        if app.vehicle_connected is False or getattr(app, 'soc_mode', None) == 'none':
             return None
         if app.vehicle_profile is not None and not app.vehicle_profile[-1]:
             return None
@@ -263,7 +264,9 @@ class EnergyCoordinator(DataUpdateCoordinator):
     async def _async_sync_vehicle(self, app, resource, desired):
         error = None
         try:
-            await self.hass.async_add_executor_job(app.config.eos.set_vehicle_charging_limits, resource, *desired)
+            capacity = app.vehicle_capacity() if hasattr(app, 'vehicle_capacity') else None
+            await self.hass.async_add_executor_job(partial(app.config.eos.set_vehicle_charging_limits, resource, *desired,
+                                                           **({'capacity_wh': capacity} if capacity else {})))
         except Exception as caught:
             error = caught
         async with self.work_lock:
@@ -469,7 +472,8 @@ class EnergyCoordinator(DataUpdateCoordinator):
                          'min_soc': self.app.config.daily['battery_min_soc'],
                          'max_soc': self.app.config.daily['battery_max_soc']})
         for vehicle in self._vehicle_controllers():
-            values = vehicle.config.options
+            # The wallbox's own vehicle, not a vehicle that is currently assigned to it.
+            values = {**vehicle.config.options, **getattr(vehicle, 'home_car', {})}
             if values.get('wallbox_type') != 'none' and values.get('vehicle_resource'):
                 rows.append({'kind': 'electric_vehicles', 'resource': values['vehicle_resource'],
                              'name': values.get('vehicle_name', values['vehicle_resource']),
@@ -544,6 +548,12 @@ class EnergyCoordinator(DataUpdateCoordinator):
                         self.app.set_armed(enabled)
                     if control is not None:
                         self.app.set_control(**control)
+                    if settings is not None and "assigned_vehicle" in settings:
+                        # Which vehicle is at a wallbox; changes no charging setting.
+                        if settings.keys() - {"assigned_vehicle", "vehicle_id"}:
+                            raise BackendError("Assign the vehicle separately", reason='unknown_fields')
+                        self.app.assign_vehicle(settings.get("vehicle_id"), settings["assigned_vehicle"], now)
+                        settings=None
                     if settings is not None and "vehicle_id" in settings:
                         identity=settings["vehicle_id"]
                         if not hasattr(self.app,"change_vehicle_settings"):

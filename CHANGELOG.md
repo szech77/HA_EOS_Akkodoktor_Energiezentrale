@@ -7,12 +7,12 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Keine.
+- Fahrzeuge und Wallboxen zuordnen: Ein Fahrzeug kann ohne eigene Wallbox in die Fahrzeugliste aufgenommen werden und an jeder Wallbox laden. Beim Einstecken ordnet die Energiezentrale das Fahrzeug zu, dessen optionaler Sensor „Fahrzeug eingesteckt“ innerhalb eines einstellbaren Zeitfensters (Standard 5 Minuten) vor oder nach der Wallbox „eingesteckt“ meldet. Ohne eindeutige Meldung gilt das einzige Fahrzeug, das einzige nicht ausgeschlossene Fahrzeug oder das Fahrzeug der Wallbox; bei mehreren gleichzeitigen Meldungen bleibt die Wallbox ohne Fahrzeug und ohne SoC-Anzeige, bis eine Auswahl getroffen wird. In der Fahrzeugansicht lässt sich das Fahrzeug an der Wallbox bis zum Abstecken von Hand wählen, auch ein Gastfahrzeug. SoC-Sensor, Kapazität und Ladegrenzen kommen vom zugeordneten Fahrzeug; mit mehreren Fahrzeugen erhält EOS die Kapazität des zugeordneten Fahrzeugs. Die Zuordnung übersteht einen Neustart.
+- Laden ohne Fahrzeug-SoC: Für ein Gastfahrzeug, ein nicht zugeordnetes Fahrzeug oder ein Fahrzeug ohne SoC-Sensor sind Schnellladen und PV-Überschussladen jetzt ohne Ziel-SoC möglich, bis das Fahrzeug selbst aufhört. Ladeziele und EOS-Ladeplanung ruhen dann, und ein fehlender SoC-Sensor ist keine Warnung mehr. Bisher lud ein Fahrzeug ohne SoC-Sensor gar nicht. Liefert das Wallbox-Plugin einen SoC, gelten alle Lademodi; das generische Wallbox-Plugin kann dafür einen SoC-Sensor der Wallbox lesen. Ein eingetragener, aber fehlender SoC-Sensor sperrt das Laden weiterhin.
 
 ### Bugfixes
 
-- Huawei SUN2000 mit LUNA2000: Ein verzögert antwortender SDongle bricht die Steuerung nicht mehr ab (Issue #98). Bisher galt ein Speicherbefehl als fehlgeschlagen, wenn der SDongle den geschriebenen Wert nicht innerhalb von 1 Sekunde zurückmeldete, obwohl der Wert bereits gesetzt war; die Steuerung wurde dann mit „Gerätebefehl fehlgeschlagen“ ausgeschaltet. Das Plugin wartet jetzt bis zu 10 Sekunden auf eine Antwort und liest einen geschriebenen Wert bis zu 15 Sekunden lang zurück. Nach einem Verbindungsabbruch prüft es die Geräteidentität nur noch, wenn die letzte Prüfung mehr als 15 Minuten zurückliegt, und ein Befehl verwendet SoC, Akkustatus und Leistungshöchstwerte aus dem laufenden Zyklus bzw. der letzten 10 Minuten. Das entlastet den SDongle um mehrere Anfragen je Regelzyklus.
-- Ein Speicherbefehl, der kurz keine Bestätigung erhält, beendet die Steuerung nicht mehr sofort. Bei Zeitüberschreitung, abgebrochener Verbindung oder verspäteter Rückmeldung des geschriebenen Werts bleibt die Steuerung an, und der nächste Regelzyklus sendet den Befehl erneut; erst nach 30 Sekunden ohne Bestätigung wird die Steuerung wie bisher ausgeschaltet bzw. pausiert. Der Hinweis `plugin_operation_failed` erscheint in diesen Fällen erst nach 30 Sekunden, abgewiesene Befehle weiterhin sofort.
+- Keine.
 
 ### Breaking Changes
 

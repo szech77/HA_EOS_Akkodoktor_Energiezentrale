@@ -30,7 +30,8 @@ def schema_for(group, values):
     for key in GROUPS[group]:
         default = values[key]
         if group == 'connection' and key == 'vehicle_resource':
-            vehicles=json.loads(values.get('vehicles','[]'))
+            # Only vehicles with their own wallbox have an EOS resource.
+            vehicles=[row for row in json.loads(values.get('vehicles','[]')) if row.get('wallbox_type')!='none']
             if vehicles:
                 resources={row['id']:row.get('resource',row['id']) for row in vehicles}
                 control=selector.ObjectSelector(selector.ObjectSelectorConfig(fields={
@@ -76,12 +77,14 @@ def connection_values(base, submitted):
         values['vehicle_resource']=submitted.get('vehicle_resource','')
     if 'vehicle_resources' in submitted:
         rows=json.loads(base.get('vehicles','[]'))
+        charging=[row for row in rows if row.get('wallbox_type')!='none']
         resources=submitted['vehicle_resources']
-        if (not rows or not isinstance(resources,dict)
-                or resources.keys()!={row['id'] for row in rows}
+        if (not charging or not isinstance(resources,dict)
+                or resources.keys()!={row['id'] for row in charging}
                 or any(not isinstance(value,str) for value in resources.values())):
             raise ValueError('Invalid vehicle resource assignment')
-        values['vehicles']=json.dumps([{**row,'resource':resources[row['id']]} for row in rows])
+        values['vehicles']=json.dumps([{**row,'resource':resources[row['id']]} if row['id'] in resources else row
+                                       for row in rows])
     return values
 
 
@@ -240,6 +243,9 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
         if not isinstance(selected,str):
             return selected
         rows=[row for row in self._vehicle_rows() if row["id"]!=selected]
+        if rows and all(row.get("wallbox_type")=="none" for row in rows):
+            # Vehicles without a wallbox need at least one wallbox to charge at.
+            return self.async_abort(reason="wallbox_required")
         values={**self._vehicle_values(),"vehicles":json.dumps(rows)}
         if not rows:
             values["wallbox_type"]="none"
@@ -258,7 +264,7 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
             if user_input.get('remove_device') and getattr(self,'_listed_device',None):
                 return await self.async_step_device_delete()
             plugin = user_input.get("wallbox_type")
-            if plugin not in WALLBOX_DRIVERS or plugin=="none":
+            if plugin not in WALLBOX_DRIVERS:
                 configuration_failure(self, 'vehicle_plugin', ValueError('Invalid wallbox selection'))
                 return self.async_abort(reason="invalid_plugin")
             configuration_success(self, 'vehicle_plugin')
@@ -266,7 +272,10 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
             return await self.async_step_vehicle_parameters()
         old=next((row for row in self._vehicle_rows() if row['id']==self._editing_vehicle),{})
         marker=vol.Required('wallbox_type',**({'default':old['wallbox_type']} if old else {}))
-        fields={marker:selector.SelectSelector(selector.SelectSelectorConfig(options=plugin_choices(WALLBOX_DRIVERS,False)))}
+        # "none": a vehicle without its own wallbox, charged at any assigned wallbox.
+        choices=[{**item,"label":"No own wallbox (vehicle only)"} if item["value"]=="none" else item
+                 for item in plugin_choices(WALLBOX_DRIVERS,True)]
+        fields={marker:selector.SelectSelector(selector.SelectSelectorConfig(options=choices))}
         if old and getattr(self,'_listed_device',None):
             fields[vol.Optional('remove_device',default=False)]=selector.BooleanSelector()
         return self.async_show_form(step_id='vehicle_plugin',data_schema=vol.Schema(fields))
@@ -291,16 +300,20 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
         index=len(rows)+1
         defaults={"id":identity or f"vehicle{index}","name":old.get("name","E-Auto"),
                   "resource":old.get("resource",f"ev{index}"),"soc_entity":old.get("soc_entity",""),
+                  "connected_entity":old.get("connected_entity",""),
                   "soc_scale":old.get("soc_scale","factor"),"range_entity":old.get("range_entity",""),"capacity_wh":old.get("capacity_wh",77000),
                   "charging_efficiency":old.get("charging_efficiency",.9),"max_current_a":old.get("max_current_a",16),
                   "max_phases":old.get("max_phases",3)}
         plugin_id = getattr(self,"_vehicle_plugin",old.get("wallbox_type","nrgkick"))
         factory = WALLBOX_DRIVERS[plugin_id]
+        if plugin_id=="none":
+            # Without a wallbox the vehicle has no EOS resource of its own.
+            defaults.pop("resource")
         old_parameters = old.get("wallbox_parameters",{}) if old.get("wallbox_type",plugin_id)==plugin_id else {}
         defaults["wallbox_parameters"] = old_parameters
         errors={}
         if user_input is not None:
-            row={key:user_input.get(key,"") for key in ("id","name","resource","soc_entity","soc_scale","range_entity","capacity_wh","charging_efficiency","max_current_a")}
+            row={key:user_input.get(key,"") for key in ("id","name","resource","soc_entity","connected_entity","soc_scale","range_entity","capacity_wh","charging_efficiency","max_current_a")}
             # Forms of older versions do not send the phases; keep the vehicle's value.
             row["max_phases"]=user_input.get("max_phases",defaults["max_phases"])
             if identity is not None and row["id"]!=identity:
@@ -328,6 +341,8 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
                 field,value=await async_plugin_object(self,factory,value)
             elif key in {"soc_entity","range_entity"}:
                 field=selector.EntitySelector(selector.EntitySelectorConfig(domain="weather" if key == "weather_entity" else "sensor"))
+            elif key=="connected_entity":
+                field=selector.EntitySelector(selector.EntitySelectorConfig(domain=["binary_sensor","sensor","input_boolean"]))
             elif key=="soc_scale":
                 field=selector.SelectSelector(selector.SelectSelectorConfig(options=["factor","percent"]))
             elif key in {"capacity_wh","max_current_a"}:
@@ -338,7 +353,7 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
                 field=vol.Coerce(float)
             else:
                 field=str
-            optional=key in {"soc_entity","range_entity"}
+            optional=key in {"soc_entity","range_entity","connected_entity"}
             marker=vol.Optional if optional else vol.Required
             fields[marker(key,**({} if optional and not value else {"default":value}))]=field
         return self.async_show_form(step_id=step_id,data_schema=vol.Schema(fields),errors=errors)

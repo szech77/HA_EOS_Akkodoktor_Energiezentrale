@@ -63,7 +63,11 @@
           "sensor_alignment_s": "Zeitversatz der Anzeige-Messwerte (Sekunden)",
           "command_settle_s": "Wartefrist auf Messungen nach Ladebefehl (Sekunden)",
           "display_transition_s": "Anzeigesprung bei verzögerter Autoleistung zurückhalten (Sekunden)",
-          "pv_peak_w": "PV-Bezugsleistung für den Ring (W)"
+          "pv_peak_w": "PV-Bezugsleistung für den Ring (W)",
+          "vehicle_match_window_s": "Zeitfenster Fahrzeugerkennung (s)"
+        },
+        "data_description": {
+          "vehicle_match_window_s": "Höchster Abstand zwischen „eingesteckt“ an Wallbox und Fahrzeug für eine automatische Zuordnung."
         }
       },
       "history": {
@@ -232,7 +236,11 @@
           "sensor_alignment_s": "Zeitversatz der Anzeige-Messwerte (Sekunden)",
           "command_settle_s": "Wartefrist auf Messungen nach Ladebefehl (Sekunden)",
           "display_transition_s": "Anzeigesprung bei verzögerter Autoleistung zurückhalten (Sekunden)",
-          "pv_peak_w": "PV-Bezugsleistung für den Ring (W)"
+          "pv_peak_w": "PV-Bezugsleistung für den Ring (W)",
+          "vehicle_match_window_s": "Zeitfenster Fahrzeugerkennung (s)"
+        },
+        "data_description": {
+          "vehicle_match_window_s": "Höchster Abstand zwischen „eingesteckt“ an Wallbox und Fahrzeug für eine automatische Zuordnung."
         }
       },
       "history": {
@@ -284,9 +292,13 @@
           "wallbox_enable": "Ladefreigabe",
           "wallbox_current": "Ladestromvorgabe",
           "wallbox_phases": "Phasenanzahl",
-          "wallbox_parameters": "Plugin-Einstellungen"
+          "wallbox_parameters": "Plugin-Einstellungen",
+          "connected_entity": "Sensor „Fahrzeug eingesteckt“ (optional)"
         },
-        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten."
+        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten.",
+        "data_description": {
+          "connected_entity": "Meldet, ob das Fahrzeug selbst eingesteckt ist. Schaltet er innerhalb des Zeitfensters einer Wallbox ein, wird das Fahrzeug dieser Wallbox zugeordnet."
+        }
       },
       "vehicle_edit": {
         "title": "Fahrzeug bearbeiten",
@@ -306,9 +318,13 @@
           "wallbox_status": "Wallbox-Status",
           "wallbox_enable": "Ladefreigabe",
           "wallbox_current": "Ladestromvorgabe",
-          "wallbox_phases": "Phasenanzahl"
+          "wallbox_phases": "Phasenanzahl",
+          "connected_entity": "Sensor „Fahrzeug eingesteckt“ (optional)"
         },
-        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten."
+        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten.",
+        "data_description": {
+          "connected_entity": "Meldet, ob das Fahrzeug selbst eingesteckt ist. Schaltet er innerhalb des Zeitfensters einer Wallbox ein, wird das Fahrzeug dieser Wallbox zugeordnet."
+        }
       },
       "vehicle_remove": {
         "title": "Fahrzeug entfernen",
@@ -328,9 +344,13 @@
           "wallbox_status": "Wallbox-Status",
           "wallbox_enable": "Ladefreigabe",
           "wallbox_current": "Ladestromvorgabe",
-          "wallbox_phases": "Phasenanzahl"
+          "wallbox_phases": "Phasenanzahl",
+          "connected_entity": "Sensor „Fahrzeug eingesteckt“ (optional)"
         },
-        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten."
+        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten.",
+        "data_description": {
+          "connected_entity": "Meldet, ob das Fahrzeug selbst eingesteckt ist. Schaltet er innerhalb des Zeitfensters einer Wallbox ein, wird das Fahrzeug dieser Wallbox zugeordnet."
+        }
       },
       "hardware_parameters": {
         "title": "Plugin konfigurieren",
@@ -366,9 +386,13 @@
           "wallbox_enable": "Ladefreigabe",
           "wallbox_current": "Ladestromvorgabe",
           "wallbox_phases": "Phasenanzahl",
-          "wallbox_parameters": "Plugin-Einstellungen"
+          "wallbox_parameters": "Plugin-Einstellungen",
+          "connected_entity": "Sensor „Fahrzeug eingesteckt“ (optional)"
         },
-        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten."
+        "description": "Jeder Ladepunkt benötigt eigene Entitäten und eine bereits in EOS angelegte Ressource. Die stabile ID beim Bearbeiten beibehalten.",
+        "data_description": {
+          "connected_entity": "Meldet, ob das Fahrzeug selbst eingesteckt ist. Schaltet er innerhalb des Zeitfensters einer Wallbox ein, wird das Fahrzeug dieser Wallbox zugeordnet."
+        }
       },
       "devices": {
         "title": "Geräte und Plugins",
@@ -451,7 +475,8 @@
       "no_vehicles": "Kein Fahrzeug vorhanden",
       "invalid_plugin": "Plugin nicht verfügbar oder ungültig.",
       "no_devices": "Keine Geräte eingerichtet.",
-      "use_device_manager": "Diese Anlage nutzt die Geräteliste. Bitte unter Geräte das gewünschte Gerät bearbeiten."
+      "use_device_manager": "Diese Anlage nutzt die Geräteliste. Bitte unter Geräte das gewünschte Gerät bearbeiten.",
+      "wallbox_required": "Mindestens ein Fahrzeug braucht eine Wallbox."
     }
   },
   "entity": {
@@ -1006,6 +1031,9 @@
         },
         "status_map": {
           "name": "Zuordnung der Statuswerte"
+        },
+        "soc": {
+          "name": "Fahrzeug-SoC der Wallbox (%)"
         }
       }
     },
