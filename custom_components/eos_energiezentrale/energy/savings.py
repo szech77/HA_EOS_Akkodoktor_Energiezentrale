@@ -1,19 +1,24 @@
 """Estimated savings against a home without EOS Energiezentrale.
 
-The comparison home has the same consumption, PV generation and prices, but no
-control: PV covers the load first, its surplus charges a virtual battery and the
-rest is exported; a deficit discharges the virtual battery and the rest comes from
-the grid. It never charges from the grid, never exports from the battery and ignores
-prices. Its battery therefore only ever holds PV surplus, whose value is the feed-in
-tariff it did not earn, so the cash balance below values it correctly by itself.
+The comparison home takes only the real load curve of all consumers and the real PV
+generation; everything else is simulated. PV covers the load first, its surplus charges
+a virtual battery up to its charging power and the rest is exported; a deficit
+discharges the virtual battery down to its minimum SoC and up to its discharging power,
+and the rest comes from the grid. Nobody controls it: it never charges from the grid and
+never exports from the battery. The virtual battery starts empty at its minimum SoC.
 
 A vehicle in the comparison home charges at full power from plug-in until it holds
 the energy needed for its target SoC, and at least as much as it actually received.
 If it is unplugged after receiving less than the comparison home charged, the excess
 is credited back at its average cost, so both homes always deliver the same energy.
 
-Costs are cash: grid import x grid price - export x feed-in tariff. The grid base fee is
-the same in both homes and left out. Amounts are kWh/EUR on the AC side.
+Costs are valued like the ledger values consumption: grid import at the grid price,
+PV used directly at the feed-in tariff, battery energy at the cost of its charge and
+export credited with the feed-in tariff. The virtual battery only holds PV surplus, so
+its energy costs the feed-in tariff of the PV that charged it, divided by the charging
+and discharging efficiencies at the power of the moment. The real costs come from the
+ledger report of the same hours, so they match its net cost without the grid base fee,
+which is the same in both homes. Amounts are kWh/EUR on the AC side.
 """
 from .domain import number
 from .efficiency_curves import efficiency
@@ -21,14 +26,13 @@ from .efficiency_curves import efficiency
 # Two scenarios: 'rest' runs house and heat pump only, 'full' adds the vehicles that
 # charge at once. Their difference is the vehicles' share of the comparison cost.
 SCENARIOS = ('rest', 'full')
-FIELDS = ('actual_eur', 'rest_eur', 'full_eur', 'inventory_eur', 'pv_eur', 'car_actual_kwh', 'car_baseline_kwh',
-          'estimated_seconds', 'seconds')
-# Real costs and consumption of the ledger consumers in the same intervals.
+FIELDS = ('actual_eur', 'rest_eur', 'full_eur', 'car_actual_kwh', 'car_baseline_kwh', 'estimated_seconds', 'seconds')
+# Real costs and consumption of the ledger consumers in the same hours, added by the report.
 SPLITS = ('costs', 'energy')
 
 
 # Stored comparisons of another version are discarded and started again.
-VERSION = 2
+VERSION = 3
 # Below this comparison cost a percentage would mislead, e.g. a home that mostly exports.
 MIN_COMPARISON_EUR = .01
 
@@ -66,32 +70,42 @@ def battery_window(effective, limits):
             'charge_w': charge, 'discharge_w': discharge, 'effective': effective}
 
 
-def step(content, pv_w, load_w, hours, window):
-    """One interval of the comparison home: (grid import kWh, export kWh, new content kWh).
+def step(battery, pv_w, load_w, hours, window, price_ct, feed_in_ct):
+    """One interval of the comparison home.
 
-    ``content`` is the virtual battery's stored energy; without a battery window the
-    comparison home has no battery.
+    ``battery`` is the virtual battery's stored energy in kWh and the value of the part
+    above its minimum in EUR, or None without a battery. Returns the energy flows, the
+    energy cost of the interval and the new battery.
     """
-    surplus = (pv_w - load_w) * hours / 1000
-    if window is None:
-        return max(0., -surplus), max(0., surplus), content
-    effective = window['effective']
-    if surplus >= 0:
-        power = min(window['charge_w'], surplus * 1000 / hours) if hours > 0 else 0.
-        rate = efficiency(effective, 'charge', power)
-        room = max(0., window['max_kwh'] - content)
-        stored = min(power * hours / 1000, room / rate if rate > 0 else 0.)
-        return 0., surplus - stored, content + stored * rate
-    deficit = -surplus
-    power = min(window['discharge_w'], deficit * 1000 / hours) if hours > 0 else 0.
-    rate = efficiency(effective, 'discharge', power)
-    available = max(0., content - window['min_kwh'])
-    delivered = min(power * hours / 1000, available * rate)
-    return deficit - delivered, 0., content - (delivered / rate if rate > 0 else 0.)
-
-
-def cash(imported, exported, price_ct, feed_in_ct):
-    return imported * (price_ct or 0.) / 100 - exported * (feed_in_ct or 0.) / 100
+    pv, load = max(0., pv_w), max(0., load_w)
+    feed = (feed_in_ct or 0.) / 100
+    direct = min(pv, load) * hours / 1000
+    surplus = (pv - load) * hours / 1000
+    result = {'direct_kwh': direct, 'import_kwh': max(0., -surplus), 'export_kwh': max(0., surplus),
+              'battery_kwh': 0., 'battery_eur': 0., 'battery': battery}
+    if window is not None and battery is not None and hours > 0:
+        content, value = battery
+        effective = window['effective']
+        if surplus > 0:
+            power = min(window['charge_w'], surplus * 1000 / hours)
+            rate = efficiency(effective, 'charge', power)
+            room = max(0., window['max_kwh'] - content)
+            stored = min(power * hours / 1000, room / rate if rate > 0 else 0.)
+            # The stored PV would otherwise have earned the feed-in tariff.
+            result.update(export_kwh=surplus - stored, battery=(content + stored * rate, value + stored * feed))
+        elif surplus < 0:
+            deficit = -surplus
+            power = min(window['discharge_w'], deficit * 1000 / hours)
+            rate = efficiency(effective, 'discharge', power)
+            available = max(0., content - window['min_kwh'])
+            delivered = min(power * hours / 1000, available * rate)
+            withdrawn = delivered / rate if rate > 0 else 0.
+            cost = value * withdrawn / available if available > 0 else 0.
+            result.update(import_kwh=deficit - delivered, battery_kwh=delivered, battery_eur=cost,
+                          battery=(content - withdrawn, value - cost))
+    result['cost_eur'] = (result['import_kwh'] * (price_ct or 0.) / 100 + direct * feed + result['battery_eur']
+                          - result['export_kwh'] * feed)
+    return result
 
 
 class SavingsModel:
@@ -100,23 +114,20 @@ class SavingsModel:
     def __init__(self, state=None):
         state = state if isinstance(state, dict) else {}
         self.content = {key: number((state.get('content') or {}).get(key)) for key in SCENARIOS}
+        self.value = {key: number((state.get('value') or {}).get(key)) or 0. for key in SCENARIOS}
         sessions = state.get('sessions')
         self.sessions = {key: dict(value) for key, value in sessions.items()
                          if isinstance(key, str) and isinstance(value, dict)} if isinstance(sessions, dict) else {}
 
     def state(self):
-        return {'version': VERSION, 'content': dict(self.content),
+        return {'version': VERSION, 'content': dict(self.content), 'value': dict(self.value),
                 'sessions': {key: dict(value) for key, value in self.sessions.items()}}
 
-    def start(self, soc, window):
-        """Begin both virtual batteries at the real battery's content."""
-        value = number(soc)
-        if window is None or value is None:
-            return
-        energy = min(window['max_kwh'], max(window['min_kwh'], window['capacity_kwh'] * value / 100))
+    def start(self, window):
+        """Begin both virtual batteries empty, at their minimum SoC."""
         for key in SCENARIOS:
             if self.content[key] is None:
-                self.content[key] = energy
+                self.content[key], self.value[key] = window['min_kwh'], 0.
 
     def vehicle(self, key, context, actual_w, hours):
         """Energy the comparison vehicle takes in this interval, in kWh."""
@@ -152,33 +163,22 @@ class SavingsModel:
             return None
         return key, -excess, -excess * session['marginal_eur'] / session['baseline_kwh']
 
-    def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles, stored_kwh=0., stock_rate=None, ledger=None):
-        """Book one interval; returns its amounts or None when the inputs are incomplete.
+    def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles):
+        """Book one interval of the comparison home; returns its amounts or None when the
+        inputs are incomplete.
 
-        ``vehicles`` maps a vehicle key to (actual charging power in W, context).
-        ``stored_kwh`` is the real battery's content change in this interval and
-        ``stock_rate`` its book value in EUR/kWh: a battery that ends fuller than the
-        virtual one keeps energy it has already paid for, which counts in its favour.
-        ``ledger`` holds the ledger's amounts of this interval per consumer.
+        Only the real load and PV generation of ``row`` are used. ``vehicles`` maps a
+        vehicle key to (actual charging power in W, context).
         """
-        pv, grid, load = number(row.get('solar')), number(row.get('grid')), number(row.get('house_total'))
-        if pv is None or grid is None or load is None or hours <= 0:
+        pv, load = number(row.get('solar')), number(row.get('house_total'))
+        if pv is None or load is None or hours <= 0:
             return None
         if window is not None:
-            self.start(row.get('battery_soc'), window)
-        windows = {key: window if self.content[key] is not None else None for key in SCENARIOS}
+            self.start(window)
         amount = empty()
         amount['seconds'] = hours * 3600
         if row.get('estimated'):
             amount['estimated_seconds'] = amount['seconds']
-        amount['actual_eur'] = cash(max(0., grid) * hours / 1000, max(0., -grid) * hours / 1000, price_ct, feed_in_ct)
-        # PV has the same value in both homes: the feed-in tariff, as in the ledger.
-        amount['pv_eur'] = max(0., pv) * hours / 1000 * (feed_in_ct or 0.) / 100
-        for name, value in (ledger or {}).items():
-            if name == 'car' or name.startswith('car/'):
-                amount['costs'][name] = number(value.get('cost_eur')) or 0.
-            elif name in ('house', 'heat'):
-                amount['energy'][name] = number(value.get('kwh')) or 0.
         actual_car = sum(max(0., value or 0.) for value, _ in vehicles.values())
         rest = max(0., load - actual_car)
         baseline, credits = {}, []
@@ -196,12 +196,12 @@ class SavingsModel:
             if credit:
                 credits.append(credit)
         loads = {'rest': rest, 'full': rest + sum(baseline.values()) * 1000 / hours}
-        before = self.content['full']
         for key in SCENARIOS:
-            imported, exported, content = step(self.content[key] or 0., pv, loads[key], hours, windows[key])
-            if windows[key] is not None:
-                self.content[key] = content
-            amount[key + '_eur'] = cash(imported, exported, price_ct, feed_in_ct)
+            battery = (self.content[key], self.value[key]) if self.content[key] is not None else None
+            result = step(battery, pv, loads[key], hours, window, price_ct, feed_in_ct)
+            if result['battery'] is not None:
+                self.content[key], self.value[key] = result['battery']
+            amount[key + '_eur'] = result['cost_eur']
         total = sum(baseline.values())
         marginal = amount['full_eur'] - amount['rest_eur']
         for key, energy in baseline.items():
@@ -209,9 +209,6 @@ class SavingsModel:
             self.sessions[key]['marginal_eur'] += share
             amount['vehicles'][key] = {'eur': share, 'kwh': energy}
         amount['car_baseline_kwh'] = total
-        virtual = (self.content['full'] - before) if before is not None and self.content['full'] is not None else 0.
-        if number(stock_rate) is not None and number(stored_kwh) is not None:
-            amount['inventory_eur'] = (stored_kwh - virtual) * stock_rate
         for key, energy, cost in credits:
             amount['car_baseline_kwh'] += energy
             amount['full_eur'] += cost
@@ -220,6 +217,25 @@ class SavingsModel:
             entry['kwh'] += energy
         return amount
 
+
+def ledger_amounts(consumers, export=None):
+    """Real costs of one hour from the ledger report's amounts per consumer.
+
+    ``actual_eur`` is the net energy cost like the ledger's net cost without the grid
+    base fee: consumer costs, battery energy at its book price, less the feed-in credit.
+    """
+    amount = {'actual_eur': 0., 'costs': {}, 'energy': {}}
+    for name, value in consumers.items():
+        cost = number(value.get('cost_eur')) or 0.
+        if name == 'car' or name.startswith('car/'):
+            amount['costs'][name] = cost
+        elif name in ('house', 'heat'):
+            amount['energy'][name] = number(value.get('kwh')) or 0.
+        if '/' not in name:
+            amount['actual_eur'] += cost
+    if export is not None:
+        amount['actual_eur'] -= number(export.get('cost_eur')) or 0.
+    return amount
 
 
 def entry(comparison, saving, estimated):
@@ -230,13 +246,7 @@ def entry(comparison, saving, estimated):
 
 
 def report(total):
-    """Savings of a period from its booked amounts.
-
-    Costs are energy costs of the consumption as in the ledger: grid import at its price,
-    PV at the feed-in tariff and export credited with it. This adds the same PV value to
-    both homes, so the saving equals the cash difference, while the cost without control
-    stays a meaningful base for the percentage. The booked ``inventory_eur`` values the
-    difference between the real and the virtual battery's content change.
+    """Savings of a period from its booked amounts and the ledger's real costs.
 
     The vehicles' comparison cost is the extra cost of charging them at once and their
     actual cost comes from the ledger; the rest belongs to house and heat pump, which
@@ -244,13 +254,12 @@ def report(total):
     """
     costs, energy = total.get('costs') or {}, total.get('energy') or {}
     estimated = total['estimated_seconds'] > 0
-    comparison = total['full_eur'] + total['pv_eur']
-    actual = total['actual_eur'] - total['inventory_eur'] + total['pv_eur']
-    overall = entry(comparison, comparison - actual, estimated)
+    comparison = total['full_eur']
+    overall = entry(comparison, comparison - total['actual_eur'], estimated)
     vehicles = total.get('vehicles') or {}
     car_comparison = total['full_eur'] - total['rest_eur']
     car = entry(car_comparison, car_comparison - (costs.get('car') or 0.), estimated)
-    other = entry(total['rest_eur'] + total['pv_eur'], overall['saving_eur'] - car['saving_eur'], estimated)
+    other = entry(total['rest_eur'], overall['saving_eur'] - car['saving_eur'], estimated)
     consumers = {'car': car}
     for key, value in vehicles.items():
         if key != 'car':

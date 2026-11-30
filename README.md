@@ -1327,16 +1327,23 @@ wird mit einem nachgerechneten Haus mit demselben Verbrauch, derselben PV-Erzeug
 denselben Preisen, aber ohne Steuerung. Gerechnet wird in jedem Fünf-Minuten-Abschnitt der
 Bilanz, das Ergebnis wird stündlich gespeichert:
 
-- **Vergleichshaus:** PV versorgt zuerst die Verbraucher. Der Überschuss lädt einen virtuellen
-  Akku mit derselben Kapazität, denselben Wirkungsgraden, denselben Leistungsgrenzen und
-  demselben SoC-Bereich wie der echte; der Rest wird eingespeist. Fehlt Leistung, liefert der
-  virtuelle Akku bis zum Mindest-SoC, danach das Netz. Er lädt nie aus dem Netz, speist nie aus
-  dem Akku ein und kennt keine Preise. Er enthält also nur PV-Überschuss, dessen Wert die
-  entgangene Einspeisevergütung ist.
-- **Kosten** sind in beiden Fällen Netzbezug × Strompreis − Einspeisung × Vergütung. Die
-  Grundgebühr ist gleich und fällt heraus. Endet der echte Akku voller oder leerer als der
-  virtuelle, wird der Unterschied mit dem Buchpreis des Akkus bewertet. So erscheint
-  günstiges Netzladen nicht als Verlust an dem Tag, an dem geladen wurde.
+- **Vergleichshaus:** Vom echten Haus werden nur die Leistungskurve aller Verbraucher und die
+  PV-Erzeugung übernommen, alles andere wird nachgerechnet. PV versorgt zuerst die Verbraucher.
+  Der Überschuss lädt einen virtuellen Akku mit derselben Kapazität, denselben (bei
+  Wirkungsgradkurven leistungsabhängigen) Wirkungsgraden, derselben maximalen Lade- und
+  Entladeleistung und demselben SoC-Bereich wie der echte; der Rest wird eingespeist. Fehlt
+  Leistung, liefert der virtuelle Akku bis zum Mindest-SoC und bis zu seiner maximalen
+  Entladeleistung, den Rest das Netz, etwa wenn das Auto mehr Leistung braucht. Niemand steuert
+  ihn: Er lädt nie aus dem Netz und speist nie aus dem Akku ein. Bei der ersten Berechnung
+  steht er auf dem Mindest-SoC.
+- **Kosten** werden in beiden Häusern wie in der Bilanz bewertet: Netzbezug zum Strompreis,
+  PV direkt zum PV-Kostenansatz (Einspeisevergütung), Speicherstrom zu den Kosten seiner
+  Ladung, abzüglich der Einspeisevergütung. Der virtuelle Akku enthält nur PV-Überschuss; eine
+  entnommene kWh kostet daher die Einspeisevergütung der PV-Energie, die sie geladen hat,
+  einschließlich der Lade- und Entladeverluste bei der jeweiligen Leistung. **Mit der
+  Energiezentrale** sind die Kosten genau die der Bilanz in denselben Stunden: Netto ohne
+  Grundpreis, mit Speicherstrom zum Speicherpreis, also auch Netzladung zum Netzpreis beim
+  Laden. Die Grundgebühr ist in beiden Häusern gleich und fällt heraus.
 - **Auto:** Im Vergleichshaus lädt das Auto ab dem Anstecken mit voller Leistung, bis die
   Energie für den Ziel-SoC geladen ist, mindestens aber so viel wie tatsächlich. Wird es
   abgesteckt, bevor es tatsächlich so viel bekommen hat, wird der Überschuss zu seinen
@@ -1349,21 +1356,18 @@ Bilanz, das Ergebnis wird stündlich gespeichert:
   Einspeisung). Beide Teile ergeben zusammen immer die Gesamtersparnis. Bei mehreren
   Fahrzeugen hat jedes seinen eigenen Wert. Haus und Wärmepumpe teilen sich die Ersparnis
   der übrigen Verbraucher und deren Vergleichskosten nach ihrem Verbrauch.
-- **Kosten und Prozent:** Gezeigt werden wie in der Bilanz die Energiekosten des Verbrauchs:
-  Netzbezug zum Strompreis, PV-Strom zur Einspeisevergütung, abzüglich der Einspeisevergütung
-  für eingespeisten Strom. Der PV-Anteil ist in beiden Häusern gleich, die Ersparnis entspricht
-  also genau dem Unterschied der Stromrechnung. Der Prozentwert ist die Ersparnis bezogen auf
-  die Kosten ohne Steuerung, z. B. 5 %; war die Steuerung teurer, ist er negativ. Liegen die
-  Kosten ohne Steuerung unter 1 ct, entfällt er.
-- **Gleiche Zeiträume:** Die tatsächlichen Kosten von Auto und Verbrauchern werden im selben
-  Abschnitt wie das Vergleichshaus gebucht. Zeiten vor dem Update zählen daher nicht.
+- **Prozent:** Der Prozentwert ist die Ersparnis bezogen auf die Kosten ohne Steuerung,
+  z. B. 5 %; war die Steuerung teurer, ist er negativ. Liegen die Kosten ohne Steuerung unter
+  1 ct, entfällt er.
+- **Gleiche Zeiträume:** Die tatsächlichen Kosten zählen nur für die Stunden, in denen auch das
+  Vergleichshaus gerechnet wurde. Zeiten vor dem Update zählen daher nicht.
 - **Übersicht:** Die Kennzahl **Ersparnis heute** oben in der Übersicht zeigt die Ersparnis
   des laufenden Tages in €, darunter klein, um wie viel Prozent der Tag günstiger oder teurer
   war als ohne Steuerung. Sie ersetzt die frühere Kennzahl „Strompreis jetzt“; der aktuelle
   Strompreis steht weiterhin im Plan, im Energiefluss-Verlauf und auf den Detailseiten.
 
 Die Rechnung beginnt mit der ersten Bilanzierung nach dem Update; frühere Zeiträume haben
-keine Ersparnis. Der virtuelle Akku startet mit dem damaligen Inhalt des echten Akkus.
+keine Ersparnis. Der virtuelle Akku startet leer auf dem Mindest-SoC.
 Abschnitte mit angenäherten Messwerten kennzeichnet die Anzeige mit **≈**. Was die
 Energiezentrale durch Verschieben der Wärmepumpe spart, ist nicht enthalten: Deren
 Verbrauch fließt im Vergleichshaus zu denselben Zeiten ein. Akkuverschleiß und eine

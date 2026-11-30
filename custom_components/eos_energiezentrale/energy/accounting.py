@@ -392,12 +392,9 @@ class Accounting:
                             row['time']=cursor.isoformat()
                             if effective is not None and self.settings['efficiency_source']=='eos' and self.eos_battery is None:
                                 row['estimated']=True
-                            stocked=self.stock['kwh'] if self.stock is not None else None
-                            rate=known_rate(self.stock)
                             amounts=self.allocate(row,(end-cursor).total_seconds()/3600000,effective)
                             day=cursor.astimezone(self.zone).date().isoformat()
-                            stored=(self.stock['kwh']-stocked) if stocked is not None and self.stock is not None else None
-                            self.book_savings(db,row,(end-cursor).total_seconds()/3600,effective,vehicles,stored,rate,hour,day,amounts)
+                            self.book_savings(db,row,(end-cursor).total_seconds()/3600,effective,vehicles,hour,day)
                             for consumer,amount in amounts.items():
                                 old=db.execute('SELECT payload FROM energy WHERE hour=? AND day=? AND consumer=?',(hour,day,consumer)).fetchone()
                                 total=json.loads(old[0]) if old else empty()
@@ -431,17 +428,22 @@ class Accounting:
             result['car']=(number(consumers.get('car')),dict(self.savings_context.get('vehicle') or {}))
         return result
 
-    def book_savings(self,db,row,hours,effective,vehicles,stored,rate,hour,day,amounts=None):
+    def book_savings(self,db,row,hours,effective,vehicles,hour,day):
         window=savings.battery_window(effective,self.savings_context.get('battery'))
         amount=self.savings.interval(row,hours,self.grid_price(row),self.pv_price(row.get('time')),window,
-                                     self.vehicle_contexts(row,vehicles),stored,rate,amounts)
+                                     self.vehicle_contexts(row,vehicles))
         if amount is None: return
         old=db.execute('SELECT payload FROM savings WHERE hour=? AND day=?',(hour,day)).fetchone()
         total=savings.add(json.loads(old[0]) if old else savings.empty(),amount)
         db.execute('INSERT OR REPLACE INTO savings VALUES (?,?,?)',(hour,day,json.dumps(total)))
 
-    def savings_report(self, start, end, period, consumers):
-        """Savings of the report period, in total and per chart bin."""
+    def savings_report(self, start, end, period, hourly, now):
+        """Savings of the report period, in total and per chart bin.
+
+        ``hourly`` maps (hour, day) to the report's repaired and repriced ledger amounts
+        per consumer; only hours with a booked comparison count, so both homes cover the
+        same time and the real costs match the ledger's net cost without the base fee.
+        """
         first=int(datetime.combine(start,time(),self.zone).timestamp())//3600*3600-MAX_GAP_SECONDS
         last=int(datetime.combine(end,time(),self.zone).timestamp())+MAX_GAP_SECONDS
         with closing(self.connect()) as db:
@@ -452,8 +454,17 @@ class Accounting:
         total,bins=savings.empty(),{}
         for hour,day,payload in rows:
             key=datetime.fromtimestamp(hour,timezone.utc).isoformat() if period=='day' else day if period=='month' else day[:7]
-            savings.add(total,json.loads(payload))
-            savings.add(bins.setdefault(key,savings.empty()),json.loads(payload))
+            amount=json.loads(payload)
+            consumers={}
+            for name,value in (hourly.get((hour,day)) or {}).items():
+                value=deepcopy(value)
+                if name not in (EXPORT,STORAGE): self.estimate_unpriced_battery(value,now)
+                consumers[name]=value
+            export=consumers.pop(EXPORT,None)
+            consumers.pop(STORAGE,None)
+            savings.add(amount,savings.ledger_amounts(consumers,export))
+            savings.add(total,amount)
+            savings.add(bins.setdefault(key,savings.empty()),amount)
         def compact(value):
             return {key:item for key,item in value.items() if key!='consumers'}
         return {**savings.report(total),'bins':[{'time':key,**compact(savings.report(value))} for key,value in sorted(bins.items())]}
@@ -637,6 +648,8 @@ class Accounting:
             estimate_sources(amounts)
         repaired = {(consumer,amount['time'],amount['day']):amount for consumer,amounts in hourly.items() for amount in amounts}
         consumers = {}
+        # The same repaired and repriced amounts per hour, for the real costs of the savings.
+        ledger_hours = {}
         for hour, day, consumer, payload in rows:
             if not start.isoformat() <= day < end.isoformat():
                 continue
@@ -650,6 +663,7 @@ class Accounting:
                 grid_inventory.reprice_battery(amount, self.settings)
             add(entry["total"],amount)
             add(entry["bins"].setdefault(key,empty()),amount)
+            ledger_hours.setdefault((hour,day),{})[consumer] = amount
         for entry in consumers.values():
             entry["bins"]=[{"time":key,**value} for key,value in entry["bins"].items()]
             self.estimate_unpriced_battery(entry['total'],now)
@@ -671,4 +685,4 @@ class Accounting:
                 "started":self.started,"settings":self.settings,"effective":self.effective(),
                 "efficiency_curves":summary(self.effective()),"efficiency_curves_reason":self.curves_reason_view(),
                 "eos_error":self.eos_error,"pv_tariff":self.pv_tariff,"pv_price_ct":self.pv_price(now.isoformat()),"pv_error":self.pv_error,"stock":self.stock,"method":"proportional",
-                "savings":self.savings_report(start,end,period,consumers)}
+                "savings":self.savings_report(start,end,period,ledger_hours,now)}

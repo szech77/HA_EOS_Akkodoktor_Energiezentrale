@@ -8,7 +8,10 @@ import pytest
 
 from custom_components.eos_energiezentrale.energy import savings
 from custom_components.eos_energiezentrale.energy.accounting import Accounting
+from custom_components.eos_energiezentrale.energy.efficiency_curves import efficiency
+from custom_components.eos_energiezentrale.energy.report_values import report_values
 from test_accounting import sample
+from test_efficiency_curves import curves
 from test_energy import NOW, temporary_project_directory
 
 EFFECTIVE = {'capacity_wh': 10000, 'charge_efficiency': .9, 'discharge_efficiency': 1.}
@@ -18,32 +21,65 @@ WINDOW = savings.battery_window(EFFECTIVE, LIMITS)
 
 def test_the_virtual_battery_stores_pv_surplus_within_its_limits_and_losses():
     # 4 kW surplus for one hour: 3 kW charging limit, 90 % charge efficiency.
-    imported, exported, content = savings.step(1., 5000, 1000, 1, WINDOW)
-    assert (imported, exported, content) == pytest.approx((0, 1., 1. + 2.7))
+    result = savings.step((1., 0.), 5000, 1000, 1, WINDOW, 30, 8)
+    assert (result['import_kwh'], result['export_kwh']) == pytest.approx((0, 1.))
+    # The stored 3 kWh would have earned the feed-in tariff.
+    assert result['battery'] == pytest.approx((1. + 2.7, 3 * .08))
+    # PV used directly at the feed-in tariff, less the feed-in credit.
+    assert result['cost_eur'] == pytest.approx(1 * .08 - 1 * .08)
     # Full at 90 %: the rest is exported.
-    imported, exported, content = savings.step(8.5, 5000, 1000, 1, WINDOW)
-    assert content == pytest.approx(9.) and exported == pytest.approx(4 - .5 / .9)
+    result = savings.step((8.5, 0.), 5000, 1000, 1, WINDOW, 30, 8)
+    assert result['battery'][0] == pytest.approx(9.) and result['export_kwh'] == pytest.approx(4 - .5 / .9)
 
 
-def test_the_virtual_battery_covers_a_deficit_down_to_its_minimum_then_the_grid():
-    imported, exported, content = savings.step(5., 0, 3000, 1, WINDOW)
-    assert (imported, exported, content) == pytest.approx((1., 0, 3.))
-    imported, exported, content = savings.step(1.5, 0, 1000, 1, WINDOW)
-    assert (imported, content) == pytest.approx((.5, 1.))
+def test_virtual_battery_energy_costs_the_feed_in_tariff_of_its_charge_and_its_losses():
+    # 3 kWh PV at 8 ct stored as 2.7 kWh above the minimum of 1 kWh.
+    stored = savings.step((1., 0.), 4000, 1000, 1, WINDOW, 30, 8)['battery']
+    result = savings.step(stored, 0, 1350, 1, WINDOW, 30, 8)
+    # Half of the content is delivered; it costs half of the PV that charged it.
+    assert result['battery_kwh'] == pytest.approx(1.35) and result['battery_eur'] == pytest.approx(.12)
+    assert result['cost_eur'] == pytest.approx(.12) and result['import_kwh'] == 0
+    assert result['battery'] == pytest.approx((1. + 1.35, .12))
+    # Per delivered kWh: the feed-in tariff divided by the charging efficiency.
+    assert result['battery_eur'] / result['battery_kwh'] == pytest.approx(.08 / .9)
+
+
+def test_the_discharge_price_follows_the_efficiency_at_the_power_of_the_moment():
+    effective = {'capacity_wh': 10000., 'charge_efficiency': .94, 'discharge_efficiency': .96, 'curves': curves()}
+    window = savings.battery_window(effective, {**LIMITS, 'discharge_w': 5000})
+    for watts in (500, 3000):
+        result = savings.step((5., .4), 0, watts, 1, window, 30, 8)
+        rate = efficiency(effective, 'discharge', watts)
+        # 4 kWh above the minimum are worth 0.40 EUR; the losses raise the price per delivered kWh.
+        assert result['battery_eur'] == pytest.approx(.4 * watts / 1000 / rate / 4)
+        assert result['battery_eur'] / result['battery_kwh'] == pytest.approx(.1 / rate)
+
+
+def test_the_virtual_battery_covers_a_deficit_down_to_its_minimum_and_power_then_the_grid():
+    result = savings.step((5., .4), 0, 3000, 1, WINDOW, 30, 8)
+    # 2 kW discharging limit: the third kWh comes from the grid.
+    assert (result['import_kwh'], result['battery_kwh']) == pytest.approx((1., 2.))
+    assert result['cost_eur'] == pytest.approx(.3 + .2)
+    result = savings.step((1.5, .05), 0, 1000, 1, WINDOW, 30, 8)
+    # Down to the minimum: its whole value is used up.
+    assert (result['import_kwh'], result['battery_eur']) == pytest.approx((.5, .05))
+    assert result['battery'] == pytest.approx((1., 0.))
 
 
 def test_without_battery_limits_the_comparison_home_has_no_battery():
     assert savings.battery_window(EFFECTIVE, None) is None
     assert savings.battery_window(EFFECTIVE, {**LIMITS, 'min_soc': 95}) is None
-    assert savings.step(2., 500, 1500, 1, None) == pytest.approx((1., 0, 2.))
+    result = savings.step(None, 500, 1500, 1, None, 30, 8)
+    assert (result['import_kwh'], result['export_kwh'], result['battery']) == pytest.approx((1., 0, None))
+    assert result['cost_eur'] == pytest.approx(.3 + .5 * .08)
 
 
-def test_the_comparison_never_charges_from_the_grid_and_ignores_prices():
+def test_the_virtual_battery_starts_at_its_minimum_and_never_charges_from_the_grid():
     model = savings.SavingsModel()
     night = model.interval({'solar': 0, 'grid': 4000, 'house_total': 1000, 'battery_soc': 50}, 1, 10, 8, WINDOW, {})
-    # Reality charged 3 kWh cheaply at night; the comparison only discharged for the house.
-    assert night['actual_eur'] == pytest.approx(.4) and night['full_eur'] == 0
-    assert model.content['full'] == pytest.approx(4.)
+    # Reality charged its battery at night; the comparison buys the house load from the grid.
+    assert night['full_eur'] == pytest.approx(.1) and night['actual_eur'] == 0
+    assert model.content['full'] == pytest.approx(1.) and model.value['full'] == 0
 
 
 def test_a_comparison_vehicle_charges_at_full_power_from_plug_in_to_its_target():
@@ -58,9 +94,9 @@ def test_a_comparison_vehicle_charges_at_full_power_from_plug_in_to_its_target()
     # Reality charged 12 kWh later and cheaper: the comparison vehicle got the same energy.
     cheap = model.interval({'solar': 0, 'grid': 12500, 'house_total': 12500}, 1, 10, 8, None,
                            {'car': (12000, context)})
-    assert cheap['car_baseline_kwh'] == 0 and cheap['actual_eur'] == pytest.approx(1.25)
+    assert cheap['car_baseline_kwh'] == 0 and cheap['full_eur'] == pytest.approx(.05)
     total = savings.add(savings.add(first, second), cheap)
-    total['costs'] = {'car': 1.2}
+    total.update(actual_eur=1.5, costs={'car': 1.2})
     result = savings.report(total)
     assert result['car_eur'] == pytest.approx(12 * .3 - 1.2)
     assert result['saving_eur'] == pytest.approx(result['car_eur'] + result['other_eur'])
@@ -90,16 +126,6 @@ def test_without_a_known_goal_or_plug_in_the_comparison_vehicle_follows_the_real
     amount = model.interval({'solar': 0, 'grid': 2000, 'house_total': 2000}, .5, 30, 8, None,
                             {'car': (2000, context)})
     assert amount['car_baseline_kwh'] == pytest.approx(1.)
-
-
-def test_a_battery_ending_fuller_than_the_virtual_one_keeps_its_paid_energy():
-    model = savings.SavingsModel()
-    amount = model.interval({'solar': 0, 'grid': 4000, 'house_total': 1000, 'battery_soc': 50}, 1, 10, 8,
-                            WINDOW, {}, stored_kwh=2.7, stock_rate=.11)
-    # The real battery gained 2.7 kWh, the virtual one lost 1 kWh: 3.7 kWh at the book rate.
-    assert amount['inventory_eur'] == pytest.approx(3.7 * .11)
-    result = savings.report(amount)
-    assert result['saving_eur'] == pytest.approx(amount['full_eur'] - amount['actual_eur'] + 3.7 * .11)
 
 
 def test_incomplete_readings_book_nothing():
@@ -147,12 +173,11 @@ def test_a_session_ends_without_credit_when_reality_charged_as_much_or_the_vehic
 
 
 def test_house_and_heat_pump_share_the_other_saving_by_consumption_and_vehicles_get_their_own():
-    total = {**savings.empty(), 'actual_eur': 3., 'rest_eur': 4., 'full_eur': 7., 'pv_eur': 1., 'seconds': 3600,
+    total = {**savings.empty(), 'actual_eur': 4., 'rest_eur': 5., 'full_eur': 8., 'seconds': 3600,
              'vehicles': {'car/a': {'eur': 2., 'kwh': 8.}, 'car/b': {'eur': 1., 'kwh': 4.}},
              'costs': {'car': 1.5, 'car/a': 1., 'car/b': .5}, 'energy': {'house': 3., 'heat': 1.}}
     result = savings.report(total)
     consumers = result['consumers']
-    # Energy costs value PV at the feed-in tariff in both homes: 8 EUR without, 4 EUR with control.
     assert result['saving_eur'] == pytest.approx(4.) and result['percent'] == pytest.approx(50)
     assert (result['comparison_eur'], result['actual_eur']) == pytest.approx((8., 4.))
     assert consumers['car']['saving_eur'] == pytest.approx(1.5)
@@ -163,7 +188,7 @@ def test_house_and_heat_pump_share_the_other_saving_by_consumption_and_vehicles_
 
 
 def test_the_percentage_is_relative_and_negative_when_control_was_more_expensive():
-    total = {**savings.empty(), 'actual_eur': 10.5, 'rest_eur': 10., 'full_eur': 10., 'pv_eur': 0.}
+    total = {**savings.empty(), 'actual_eur': 10.5, 'rest_eur': 10., 'full_eur': 10.}
     result = savings.report(total)
     assert result['saving_eur'] == pytest.approx(-.5) and result['percent'] == pytest.approx(-5)
 
@@ -174,25 +199,37 @@ def test_no_percentage_without_a_meaningful_comparison_cost():
     assert result['saving_eur'] == pytest.approx(1.) and result['percent'] is None
 
 
-def test_the_ledger_books_real_consumer_costs_in_the_same_intervals_as_the_comparison():
+def test_the_cost_with_control_is_the_ledgers_net_cost_without_the_base_fee():
+    zone = ZoneInfo('Europe/Berlin')
+    with temporary_project_directory() as directory:
+        ledger = Accounting(directory, zone)
+        ledger.configure({'pv_price_source': 'manual', 'pv_price_ct': 8, 'efficiency_source': 'manual',
+                          'capacity_wh': 10000, 'charge_efficiency': .9, 'discharge_efficiency': 1.,
+                          'base_price_eur_month': 15})
+        # Battery energy, export and grid import in one ledger period.
+        values = {'battery_soc': 50, 'battery_discharge': 1500, 'grid': -300, 'solar': 2400}
+        for minute in range(0, 11):
+            ledger.observe(sample(NOW + timedelta(minutes=minute), **values), (), {'battery': LIMITS})
+        report = ledger.report({'period': 'day'}, NOW + timedelta(minutes=10))
+        balance = report_values(report)['balance']
+        result = report['savings']
+        assert balance['base_eur'] > 0 and balance['export_eur'] > 0 and balance['self_cost_eur'] > 0
+        assert result['actual_eur'] == pytest.approx(balance['net_eur'] - balance['base_eur'])
+        car = report['savings']['consumers']['car']
+        assert car['actual_eur'] == pytest.approx(report['consumers']['car']['total']['cost_eur'])
+
+
+def test_hours_before_the_comparison_do_not_count_as_real_costs():
     zone = ZoneInfo('Europe/Berlin')
     with temporary_project_directory() as directory:
         ledger = Accounting(directory, zone)
         ledger.configure({'pv_price_source': 'manual', 'pv_price_ct': 8, 'efficiency_source': 'manual',
                           'capacity_wh': 10000, 'charge_efficiency': .9, 'discharge_efficiency': 1.})
-        ledger.observe(sample(NOW, battery_soc=50), (), {'battery': LIMITS})
-        ledger.observe(sample(NOW + timedelta(minutes=1), battery_soc=50), (), {'battery': LIMITS})
-        booked = savings.empty()
-        with closing(ledger.connect()) as db:
-            for (payload,) in db.execute('SELECT payload FROM savings'):
-                savings.add(booked, json.loads(payload))
-        report = ledger.report({'period': 'day'}, NOW)
-        # The real costs come from the same intervals as the comparison, not from the whole day.
-        assert booked['costs']['car'] == pytest.approx(report['consumers']['car']['total']['cost_eur'])
-        assert booked['energy']['house'] == pytest.approx(report['consumers']['house']['total']['kwh'])
-        assert booked['pv_eur'] == pytest.approx(1.8 / 60 * .08)
-        car = report['savings']['consumers']['car']
-        assert car['actual_eur'] == pytest.approx(booked['costs']['car'])
+        ledger.observe(sample(NOW), (), {'battery': LIMITS})
+        ledger.observe(sample(NOW + timedelta(minutes=1)), (), {'battery': LIMITS})
+        with closing(ledger.connect()) as db, db:
+            db.execute('DELETE FROM savings')
+        assert ledger.report({'period': 'day'}, NOW)['savings'] is None
 
 
 def test_a_comparison_stored_by_another_version_starts_again():
@@ -201,7 +238,8 @@ def test_a_comparison_stored_by_another_version_starts_again():
         ledger = Accounting(directory, zone)
         with closing(ledger.connect()) as db, db:
             db.execute("INSERT INTO savings VALUES (0,'2026-11-01','{}')")
-            db.execute("INSERT OR REPLACE INTO meta VALUES ('savings',?)", (json.dumps({'content': {'full': 3.}}),))
+            db.execute("INSERT OR REPLACE INTO meta VALUES ('savings',?)",
+                       (json.dumps({'version': 2, 'content': {'full': 3.}}),))
         restarted = Accounting(directory, zone)
         assert restarted.savings.content['full'] is None
         with closing(restarted.connect()) as db:
