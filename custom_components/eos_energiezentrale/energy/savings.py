@@ -246,23 +246,43 @@ class SavingsModel:
         return amount
 
 
-def ledger_amounts(consumers, export=None):
+def coverage(booked, consumers):
+    """Share of a ledger hour that the comparison covers, 0..1.
+
+    The comparison may cover only part of an hour, e.g. the hour it started in or an
+    interval with incomplete readings. The ledger hour is then scaled by the real
+    consumption of the covered intervals, or by their duration without consumption.
+    """
+    main = [value for name, value in consumers.items() if '/' not in name]
+    seconds = max((number(value.get('seconds')) or 0. for value in main), default=0.)
+    covered = number(booked.get('seconds')) or 0.
+    if seconds <= 0 or covered >= seconds - 1:
+        return 1.
+    used = sum(number(value.get('kwh')) or 0. for value in main)
+    load = number(booked.get('real_load_kwh')) or 0.
+    if used > 1e-3 and load > 0:
+        return min(1., load / used)
+    return min(1., covered / seconds)
+
+
+def ledger_amounts(consumers, export=None, share=1.):
     """Real costs of one hour from the ledger report's amounts per consumer.
 
     ``actual_eur`` is the net energy cost like the ledger's net cost without the grid
     base fee: consumer costs, battery energy at its book price, less the feed-in credit.
+    ``share`` scales the hour to the part the comparison covers (see ``coverage``).
     """
     amount = {'actual_eur': 0., 'costs': {}, 'energy': {}}
     for name, value in consumers.items():
-        cost = number(value.get('cost_eur')) or 0.
+        cost = (number(value.get('cost_eur')) or 0.) * share
         if name == 'car' or name.startswith('car/'):
             amount['costs'][name] = cost
         elif name in ('house', 'heat'):
-            amount['energy'][name] = number(value.get('kwh')) or 0.
+            amount['energy'][name] = (number(value.get('kwh')) or 0.) * share
         if '/' not in name:
             amount['actual_eur'] += cost
     if export is not None:
-        amount['actual_eur'] -= number(export.get('cost_eur')) or 0.
+        amount['actual_eur'] -= (number(export.get('cost_eur')) or 0.) * share
     return amount
 
 

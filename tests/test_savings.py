@@ -299,3 +299,35 @@ def test_each_bin_carries_the_running_saving_of_the_period():
         assert len(bins) >= 2
         assert bins[-1]['cumulative_saving_eur'] == pytest.approx(result['saving_eur'])
         assert bins[0]['cumulative_saving_eur'] == pytest.approx(bins[0]['saving_eur'])
+
+
+def test_a_partly_covered_ledger_hour_counts_only_the_covered_share():
+    consumers = {'house': {'kwh': .6, 'cost_eur': .24, 'seconds': 3600}, 'car': {'kwh': 0., 'cost_eur': 0., 'seconds': 3600}}
+    # The comparison started late in the hour and saw 0.15 of the 0.6 kWh.
+    assert savings.coverage({'seconds': 900, 'real_load_kwh': .15}, consumers) == pytest.approx(.25)
+    assert savings.coverage({'seconds': 3600, 'real_load_kwh': .15}, consumers) == 1
+    # Without consumption the covered time decides.
+    idle = {'house': {'kwh': 0., 'cost_eur': 0., 'seconds': 3600}}
+    assert savings.coverage({'seconds': 1800}, idle) == pytest.approx(.5)
+    amount = savings.ledger_amounts(consumers, {'cost_eur': .04}, .25)
+    assert amount['actual_eur'] == pytest.approx(.05) and amount['energy']['house'] == pytest.approx(.15)
+
+
+def test_the_hour_the_comparison_starts_in_does_not_count_the_whole_ledger_hour():
+    zone = ZoneInfo('Europe/Berlin')
+    start = NOW.replace(minute=0, second=0, microsecond=0)
+    with temporary_project_directory() as directory:
+        ledger = Accounting(directory, zone)
+        ledger.configure({'pv_price_source': 'manual', 'pv_price_ct': 8, 'efficiency_source': 'manual',
+                          'capacity_wh': 10000, 'charge_efficiency': .9, 'discharge_efficiency': 1.})
+        ledger.observe(sample(start, battery_soc=50), (), {'battery': LIMITS})
+        ledger.observe(sample(start + timedelta(minutes=20), battery_soc=50), (), {'battery': LIMITS})
+        # The comparison begins only now, as after an update.
+        with closing(ledger.connect()) as db, db:
+            db.execute('DELETE FROM savings')
+        ledger.observe(sample(start + timedelta(minutes=30), battery_soc=50), (), {'battery': LIMITS})
+        report = ledger.report({'period': 'day'}, start + timedelta(minutes=30))
+        net = report_values(report)['balance']
+        result = report['savings']
+        # Constant load: 10 of the 30 booked minutes are compared.
+        assert result['actual_eur'] == pytest.approx((net['net_eur'] - net['base_eur']) / 3)

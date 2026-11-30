@@ -462,7 +462,8 @@ class Accounting:
                 consumers[name]=value
             export=consumers.pop(EXPORT,None)
             consumers.pop(STORAGE,None)
-            savings.add(amount,savings.ledger_amounts(consumers,export))
+            # Only the part of the ledger hour that the comparison covers counts.
+            savings.add(amount,savings.ledger_amounts(consumers,export,savings.coverage(amount,consumers)))
             savings.add(total,amount)
             savings.add(bins.setdefault(key,savings.empty()),amount)
         def compact(value):
