@@ -7,7 +7,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Keine.
+- Feste Phasenzahl ohne Phasenautomatik: Ist die automatische Phasenwahl eines Fahrzeugs aus und kann die Wallbox Phasen umschalten, lässt sich in der Fahrzeugansicht unter „Phasen ohne automatische Wahl“ zwischen „Wallbox-Einstellung beibehalten“ (Standard, bisheriges Verhalten), „Fest 1-phasig“ und „Fest 3-phasig“ wählen. Die Energiezentrale schaltet die Wallbox dann auf die gewählte Phasenzahl, regelt Strom und Leistung dafür und übergibt EOS das passende Ladeprofil. Ein Fahrzeug mit einphasigem Ladegerät (`max_phases` = 1) lädt weiterhin immer einphasig.
 
 ### Bugfixes
 

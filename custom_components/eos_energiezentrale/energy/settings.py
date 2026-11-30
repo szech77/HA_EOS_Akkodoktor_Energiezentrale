@@ -16,7 +16,7 @@ from .charge_plans import validate_calendar, validate_plans
 DAILY = {"schedule": "off", "departure": "", "departure_time": "07:30",
          "weekdays": [0, 1, 2, 3, 4], "target_soc": 80, "pv_target_soc": 80,
          "reserve_w": 0, "pv": False, "fast": False, "battery_pv_support": True,
-         "phase_auto": True, "regulation_interval_s": None,
+         "phase_auto": True, "fixed_phases": None, "regulation_interval_s": None,
          "battery_min_soc": 20, "battery_max_soc": 100,
          "battery_pv_start": False, "battery_pv_min_soc": 50, "battery_pv_wait_s": 60,
          "battery_pv_surplus_w": 150, "charge_plans": None,
@@ -77,6 +77,9 @@ def daily_settings(raw, interval):
     for key in ("pv", "fast", "battery_pv_support", "battery_pv_start", "phase_auto"):
         if type(values[key]) is not bool:
             raise BackendError(f"Ungültige Einstellung: {key}", reason='invalid_type', fields=(key,))
+    # Phases held while automatic selection is off; None keeps the wallbox's current phases.
+    if values["fixed_phases"] is not None and (type(values["fixed_phases"]) is not int or values["fixed_phases"] not in (1, 3)):
+        raise BackendError("Ungültige Phasenzahl", reason='out_of_range', fields=('fixed_phases',))
     for key, low, high in (("target_soc", 1, 100), ("pv_target_soc", 1, 100),
                            ("reserve_w", 0, 500), ("regulation_interval_s", 5, 120),
                            ("battery_min_soc", 0, 99), ("battery_max_soc", 1, 100),

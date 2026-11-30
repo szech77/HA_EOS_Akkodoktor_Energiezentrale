@@ -86,6 +86,8 @@ export interface VehicleSettings {
   readonly pv: boolean
   readonly fast: boolean
   readonly phase_auto: boolean
+  /** Phases held while automatic selection is off; null keeps the wallbox's phases. */
+  readonly fixed_phases?: 1 | 3 | null
   readonly pv_target_soc: number
   readonly target_soc: number
 }

@@ -236,6 +236,29 @@ describe('charging switches and limits', () => {
     expect($<HTMLInputElement>('input[name=pv]')?.checked).toBe(false)
   })
 
+  it('offer fixed phases while automatic phase selection is off and save the choice', async () => {
+    const settings = { pv: true, fast: false, pv_target_soc: 70, target_soc: 80 }
+    const { $, request, refreshWith } = open('car/id4', fleet({ settings: { ...settings, phase_auto: true } }))
+    await flush()
+    expect($('select[name=fixed_phases]')).toBeNull()
+    await refreshWith(fleet({ settings: { ...settings, phase_auto: false, fixed_phases: 1 } }))
+    const select = $<HTMLSelectElement>('select[name=fixed_phases]')
+    expect(select?.value).toBe('1')
+    expect([...(select?.options ?? [])].map(option => option.value)).toEqual(['keep', '1', '3'])
+    if (!select) throw new Error('missing select')
+    select.value = '3'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    expect(sent(request)).toEqual(['settings', { fixed_phases: 3, vehicle_id: 'id4' }])
+    select.value = 'keep'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    expect(sent(request, 1)).toEqual(['settings', { fixed_phases: null, vehicle_id: 'id4' }])
+    // A wallbox without phase switching offers no choice.
+    await refreshWith(fleet({ settings: { ...settings, phase_auto: false }, plugins: { wallbox: { features: { phase_switching: false } } } }))
+    expect($('select[name=fixed_phases]')).toBeNull()
+  })
+
   it('disable automatic phase switching for a wallbox without it', async () => {
     const { $ } = open('car/id4', fleet({ plugins: { wallbox: { features: { phase_switching: false } } } }))
     await flush()
