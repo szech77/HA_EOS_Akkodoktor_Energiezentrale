@@ -111,8 +111,25 @@ der Bot-Commit anschließend auch lokal übernommen.
 
 Da ein Push mit `GITHUB_TOKEN` keinen weiteren Push-Lauf startet, löst die CI
 ausdrücklich einen `workflow_dispatch` für den bereinigten Branch aus. Dieser
-prüft den neuen Commit vollständig, bereinigt aber nicht erneut und veröffentlicht
+prüft den neuen Commit, bereinigt aber nicht erneut und veröffentlicht
 kein Release und fordert auch keine Release-Freigabe an.
+
+Der Code des Bereinigungscommits ist der seines Elterncommits. Der Job `reuse`
+(`tools/release.py reuse-checks`, nur Leserechte) prüft im Folgelauf, dass der
+Commit genau einen Elterncommit hat, nur `CHANGELOG.md` ändert, darin ausschließlich
+Stichpunkte unter `New Version` entfernt und Kopf sowie Historie unverändert lässt,
+und dass ein `push`- oder `workflow_dispatch`-Lauf dieses Workflows für den
+Elterncommit die Jobs „Tests Home Assistant 2026.11“ und „Home Assistant and HACS
+metadata“ erfolgreich abgeschlossen hat. Nur dann werden diese beiden Jobs
+übersprungen; die Sammelprüfung verlangt dann genau dieses Überspringen. Security
+(mit SARIF-Upload für den neuen HEAD) und Release-Metadaten laufen immer. Bei jeder
+Abweichung oder einem API-Fehler laufen alle Prüfungen vollständig.
+
+Der Bereinigungscommit lässt sich ganz vermeiden: Nach dem Anlegen eines
+Arbeitsbranches von einem aktuellen `main` entfernt
+`python tools/release.py clean-draft` die Stichpunkte des letzten stabilen
+Releases lokal mit derselben Logik (öffentliche GitHub-API, kein Token nötig).
+Der Branch muss den stabilen Quellcommit enthalten, sonst bricht der Befehl ab.
 Die Sammelprüfung des Push-Laufs verlangt zusätzlich eine
 erfolgreiche Bereinigung beziehungsweise einen bestätigten unveränderten Entwurf.
 Fehler bei Branch-Update oder Folgeprüfung werden nicht als Erfolg gewertet.

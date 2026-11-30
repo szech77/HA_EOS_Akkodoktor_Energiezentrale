@@ -52,8 +52,13 @@ der CI ist keine Release-Freigabe. Details stehen in `CI.md`.
 Die Pipeline erzeugt einen Metadatencommit mit dem geprüften Quellcommit als
 direktem Elterncommit. Zusätzlich bereinigt sie `New Version` auf Arbeitsbranches
 nach erfolgreichen Tests, Sicherheits- und Integrationsprüfungen durch einen
-Fast-Forward-Bot-Commit und startet für dessen HEAD die vollständigen Prüfungen
-ohne weitere Veröffentlichung. `main` bleibt von Bot-Commits ausgenommen.
+Fast-Forward-Bot-Commit und startet für dessen HEAD die Prüfungen ohne weitere
+Veröffentlichung. Weist `tools/release.py reuse-checks` nach, dass der Commit nur
+veröffentlichte Stichpunkte entfernt und Tests sowie Integration des Elterncommits
+erfolgreich waren, übernimmt der Folgelauf diese Ergebnisse; Security und
+Release-Metadaten laufen immer. `main` bleibt von Bot-Commits ausgenommen. Neue
+Arbeitsbranches vor dem ersten Push mit `python tools/release.py clean-draft`
+bereinigen; dann entsteht kein Bot-Commit.
 Die nummerierte Historie steht vollständig im Changelog des Release-Tags. Agents dürfen Tags und Releases
 nicht als Ersatz für die Pipeline manuell erzeugen oder veröffentlichte Tags
 verschieben.
