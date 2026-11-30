@@ -1320,7 +1320,9 @@ Bilanz, das Ergebnis wird stündlich gespeichert:
   z. B. 5 %; war die Steuerung teurer, ist er negativ. Liegen die Kosten ohne Steuerung unter
   1 ct, entfällt er.
 - **Gleiche Zeiträume:** Die tatsächlichen Kosten zählen nur für die Stunden, in denen auch das
-  Vergleichshaus gerechnet wurde. Zeiten vor dem Update zählen daher nicht.
+  Vergleichshaus gerechnet wurde. Zeiten vor dem Update zählen daher nicht. Deckt die
+  Vergleichsrechnung eine Stunde nur teilweise ab, etwa die Stunde, in der sie begann, zählt von
+  den Kosten dieser Stunde nur der Anteil des in dieser Zeit gemessenen Verbrauchs.
 - **Übersicht:** Die Kennzahl **Ersparnis heute** oben in der Übersicht zeigt die Ersparnis
   des laufenden Tages in €, darunter klein, um wie viel Prozent der Tag günstiger oder teurer
   war als ohne Steuerung. Sie ersetzt die frühere Kennzahl „Strompreis jetzt“; der aktuelle
