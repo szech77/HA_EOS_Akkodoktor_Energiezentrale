@@ -92,6 +92,22 @@ export interface VehicleSettings {
   readonly target_soc: number
 }
 
+export type AssignmentSource = 'manual' | 'sensor' | 'single' | 'exclusion' | 'default' | 'ambiguous' | 'unassigned' | 'unplugged'
+
+/** Which vehicle is at the wallbox (vehicle_assignment.py); 'guest' for a guest vehicle. */
+export interface VehicleAssignment {
+  readonly vehicle: string | null
+  readonly name: string | null
+  readonly source: AssignmentSource
+  readonly manual: boolean
+  readonly pending: boolean
+  readonly choices: readonly { readonly id: string; readonly name: string }[]
+  readonly window_s: number
+  /** Where the SoC comes from; 'none' allows only fast and PV charging. */
+  readonly soc_source: 'vehicle' | 'wallbox' | 'none' | null
+  readonly plan_available: boolean
+}
+
 interface Retained {
   readonly value?: number | null
 }
@@ -105,6 +121,7 @@ export interface VehicleData {
   readonly charge_plan?: ChargePlan | null
   readonly charge_plan_view?: readonly ChargeGoal[]
   readonly charge_target_soc?: number | null
+  readonly assignment?: VehicleAssignment | null
   readonly plugins?: { readonly wallbox?: { readonly features?: { readonly phase_switching?: boolean } } }
   readonly display?: { readonly car?: Retained | null; readonly car_soc?: Retained | null }
 }

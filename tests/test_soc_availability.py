@@ -74,12 +74,14 @@ def test_short_outage_does_not_count_towards_a_later_missing_value(control):
     assert warns(poll(control,501,None))
 
 
-def test_missing_source_configuration_has_the_same_five_minute_grace(control):
+def test_vehicle_without_soc_source_is_a_valid_configuration(control):
+    # Without a SoC sensor only fast and PV charging are offered; nothing is missing.
     control.config.options['car_soc_entity'] = ''
-    assert not warns(poll(control,0,None))
-    report = poll(control,301,None)
-    assert 'car_soc' in report['missing']
-    assert 'car_soc' not in report['unavailable']
+    control.app.home_car['car_soc_entity'] = ''
+    for second in (0,301,3600):
+        report = poll(control,second,None)
+        assert 'car_soc' not in report['missing'] and 'car_soc' not in report['unavailable']
+    assert control.app.soc_mode == 'none'
 
 
 def test_no_soc_warning_when_no_vehicle_is_configured(control):

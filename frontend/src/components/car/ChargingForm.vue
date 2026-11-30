@@ -13,10 +13,12 @@ const factor = computed(() => {
   return isNumber(value) && value > 0 ? value : null
 })
 const backend = computed(() => vehicle.value?.settings)
+// Without a vehicle SoC the vehicle itself ends charging; no SoC limits apply.
+const socLimits = computed(() => vehicle.value?.assignment?.plan_available !== false)
 
 const switches = computed<{ name: SwitchName; title: string; hint: string; disabled: boolean }[]>(() => [
-  { name: 'pv', title: host.t('settings.pv'), hint: host.t('car.pv_hint', { soc: host.decimal(backend.value?.pv_target_soc ?? 0, 0) }), disabled: false },
-  { name: 'fast', title: host.t('settings.fast'), hint: host.t('car.fast_hint', { soc: host.decimal(backend.value?.target_soc ?? 0, 0) }), disabled: false },
+  { name: 'pv', title: host.t('settings.pv'), hint: socLimits.value ? host.t('car.pv_hint', { soc: host.decimal(backend.value?.pv_target_soc ?? 0, 0) }) : host.t('car.pv_hint_no_soc'), disabled: false },
+  { name: 'fast', title: host.t('settings.fast'), hint: socLimits.value ? host.t('car.fast_hint', { soc: host.decimal(backend.value?.target_soc ?? 0, 0) }) : host.t('car.fast_hint_no_soc'), disabled: false },
   { name: 'phase_auto', title: host.t('settings.phase_auto'), hint: host.t('car.phase_hint'), disabled: !settings.phaseSwitching.value },
 ])
 // A switchable wallbox can be held on one or three phases while automatic selection is off.
@@ -58,6 +60,7 @@ const limits: { name: LimitName; label: string }[] = [
       </select>
     </label>
     <details class="acc car-limits">
+    <details v-if="socLimits" class="acc car-limits">
       <summary><h3>{{ host.t('car.limits') }}</h3></summary>
       <div class="fields">
         <SocField

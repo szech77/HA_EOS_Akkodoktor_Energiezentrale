@@ -207,7 +207,13 @@ bzw. `vehicle/<n>/vehicle_idle`) als Warnung im Log und in den Diagnosedaten. Di
 Ursache aus dem Wallbox-Plugin steht unter `details.reason`, etwa `vehicle_complete`,
 `vehicle_waiting`, `access_control` oder `load_management`; ohne Angabe `unknown`.
 Ein Ursachenwechsel wird als Änderung, Laden oder das Ende der Freigabe als Behebung
-protokolliert. Der Hinweis beeinflusst die Regelung nicht.
+protokolliert. Der Hinweis beeinflusst die Regelung nicht. Ohne Fahrzeug-SoC (Gastfahrzeug
+oder Fahrzeug ohne SoC-Sensor) erscheint er auch, wenn das Fahrzeug voll ist.
+
+Kann die Zuordnung von Fahrzeugen zu Wallboxen nicht in `assignment.json` gespeichert
+werden, erscheint `assignment_save` (Kennung `system/assignment_save`) mit dem
+Ausnahmetyp. Die Regelung arbeitet mit der Zuordnung im Speicher weiter; nach einem
+Neustart wird das Fahrzeug neu erkannt. Ein erfolgreicher Speicherversuch behebt den Hinweis.
 
 Plant EOS nach geänderten Fahrzeugvorgaben neu, läuft eine bereits laufende planbasierte
 Ladung mit der letzten Planentscheidung weiter, statt bis zum neuen Plan zu pausieren:
@@ -371,7 +377,13 @@ to charge and the connected vehicle takes at most 30 W, the warning notice
 fixed cause is in `details.reason`, e.g. `vehicle_complete`, `vehicle_waiting`,
 `access_control` or `load_management`, otherwise `unknown`. A changed cause is logged
 as a change; charging or the end of the release as resolved. The notice never affects
-control.
+control. Without a vehicle SoC (guest vehicle or vehicle without SoC sensor) it also
+appears when the vehicle is full.
+
+If the assignment of vehicles to wallboxes cannot be saved to `assignment.json`,
+`assignment_save` (ID `system/assignment_save`) appears with the exception type.
+Control continues with the assignment in memory; after a restart the vehicle is
+detected again. A successful save resolves the notice.
 
 While EOS replans after changed vehicle inputs, a running plan-based charge keeps its
 last plan decision instead of pausing until the new plan: INFO `Vehicle charging

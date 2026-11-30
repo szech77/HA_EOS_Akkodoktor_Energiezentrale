@@ -49,9 +49,10 @@ def validate_options(options):
     for key, low, high in (("display_transition_s",0,120),("sensor_alignment_s",1,60),("command_settle_s",5,300),("display_hold_s",60,86400),("capacity_wh", 1000, 300000), ("charging_efficiency", .1, 1),
                            ("grid_limit_w", 1380, 100000), ("max_current_a", 6, 32),
                            ("phase_wait_s", 10, 600), ("regulation_interval_s", 5, 120),
-                           ("battery_charge_w", 0, 50000), ("battery_discharge_w", 0, 50000)):
-        value = number(options[key])
-        if type(options[key]) is bool or value is None or not low <= value <= high:
+                           ("battery_charge_w", 0, 50000), ("battery_discharge_w", 0, 50000),
+                           ("vehicle_match_window_s", 30, 3600)):
+        value = number(options.get(key, 300) if key == "vehicle_match_window_s" else options[key])
+        if type(options.get(key)) is bool or value is None or not low <= value <= high:
             raise ValueError("Invalid technical limit")
     # 1 for a vehicle with a single-phase on-board charger, otherwise 3.
     if type(options.get("max_phases", 3)) is not int or options.get("max_phases", 3) not in (1, 3):
