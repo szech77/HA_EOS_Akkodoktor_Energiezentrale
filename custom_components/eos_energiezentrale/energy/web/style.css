@@ -453,6 +453,22 @@
 #eos-energy-design .billing-chart g[aria-pressed="true"] rect:last-child {stroke:var(--ink);stroke-width:2;}
 @media (prefers-reduced-motion:reduce) {#eos-energy-design details.acc > summary h2::before {transition:none;}}
 @media (max-width:860px) {#eos-energy-design .usage-two {grid-template-columns:minmax(0,1fr);}}
+#eos-energy-design .compare-table {display:grid;font-size:13.5px;}
+#eos-energy-design .compare-row {display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--edge);}
+#eos-energy-design .compare-row.head {border-top:0;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
+#eos-energy-design .compare-row.head span:not(:first-child),#eos-energy-design .compare-row .num {text-align:right;font-variant-numeric:tabular-nums;}
+#eos-energy-design .compare-row .dim {color:var(--dim);}
+#eos-energy-design .compare-row.sum {font-weight:700;border-top:2px solid var(--ink);}
+#eos-energy-design .compare-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+#eos-energy-design .compare-chart {margin:0;min-width:0;}
+#eos-energy-design .compare-chart figcaption h3 {margin:0;font-size:14px;}
+#eos-energy-design .compare-chart .series-legend i.dashed {background:repeating-linear-gradient(90deg,var(--series) 0 4px,transparent 4px 7px);}
+#eos-energy-design .compare-line {fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;}
+#eos-energy-design .compare-line.dashed {stroke-dasharray:6 4;}
+#eos-energy-design .compare-hit {fill:transparent;cursor:pointer;}
+#eos-energy-design .compare-hit:hover,#eos-energy-design .compare-hit.active,#eos-energy-design .compare-hit:focus {fill:color-mix(in srgb,var(--ink) 6%,transparent);outline:none;}
+#eos-energy-design .compare-readout {min-height:2.6em;}
+@media (max-width:860px) {#eos-energy-design .compare-charts {grid-template-columns:minmax(0,1fr);} #eos-energy-design .compare-row {font-size:12.5px;gap:4px 8px;}}
 @media (max-width:640px) {
   #eos-energy-design #usage .kpis {grid-template-columns:repeat(2,minmax(0,1fr));}
   #eos-energy-design .period {justify-content:center;}

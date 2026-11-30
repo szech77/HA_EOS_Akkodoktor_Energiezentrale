@@ -27,23 +27,31 @@ from .efficiency_curves import efficiency
 # charge at once. Their difference is the vehicles' share of the comparison cost.
 SCENARIOS = ('rest', 'full')
 FIELDS = ('actual_eur', 'rest_eur', 'full_eur', 'car_actual_kwh', 'car_baseline_kwh', 'estimated_seconds', 'seconds')
+# Energy flows of the real home (measured) and of the simulated home ('full' scenario) for the
+# comparison view, in kWh on the AC side; sim_battery_eur is the value of the virtual battery's energy.
+FLOWS = ('pv_kwh', 'real_load_kwh', 'real_import_kwh', 'real_export_kwh', 'real_charge_kwh', 'real_discharge_kwh',
+         'sim_load_kwh', 'sim_import_kwh', 'sim_export_kwh', 'sim_direct_kwh', 'sim_charge_kwh', 'sim_discharge_kwh',
+         'sim_battery_eur')
 # Real costs and consumption of the ledger consumers in the same hours, added by the report.
 SPLITS = ('costs', 'energy')
 
 
 # Stored comparisons of another version are discarded and started again.
-VERSION = 3
+VERSION = 4
 # Below this comparison cost a percentage would mislead, e.g. a home that mostly exports.
 MIN_COMPARISON_EUR = .01
 
 
 def empty():
-    return {**dict.fromkeys(FIELDS, 0.), 'vehicles': {}, **{key: {} for key in SPLITS}}
+    return {**dict.fromkeys(FIELDS + FLOWS, 0.), 'vehicles': {}, **{key: {} for key in SPLITS}, 'soc': {}}
 
 
 def add(target, source):
-    for key in FIELDS:
+    """Add ``source`` to ``target``; amounts are summed, the battery SoCs keep the latest value."""
+    for key in FIELDS + FLOWS:
         target[key] = target.get(key, 0.) + source.get(key, 0.)
+    soc = target.setdefault('soc', {})
+    soc.update({key: value for key, value in (source.get('soc') or {}).items() if value is not None})
     for split in SPLITS:
         values = target.setdefault(split, {})
         for key, value in (source.get(split) or {}).items():
@@ -82,7 +90,7 @@ def step(battery, pv_w, load_w, hours, window, price_ct, feed_in_ct):
     direct = min(pv, load) * hours / 1000
     surplus = (pv - load) * hours / 1000
     result = {'direct_kwh': direct, 'import_kwh': max(0., -surplus), 'export_kwh': max(0., surplus),
-              'battery_kwh': 0., 'battery_eur': 0., 'battery': battery}
+              'charge_kwh': 0., 'battery_kwh': 0., 'battery_eur': 0., 'battery': battery}
     if window is not None and battery is not None and hours > 0:
         content, value = battery
         effective = window['effective']
@@ -92,7 +100,8 @@ def step(battery, pv_w, load_w, hours, window, price_ct, feed_in_ct):
             room = max(0., window['max_kwh'] - content)
             stored = min(power * hours / 1000, room / rate if rate > 0 else 0.)
             # The stored PV would otherwise have earned the feed-in tariff.
-            result.update(export_kwh=surplus - stored, battery=(content + stored * rate, value + stored * feed))
+            result.update(export_kwh=surplus - stored, charge_kwh=stored,
+                          battery=(content + stored * rate, value + stored * feed))
         elif surplus < 0:
             deficit = -surplus
             power = min(window['discharge_w'], deficit * 1000 / hours)
@@ -163,6 +172,23 @@ class SavingsModel:
             return None
         return key, -excess, -excess * session['marginal_eur'] / session['baseline_kwh']
 
+    def flows(self, amount, row, result, load_w, sim_w, pv_w, hours, window):
+        """Book the measured flows of the real home and the simulated ones of this interval."""
+        kwh = hours / 1000
+        grid = number(row.get('grid'))
+        charge, discharge = number(row.get('battery_charge')), number(row.get('battery_discharge'))
+        amount.update(pv_kwh=pv_w * kwh, real_load_kwh=load_w * kwh, sim_load_kwh=sim_w * kwh,
+                      real_import_kwh=max(0., grid or 0.) * kwh, real_export_kwh=max(0., -(grid or 0.)) * kwh,
+                      real_charge_kwh=max(0., charge or 0.) * kwh, real_discharge_kwh=max(0., discharge or 0.) * kwh,
+                      sim_import_kwh=result['import_kwh'], sim_export_kwh=result['export_kwh'],
+                      sim_direct_kwh=result['direct_kwh'], sim_charge_kwh=result['charge_kwh'],
+                      sim_discharge_kwh=result['battery_kwh'], sim_battery_eur=result['battery_eur'])
+        real = number(row.get('battery_soc'))
+        content = self.content['full']
+        amount['soc'] = {'real': real if real is not None and 0 <= real <= 100 else None,
+                         'sim': content / window['capacity_kwh'] * 100
+                         if window is not None and content is not None else None}
+
     def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles):
         """Book one interval of the comparison home; returns its amounts or None when the
         inputs are incomplete.
@@ -202,6 +228,8 @@ class SavingsModel:
             if result['battery'] is not None:
                 self.content[key], self.value[key] = result['battery']
             amount[key + '_eur'] = result['cost_eur']
+            if key == 'full':
+                self.flows(amount, row, result, max(0., load), loads['full'], max(0., pv), hours, window)
         total = sum(baseline.values())
         marginal = amount['full_eur'] - amount['rest_eur']
         for key, energy in baseline.items():
@@ -238,6 +266,27 @@ def ledger_amounts(consumers, export=None):
     return amount
 
 
+def _percent(part, whole):
+    return min(100., max(0., (1 - part / whole) * 100)) if whole > 1e-6 else None
+
+
+def compare(total):
+    """Real and simulated home side by side: energy flows, costs, autarky and self-consumption.
+
+    Autarky is the share of the consumption not drawn from the grid, self-consumption the
+    share of the PV generation not exported; the SoCs are those at the end of the period.
+    """
+    pv, soc = total.get('pv_kwh', 0.), total.get('soc') or {}
+    homes = {}
+    for home, cost in (('real', total['actual_eur']), ('sim', total['full_eur'])):
+        value = {name: total.get(f'{home}_{name}_kwh', 0.) for name in ('load', 'import', 'export', 'charge', 'discharge')}
+        homes[home] = {**{name + '_kwh': amount for name, amount in value.items()}, 'cost_eur': cost,
+                       'autarky_percent': _percent(value['import'], value['load']),
+                       'self_consumption_percent': _percent(value['export'], pv), 'soc': soc.get(home)}
+    homes['sim'].update(direct_kwh=total.get('sim_direct_kwh', 0.), battery_eur=total.get('sim_battery_eur', 0.))
+    return {'pv_kwh': pv, **homes}
+
+
 def entry(comparison, saving, estimated):
     """One report row: costs without and with control, the saving and its share."""
     return {'comparison_eur': comparison, 'actual_eur': comparison - saving, 'saving_eur': saving,
@@ -270,4 +319,4 @@ def report(total):
         consumers[key] = entry(other['comparison_eur'] * share, other['saving_eur'] * share, estimated)
     return {**overall, 'car_eur': car['saving_eur'], 'other_eur': other['saving_eur'],
             'car_actual_kwh': total['car_actual_kwh'], 'car_baseline_kwh': total['car_baseline_kwh'],
-            'seconds': total['seconds'], 'consumers': consumers}
+            'seconds': total['seconds'], 'compare': compare(total), 'consumers': consumers}

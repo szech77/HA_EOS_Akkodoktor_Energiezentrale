@@ -239,9 +239,63 @@ def test_a_comparison_stored_by_another_version_starts_again():
         with closing(ledger.connect()) as db, db:
             db.execute("INSERT INTO savings VALUES (0,'2026-11-01','{}')")
             db.execute("INSERT OR REPLACE INTO meta VALUES ('savings',?)",
-                       (json.dumps({'version': 2, 'content': {'full': 3.}}),))
+                       (json.dumps({'version': 3, 'content': {'full': 3.}}),))
         restarted = Accounting(directory, zone)
         assert restarted.savings.content['full'] is None
         with closing(restarted.connect()) as db:
             assert db.execute('SELECT COUNT(*) FROM savings').fetchone()[0] == 0
         assert restarted.savings.state()['version'] == savings.VERSION
+
+
+def test_the_comparison_view_books_real_and_simulated_flows_side_by_side():
+    model = savings.SavingsModel()
+    # Noon: 5 kW PV, 1 kW load. Reality charges 2 kW and exports 2 kW; the virtual battery takes 3 kW.
+    noon = model.interval({'solar': 5000, 'grid': -2000, 'house_total': 1000, 'battery_charge': 2000,
+                           'battery_discharge': 0, 'battery_soc': 40}, 1, 30, 8, WINDOW, {})
+    # Evening: 2 kW load; reality discharges 2 kW, the virtual battery is limited to 2 kW as well.
+    evening = model.interval({'solar': 0, 'grid': 0, 'house_total': 2000, 'battery_charge': 0,
+                              'battery_discharge': 2000, 'battery_soc': 22}, 1, 30, 8, WINDOW, {})
+    total = savings.add(savings.add(savings.empty(), noon), evening)
+    total['actual_eur'] = .2
+    view = savings.report(total)['compare']
+    assert view['pv_kwh'] == pytest.approx(5)
+    assert (view['real']['export_kwh'], view['real']['charge_kwh'], view['real']['discharge_kwh']) == pytest.approx((2, 2, 2))
+    assert (view['sim']['export_kwh'], view['sim']['charge_kwh'], view['sim']['discharge_kwh']) == pytest.approx((1, 3, 2))
+    assert view['sim']['direct_kwh'] == pytest.approx(1) and view['sim']['import_kwh'] == 0
+    assert view['real']['autarky_percent'] == view['sim']['autarky_percent'] == pytest.approx(100)
+    assert view['real']['self_consumption_percent'] == pytest.approx(60)
+    assert view['sim']['self_consumption_percent'] == pytest.approx(80)
+    # The latest SoCs: real as measured, virtual from 1 + 2.7 - 2 kWh of 10 kWh.
+    assert view['real']['soc'] == 22 and view['sim']['soc'] == pytest.approx(17)
+    assert (view['real']['cost_eur'], view['sim']['cost_eur']) == pytest.approx((.2, total['full_eur']))
+    # The virtual battery's energy is valued at the feed-in tariff of its PV charge.
+    assert view['sim']['battery_eur'] == pytest.approx(.24 * 2 / 2.7)
+
+
+def test_the_ledger_report_carries_the_comparison_per_bin():
+    zone = ZoneInfo('Europe/Berlin')
+    with temporary_project_directory() as directory:
+        ledger = Accounting(directory, zone)
+        ledger.configure({'pv_price_source': 'manual', 'pv_price_ct': 8, 'efficiency_source': 'manual',
+                          'capacity_wh': 10000, 'charge_efficiency': .9, 'discharge_efficiency': 1.})
+        ledger.observe(sample(NOW, battery_soc=50), (), {'battery': LIMITS})
+        ledger.observe(sample(NOW + timedelta(minutes=1), battery_soc=51), (), {'battery': LIMITS})
+        result = ledger.report({'period': 'day'}, NOW)['savings']
+        assert result['compare']['real']['soc'] == 50 and result['compare']['sim']['soc'] == pytest.approx(10)
+        assert result['compare']['real']['import_kwh'] == pytest.approx(1.8 / 60)
+        assert result['bins'][0]['compare']['sim']['import_kwh'] == pytest.approx(1.8 / 60)
+
+
+def test_each_bin_carries_the_running_saving_of_the_period():
+    zone = ZoneInfo('Europe/Berlin')
+    with temporary_project_directory() as directory:
+        ledger = Accounting(directory, zone)
+        ledger.configure({'pv_price_source': 'manual', 'pv_price_ct': 8, 'efficiency_source': 'manual',
+                          'capacity_wh': 10000, 'charge_efficiency': .9, 'discharge_efficiency': 1.})
+        for minute in (0, 30, 60, 90):
+            ledger.observe(sample(NOW + timedelta(minutes=minute), battery_soc=50), (), {'battery': LIMITS})
+        result = ledger.report({'period': 'day'}, NOW + timedelta(minutes=90))['savings']
+        bins = result['bins']
+        assert len(bins) >= 2
+        assert bins[-1]['cumulative_saving_eur'] == pytest.approx(result['saving_eur'])
+        assert bins[0]['cumulative_saving_eur'] == pytest.approx(bins[0]['saving_eur'])
