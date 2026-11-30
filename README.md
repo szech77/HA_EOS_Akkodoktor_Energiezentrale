@@ -509,6 +509,7 @@ an Mindest- und Maximal-SoC, wenn der Mindestwert nicht kleiner ist). Die
 | Einspeisereserve | 0–500 W; bei 0 W regelt die PV-Ladung möglichst nahe an Null-Netzleistung. |
 | Regelintervall | 5–120 s; Mindestabstand zwischen Stromanpassungen, zusätzlich ist eine neue Netzmessung erforderlich. |
 | Phasenautomatik | Automatischer Wechsel zwischen ein- und dreiphasigem Laden. Bei einem Fahrzeug mit `max_phases` = 1 bleibt die Wallbox einphasig. |
+| Phasen ohne automatische Wahl | Erscheint in der Fahrzeugansicht, wenn die Phasenautomatik aus ist und die Wallbox Phasen umschalten kann: **Wallbox-Einstellung beibehalten** (Standard, die Energiezentrale ändert die Phasen nicht), **Fest 1-phasig** oder **Fest 3-phasig**. Die Energiezentrale schaltet die Wallbox dann bei Bedarf auf die gewählte Phasenzahl und plant mit EOS entsprechend. Ein Fahrzeug mit `max_phases` = 1 lädt immer einphasig, eine einphasig angeschlossene Wallbox nie dreiphasig. |
 | Speicherunterstützung | Kann während tatsächlicher Auto-PV-Ladung die EOS-Entladesperre unter Beachtung der SoC-Grenzen aufheben. |
 | Speichergestützter PV-Ladestart | Eigener Schalter, standardmäßig aus; ermöglicht den Start bei kleinem Überschuss unterhalb der Fahrzeug-Mindestleistung. Benötigt zusätzlich Speicherunterstützung und aktives PV-Laden. |
 | Hausspeicher-Mindest-SoC für unterstützte PV-Ladestarts | Standard 50 %, einstellbar 0–98 %. Wirksam ist die höhere Grenze aus diesem Wert und dem allgemeinen Speicher-Mindest-SoC. Start ab zwei Prozentpunkten darüber, Ende der Unterstützung an der Grenze. |

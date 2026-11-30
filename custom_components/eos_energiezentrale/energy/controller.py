@@ -18,7 +18,7 @@ from .presentation import daily_pv_forecast, heat_utilization, power_references,
 from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
 from .measurement_sources import CAR_SOC_MAX_AGE_S, resolve_sources
-from .vehicle_limits import charging_profile, optional_charger, vehicle_box, vehicle_phases
+from .vehicle_limits import charging_profile, fixed_phases, optional_charger, vehicle_box, vehicle_phases
 from .eos_measurements import MeasurementSync, device_samples
 from .failures import BackendError, brief_device_failure, connection_lost
 from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
@@ -1339,7 +1339,8 @@ class Controller:
         daily, opts, driver = self.config.daily, self.input_options, self.config.wallbox
         voltage = box.nominal_voltage or 230
         minimum_power = 6 * voltage
-        support_phases = 1 if daily['phase_auto'] and driver.features.phase_switching else box.phases
+        fixed = fixed_phases(box, driver, daily)
+        support_phases = 1 if daily['phase_auto'] and driver.features.phase_switching else fixed or box.phases
         support_minimum = minimum_power * (support_phases or 3)
         values = [live.get(key) for key in ('solar','grid','battery_charge','battery_discharge')]
         valid = (all(value is not None for value in values) and box.watts is not None
@@ -1454,6 +1455,9 @@ class Controller:
                 phase = 1
             elif phase == 1 and desired >= 3 * minimum_power + 150 and (not solar_only or box.amps >= maximum - 0.05):
                 phase = 3
+        elif fixed is not None:
+            # Automatic selection is off and the user fixed the phases for this wallbox.
+            phase = fixed
         if vehicle_phases(opts) == 1:
             # A single-phase vehicle never gains from three phases; keep the wallbox on one.
             phase = 1
