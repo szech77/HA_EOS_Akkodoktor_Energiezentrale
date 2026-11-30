@@ -59,7 +59,6 @@ const limits: { name: LimitName; label: string }[] = [
         <option v-for="item in phaseOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
       </select>
     </label>
-    <details class="acc car-limits">
     <details v-if="socLimits" class="acc car-limits">
       <summary><h3>{{ host.t('car.limits') }}</h3></summary>
       <div class="fields">
