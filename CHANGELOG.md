@@ -11,8 +11,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- Huawei SUN2000 mit LUNA2000: Ein verzögert antwortender SDongle bricht die Steuerung nicht mehr ab (Issue #98). Bisher galt ein Speicherbefehl als fehlgeschlagen, wenn der SDongle den geschriebenen Wert nicht innerhalb von 1 Sekunde zurückmeldete, obwohl der Wert bereits gesetzt war; die Steuerung wurde dann mit „Gerätebefehl fehlgeschlagen“ ausgeschaltet. Das Plugin wartet jetzt bis zu 10 Sekunden auf eine Antwort und liest einen geschriebenen Wert bis zu 15 Sekunden lang zurück. Nach einem Verbindungsabbruch prüft es die Geräteidentität nur noch, wenn die letzte Prüfung mehr als 15 Minuten zurückliegt, und ein Befehl verwendet SoC, Akkustatus und Leistungshöchstwerte aus dem laufenden Zyklus bzw. der letzten 10 Minuten. Das entlastet den SDongle um mehrere Anfragen je Regelzyklus.
-- Ein Speicherbefehl, der kurz keine Bestätigung erhält, beendet die Steuerung nicht mehr sofort. Bei Zeitüberschreitung, abgebrochener Verbindung oder verspäteter Rückmeldung des geschriebenen Werts bleibt die Steuerung an, und der nächste Regelzyklus sendet den Befehl erneut; erst nach 30 Sekunden ohne Bestätigung wird die Steuerung wie bisher ausgeschaltet bzw. pausiert. Der Hinweis `plugin_operation_failed` erscheint in diesen Fällen erst nach 30 Sekunden, abgewiesene Befehle weiterhin sofort.
+- Keine.
 
 ### Breaking Changes
 
