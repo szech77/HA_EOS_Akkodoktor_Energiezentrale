@@ -29,6 +29,11 @@ Er steht wie das übrige Panel nur Home-Assistant-Administratoren zur Verfügung
 3. **PV & Wetter:** pro Ausrichtung eine PV-Fläche mit kWp, Neigung, Ausrichtung,
    AC-Leistung und Verlusten anlegen. Norden entspricht 0°, Osten 90°, Süden 180°,
    Westen 270°. Ohne PV keine Fläche anlegen und die leere Einstellung beibehalten.
+   Der Wetteranbieter ist die Quelle, aus der EOS selbst Wetterdaten abruft
+   (z. B. `ClearOutside`, `BrightSky` oder `OpenMeteo`, je nach EOS-Version).
+   Eine Home-Assistant-Wetterentität wie `weather.forecast_home` wird nicht hier,
+   sondern optional unter **Quellsensoren** gewählt und nur für die Anzeige genutzt.
+   „Beibehalten“ erscheint nur, wenn EOS bereits einen Anbieter verwendet.
 4. **Speicher & Fahrzeuge:** Gerätezuordnungen und Profile prüfen. Bekannte
    Hardwaregrenzen sind übernommen und werden in der HA-Konfiguration geändert.
    Fehlt die Speicherkapazität, kann sie für EOS angegeben werden. Die

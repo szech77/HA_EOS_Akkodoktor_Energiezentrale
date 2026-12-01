@@ -38,7 +38,7 @@ class Backend:
                                            'elecfee', 'feedintariff', 'load', 'optimization', 'prediction', 'ems', 'adapter')}
         self.current['devices'] = {'batteries': None, 'electric_vehicles': None, 'inverters': None}
         self.current['elecprice'] = {'provider': 'ElecPriceTibber', 'tibber': {'access_token': 'secret-not-for-browser'}}
-        self.current['weather']['provider'] = 'WeatherBrightSky'
+        self.current['weather']['provider'] = 'BrightSky'
         self.current['feedintariff']['provider'] = 'FeedInTariffFixed'
         self.current['load']['provider'] = 'LoadAkkudoktor'
         self.current['adapter'] = {'provider': ['HomeAssistant'], 'homeassistant': {'token': 'another-secret'}}
@@ -147,6 +147,43 @@ def test_review_then_apply_merges_only_wizard_fields_and_saves_permanently(setup
     assert [path for method, path, _ in backend.calls if method == 'PUT'] == ['/v1/config', '/v1/config/file']
     with pytest.raises(BackendError, match='rejected'):
         setup.apply(preview['token'], HARDWARE)
+
+
+EOS_WEATHER_PROVIDERS = ['BrightSky', 'ClearOutside', 'WeatherImport', 'OpenMeteo']
+
+
+def test_without_an_eos_weather_provider_the_wizard_preselects_a_provider_eos_offers(setup_backend):
+    setup, backend = setup_backend
+    backend.current['weather'] = {'provider': None, 'providers': EOS_WEATHER_PROVIDERS}
+    result = setup.load(HARDWARE, LOCATION)
+    assert result['providers']['weather'] == ['ClearOutside', 'BrightSky', 'OpenMeteo']
+    assert result['draft']['weather_provider'] == 'ClearOutside'
+    preview = setup.preview(result['draft'], HARDWARE)
+    assert setup.apply(preview['token'], HARDWARE)['ok']
+    assert backend.current['weather']['provider'] == 'ClearOutside'
+
+
+@pytest.mark.parametrize('kind,field', [('weather', 'weather_provider'), ('elecprice', 'price_provider'),
+                                        ('load', 'load_provider')])
+def test_keeping_a_provider_eos_does_not_have_is_rejected_as_missing(setup_backend, kind, field):
+    setup, backend = setup_backend
+    values = draft(setup)
+    values[field] = 'keep'
+    backend.current[kind] = {'provider': None}
+    with pytest.raises(BackendError) as error:
+        setup.preview(values, HARDWARE)
+    assert (error.value.reason, error.value.fields) == ('provider_missing', [field])
+    assert not any(method == 'PUT' for method, _, _ in backend.calls)
+
+
+def test_weather_provider_ids_eos_does_not_know_are_rejected(setup_backend):
+    setup, backend = setup_backend
+    backend.current['weather']['providers'] = EOS_WEATHER_PROVIDERS
+    values = draft(setup)
+    values['weather_provider'] = 'WeatherBrightSky'
+    with pytest.raises(BackendError) as error:
+        setup.preview(values, HARDWARE)
+    assert (error.value.reason, error.value.fields) == ('invalid_type', ['weather_provider'])
 
 
 def test_dynamic_fees_are_separate_and_existing_secrets_stay_out_of_patch(setup_backend):

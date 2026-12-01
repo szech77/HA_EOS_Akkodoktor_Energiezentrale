@@ -27,6 +27,10 @@ function next() {
   else step.value++
 }
 function providerOptions(kind: string) { return loaded.value?.providers[kind] ?? [] }
+// "Keep" without a provider configured in EOS cannot be saved; offer it only as the last resort.
+function offerKeep(kind: string) {
+  return Boolean(loaded.value?.current_providers[kind]) || !providerOptions(kind).length
+}
 function keep(kind: string) {
   return t('wizard.keep', { provider: loaded.value?.current_providers[kind] ?? t('wizard.none') })
 }
@@ -102,7 +106,7 @@ function display(value: unknown): string {
             <p class="footnote">{{ t('wizard.pv_note') }}</p>
             <div class="fields">
               <label>{{ t('wizard.field_pv_provider') }}<select v-model="draft['pv_provider']"><option value="keep">{{ keep('pvforecast') }}</option><option v-for="provider in providerOptions('pvforecast')" :key="provider" :value="provider">{{ provider }}</option></select></label>
-              <label>{{ t('wizard.field_weather_provider') }}<select v-model="draft['weather_provider']"><option value="keep">{{ keep('weather') }}</option><option v-for="provider in providerOptions('weather')" :key="provider" :value="provider">{{ provider }}</option></select></label>
+              <label>{{ t('wizard.field_weather_provider') }}<select v-model="draft['weather_provider']"><option v-if="offerKeep('weather')" value="keep">{{ keep('weather') }}</option><option v-for="provider in providerOptions('weather')" :key="provider" :value="provider">{{ provider }}</option></select></label>
             </div>
             <fieldset v-for="(plane, index) in draft.planes" :key="index" class="wizard-device">
               <legend>{{ plane.name }}</legend>
@@ -134,7 +138,7 @@ function display(value: unknown): string {
           <template v-if="step === 4">
             <p class="footnote">{{ t('wizard.prices_note') }}</p>
             <div class="fields">
-              <label>{{ t('wizard.field_price_provider') }}<select v-model="draft['price_provider']"><option value="keep">{{ keep('elecprice') }}</option><option v-for="provider in providerOptions('elecprice')" :key="provider" :value="provider">{{ provider }}</option></select></label>
+              <label>{{ t('wizard.field_price_provider') }}<select v-model="draft['price_provider']"><option v-if="offerKeep('elecprice')" value="keep">{{ keep('elecprice') }}</option><option v-for="provider in providerOptions('elecprice')" :key="provider" :value="provider">{{ provider }}</option></select></label>
               <template v-if="draft['price_provider'] !== 'keep' && draft['price_provider'] !== 'ElecPriceFixed'">
                 <label>{{ t('wizard.field_fee_ct') }}<input :value="draft['fee_ct']" type="number" min="0" max="1000" step="any" required @input="set('fee_ct', $event)"></label>
                 <label>{{ t('wizard.field_vat_percent') }}<input :value="draft['vat_percent']" type="number" min="0" max="100" step="any" required @input="set('vat_percent', $event)"></label>
@@ -156,7 +160,7 @@ function display(value: unknown): string {
             <div class="fields">
               <label>{{ t('wizard.field_feedin_ct') }}<select v-model="draft['feedin_provider']"><option value="keep">{{ keep('feedintariff') }}</option><option value="FeedInTariffFixed">{{ t('wizard.fixed_feedin') }}</option></select></label>
               <label v-if="draft['feedin_provider'] === 'FeedInTariffFixed'">{{ t('wizard.field_feedin_ct') }}<input :value="draft['feedin_ct']" type="number" min="0" max="1000" step="any" required @input="set('feedin_ct', $event)"></label>
-              <label>{{ t('wizard.field_load_provider') }}<select v-model="draft['load_provider']"><option value="keep">{{ keep('load') }}</option><option v-for="provider in providerOptions('load')" :key="provider" :value="provider">{{ provider }}</option></select></label>
+              <label>{{ t('wizard.field_load_provider') }}<select v-model="draft['load_provider']"><option v-if="offerKeep('load')" value="keep">{{ keep('load') }}</option><option v-for="provider in providerOptions('load')" :key="provider" :value="provider">{{ provider }}</option></select></label>
               <label v-if="draft['load_provider'] !== 'keep'">{{ t('wizard.field_annual_kwh') }}<input :value="draft['annual_kwh']" type="number" min="1" max="1000000" step="any" required @input="set('annual_kwh', $event)"></label>
             </div>
           </template>
