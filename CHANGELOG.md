@@ -11,7 +11,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- CI: Der Folgelauf nach der automatischen Changelog-Bereinigung eines Arbeitsbranches wiederholt Tests und Home-Assistant-/HACS-Prüfung nicht mehr, wenn der Bot-Commit nachweislich nur veröffentlichte Stichpunkte aus `New Version` entfernt und dieselben Prüfungen für den Elterncommit erfolgreich waren; Security und Release-Metadaten laufen weiter. Neu ist `python tools/release.py clean-draft`, das die Bereinigung vor dem ersten Push lokal erledigt, sodass gar kein Bot-Commit entsteht.
+- EOS-Assistent: Wetteranbieter mit den von EOS verwendeten Kennungen `ClearOutside`, `BrightSky` und `OpenMeteo` anbieten statt der nicht existierenden Namen `WeatherClearOutside` und `WeatherBrightSky`. Bisher war die Auswahl leer, wenn EOS noch keinen Wetteranbieter hatte (z. B. nach EOS Connect), und das Speichern scheiterte mit einem unverständlichen Fehler. Ohne in EOS konfigurierten Anbieter bieten Wetter-, Strompreis- und Lastprognose „Beibehalten“ nur noch an, wenn EOS keine Auswahl meldet; ein trotzdem übermittelter Wert wird mit dem neuen Grund `provider_missing` und einer verständlichen Meldung abgelehnt und protokolliert. Das Feld heißt jetzt „Wetteranbieter in EOS (keine Home-Assistant-Entität)“.
 
 ### Breaking Changes
 

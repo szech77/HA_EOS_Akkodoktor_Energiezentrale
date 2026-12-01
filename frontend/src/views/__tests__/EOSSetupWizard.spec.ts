@@ -12,9 +12,9 @@ const response: SetupLoad = {
     weather_provider: 'keep', price_provider: 'keep', price_zones: [{ start: '00:00', price_ct: 30 }], fee_ct: 0, vat_percent: 19, bidding_zone: 'DE-LU',
     feedin_provider: 'keep', feedin_ct: 8.2, load_provider: 'keep', annual_kwh: 5000, inverter_id: 'inverter1',
     inverter_profile: 'generic-hybrid', inverter_power_w: 10000, horizon_hours: 24, prediction_hours: 72, interval_seconds: 300 },
-  providers: { pvforecast: ['PVForecastAkkudoktor'], weather: ['WeatherBrightSky'], elecprice: ['ElecPriceFixed'], load: ['LoadAkkudoktor'] },
+  providers: { pvforecast: ['PVForecastAkkudoktor'], weather: ['BrightSky', 'ClearOutside'], elecprice: ['ElecPriceFixed'], load: ['LoadAkkudoktor'] },
   profiles: { battery: ['generic-lfp'], inverter: ['generic-hybrid'] },
-  current_providers: { pvforecast: null, weather: 'WeatherBrightSky', elecprice: 'ElecPriceFixed', feedintariff: 'FeedInTariffFixed', load: 'LoadAkkudoktor' },
+  current_providers: { pvforecast: null, weather: 'BrightSky', elecprice: 'ElecPriceFixed', feedintariff: 'FeedInTariffFixed', load: 'LoadAkkudoktor' },
   ha_location: { latitude: 0, longitude: 0, timezone: 'UTC' },
 }
 let app: App
@@ -127,6 +127,22 @@ describe('EOS setup wizard', () => {
     expect(root.textContent).not.toContain(host.t('wizard.success'))
     expect(root.querySelector('input[type="checkbox"]')).toBeNull()
     expect(request.mock.calls.filter(call => call[1]?.['operation'] === 'apply')).toHaveLength(1)
+  })
+
+  it('offers no unsaveable keep option when EOS has no weather provider yet', async () => {
+    request.mockImplementationOnce(async () => {
+      const loaded = structuredClone(response)
+      loaded.draft['weather_provider'] = 'ClearOutside'
+      loaded.current_providers['weather'] = null
+      return loaded
+    })
+    mount()
+    await click(host.t('wizard.start'))
+    await submit()
+    const select = [...root.querySelectorAll<HTMLSelectElement>('select')]
+      .find(row => row.parentElement?.textContent?.includes(host.t('wizard.field_weather_provider')))!
+    expect([...select.options].map(option => option.value)).toEqual(['BrightSky', 'ClearOutside'])
+    expect(select.value).toBe('ClearOutside')
   })
 
   it('edits daily price zones of a fixed tariff and shows the reviewed time windows', async () => {
