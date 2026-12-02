@@ -167,3 +167,21 @@ def test_inverter_plugins_cannot_bypass_sanitising_and_never_expose_commands():
         def read(self,states,now): return None
     with pytest.raises(PluginContractError): validate_class(Unsafe)
     assert issubclass(factory.plugin_class,InverterDriver)
+
+
+def test_storage_group_reports_summed_power_limits_to_control_and_eos(tmp_path):
+    from unittest.mock import Mock
+    from custom_components.eos_energiezentrale.energy.controller import Controller
+    from custom_components.eos_energiezentrale.energy.settings import Configuration
+    first,_=storage()
+    second=deepcopy(first)
+    second.update(id='second',name='Second battery',capacity_wh=8000,charge_w=3000,discharge_w=2500,
+                  parameters={key:value.replace('.','.second_',1) for key,value in first['parameters'].items()})
+    options={**DEFAULTS,'devices':json.dumps([first,second])}
+    app=Controller(Mock(),Configuration(options,None,tmp_path))
+    # Capacity and power of the pooled storage are both the sum of the devices.
+    assert app.config.options['battery_charge_w']==5000 and app.config.options['battery_discharge_w']==4500
+    assert app.battery_limits_request()[2:]==(28000,5000,4500)
+    # A single storage keeps the configured basis from the technical limits.
+    single=Configuration({**DEFAULTS,'devices':json.dumps([first])},None,tmp_path)
+    assert single.options['battery_charge_w']==DEFAULTS['battery_charge_w']
