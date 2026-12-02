@@ -67,6 +67,8 @@
           "vehicle_match_window_s": "Vehicle detection window (s)"
         },
         "data_description": {
+          "battery_charge_w": "Applies to a single battery. With several batteries, the sum of the devices' charging power is used.",
+          "battery_discharge_w": "Applies to a single battery. With several batteries, the sum of the devices' discharging power is used.",
           "vehicle_match_window_s": "Maximum time between \"plugged in\" at the wallbox and at the vehicle for an automatic assignment."
         }
       },
@@ -123,7 +125,7 @@
       },
       "device_parameters": {
         "title": "Configure device",
-        "description": "Multiple batteries require capacity and power limits per device. The storage group remains an approximation for EOS. Choose only one device as the shared grid meter source. Reopen this dialog to add further devices. Use a new ID when adding; preserve it when editing.",
+        "description": "Multiple batteries require capacity and power limits per device; EOS receives their sums as one battery. The storage group remains an approximation for EOS. Choose only one device as the shared grid meter source. Reopen this dialog to add further devices. Use a new ID when adding; preserve it when editing.",
         "data": {
           "id": "Stable device ID",
           "name": "Device name",
@@ -240,6 +242,8 @@
           "vehicle_match_window_s": "Vehicle detection window (s)"
         },
         "data_description": {
+          "battery_charge_w": "Applies to a single battery. With several batteries, the sum of the devices' charging power is used.",
+          "battery_discharge_w": "Applies to a single battery. With several batteries, the sum of the devices' discharging power is used.",
           "vehicle_match_window_s": "Maximum time between \"plugged in\" at the wallbox and at the vehicle for an automatic assignment."
         }
       },
@@ -428,7 +432,7 @@
       },
       "device_parameters": {
         "title": "Configure device",
-        "description": "Multiple batteries require capacity and power limits per device. The storage group remains an approximation for EOS. Choose only one device as the shared grid meter source. Reopen this dialog to add further devices. Use a new ID when adding; preserve it when editing.",
+        "description": "Multiple batteries require capacity and power limits per device; EOS receives their sums as one battery. The storage group remains an approximation for EOS. Choose only one device as the shared grid meter source. Reopen this dialog to add further devices. Use a new ID when adding; preserve it when editing.",
         "data": {
           "id": "Stable device ID",
           "name": "Device name",

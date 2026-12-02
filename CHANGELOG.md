@@ -7,11 +7,11 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Protokollierung: Pausiert die Regelung eine Wallbox, steht der Grund einmal je Ursachenwechsel im Log (`Vehicle charging paused by control: reason=…`), etwa `battery_discharge_missing`, `wallbox_phases_missing` oder `no_charge_demand`, mit Modus, Ort und ob gerade geladen wurde. Fehlende Geräte- oder Messdaten sind eine Warnung, reguläre Pausen INFO; die anschließende Freigabe wird als INFO protokolliert. Das Fronius-Plugin `fronius_modbus` nennt bei fehlender MPPT-Leistung die Ursache (`not_implemented`, `scale_invalid`, `out_of_range`) samt Registeradresse in `plugin_measurements_incomplete`. Messwerte werden nicht protokolliert.
+- Keine.
 
 ### Bugfixes
 
-- Fronius GEN24 direkt per Modbus (`fronius_modbus`): Skalierungsfaktoren im SunSpec-Bereich −10 bis +10 akzeptieren statt nur −4 bis +4. Der GEN24 meldet kleine DC-Leistungen, etwa nachts, zeitweise mit Skalierung −5; bisher fielen dann PV-, Batterielade- und Batterieentladeleistung gleichzeitig weg. Das löste wiederholte Warnungen `plugin_measurements_incomplete` aus, und die Regelung pausierte währenddessen eine laufende Fahrzeugladung. Unplausible skalierte Werte bleiben weiterhin unbekannt; die Skalierung von Steuerbefehlen ist unverändert.
+- Mehrere Hausspeicher: Lade- und Entladeleistung des zusammengefassten Speichers sind jetzt die Summe der je Gerät eingetragenen Leistungen, wie bereits die Kapazität. Bisher erhielten EOS, Regelung und Anzeige die Werte aus „Technische Grenzen“ (Vorgabe 4760 W), sodass EOS z. B. bei zwei Speichern mit zusammen 18 kWh nur mit der Leistung eines Speichers plante. Bei einem einzelnen Speicher gelten weiterhin die Werte aus „Technische Grenzen“.
 
 ### Breaking Changes
 

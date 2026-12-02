@@ -444,8 +444,8 @@ Diese Werte stehen im Bereich **Technische Grenzen** der Integration:
 | `capacity_wh` | `77000` | 1000–300000 Wh; nutzbare Fahrzeug-Batteriekapazität für die SoC-Schätzung. |
 | `charging_efficiency` | `0.9` | 0,1–1; angenommener Fahrzeug-Ladewirkungsgrad. |
 | `grid_limit_w` | `17250` | 1380–100000 W; Begrenzung der gesamten Netzbezugsleistung. |
-| `battery_charge_w` | `4760` | 0–50000 W; Ladebasis des Speichers. |
-| `battery_discharge_w` | `4760` | 0–50000 W; Entladebasis des Speichers. |
+| `battery_charge_w` | `4760` | 0–50000 W; Ladebasis des Speichers. Bei mehreren Speichern gilt stattdessen die Summe der Ladeleistungen der Geräte. |
+| `battery_discharge_w` | `4760` | 0–50000 W; Entladebasis des Speichers. Bei mehreren Speichern gilt stattdessen die Summe der Entladeleistungen der Geräte. |
 | `allow_battery_export` | `false` | Erlaubnis für erzwungene Speicherentladung ins Netz; benötigt eine passende `grid_discharge`-Entität. |
 | `max_current_a` | `16` | 6–32 A; zusätzliche Obergrenze für den Wallbox-Ladestrom. |
 | `max_phases` | `3` | 1 oder 3; Ladephasen des Fahrzeugs. `1` für ein Auto mit einphasigem Ladegerät, auch je Fahrzeug in der Fahrzeugliste. |
@@ -1493,7 +1493,9 @@ zum Bearbeiten auswählen; „Dieses Gerät entfernen“ in dessen Dialog lösch
 Bestätigung. Neue Installationen beginnen mit leerer Liste. Wallboxen werden zusammen
 mit ihrem Fahrzeug eingerichtet. Bestehende Fronius-Untergeräte werden beim ersten
 Speichern in die allgemeine Geräteliste übernommen. Bis zu acht Speicher/PV-Geräte
-sind möglich. Die gemeinsame EOS-Planung mehrerer Batterien bleibt eine Näherung,
+sind möglich. EOS kennt nur einen Hausspeicher: Mehrere Speicher werden als ein Speicher
+mit der Summe ihrer Kapazitäten sowie Lade- und Entladeleistungen übergeben; dieselben
+Summen nutzen Regelung und Anzeige. Die gemeinsame EOS-Planung mehrerer Batterien bleibt eine Näherung,
 die in der Verbindungsansicht gekennzeichnet ist.
 Die typisierten Felder erscheinen als native HA-Auswahlfelder; JSON für die gesamte
 Hardwarekonfiguration ist im normalen Ablauf nicht mehr erforderlich.

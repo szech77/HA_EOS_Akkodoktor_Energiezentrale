@@ -161,8 +161,17 @@ class Configuration:
             raise ValueError("Ungültiger technischer Parameter")
         if options["battery_type"] not in BATTERY_DRIVERS or options["wallbox_type"] not in WALLBOX_DRIVERS:
             raise ValueError("Unbekannter Hardwaretyp")
-        from .devices import battery_driver
+        from .devices import DeviceSite, battery_driver
         self.battery = battery_driver(options,ha)
+        if isinstance(self.battery,DeviceSite) and self.battery.requires_dispatch_context:
+            # EOS plans a storage group as one battery: its power limits are the
+            # sum of the configured devices, like its capacity, and replace the
+            # single-storage basis for control, display and EOS alike. The legacy
+            # Fronius group has no per-device power and keeps the basis.
+            options = {**options, **{key: sum(row[name] for row, _ in self.battery.batteries)
+                                     for key, name in (('battery_charge_w','charge_w'),
+                                                       ('battery_discharge_w','discharge_w'))}}
+            self.options = options
         self.wallbox = WALLBOX_DRIVERS[options["wallbox_type"]](ha, json.loads(options["wallbox_parameters"]))
         self.eos = EOS(options["eos_url"], options.get("eos_timeout_s", EOS_TIMEOUT_S))
         self.influx = Influx(options["influx_url"], options["influx_database"],
