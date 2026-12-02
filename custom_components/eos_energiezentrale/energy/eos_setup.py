@@ -22,7 +22,8 @@ TTL = 600
 NAME = re.compile(r'[A-Za-z0-9_.-]{1,64}\Z')
 PROVIDERS = {
     'pvforecast': ('PVForecastAkkudoktor', 'PVForecastForecastSolar'),
-    'weather': ('WeatherClearOutside', 'WeatherBrightSky'),
+    # EOS weather provider ids carry no 'Weather' prefix (provider_id() of the EOS classes).
+    'weather': ('ClearOutside', 'BrightSky', 'OpenMeteo'),
     'elecprice': ('ElecPriceEnergyCharts', 'ElecPriceAkkudoktor', 'ElecPriceSMARD', 'ElecPriceFixed'),
     'load': ('LoadAkkudoktor',),
 }
@@ -367,7 +368,7 @@ class EOSSetup:
             value = d[field]
             if value == 'keep':
                 if not current.get(kind, {}).get('provider') and not (kind == 'pvforecast' and not d['planes']):
-                    rejected('invalid_type', field)
+                    rejected('provider_missing', field)
                 continue
             if value not in PROVIDERS[kind] or value not in current.get(kind, {}).get('providers', PROVIDERS[kind]):
                 rejected('invalid_type', field)
