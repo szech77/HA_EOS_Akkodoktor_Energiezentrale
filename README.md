@@ -1346,11 +1346,18 @@ Bilanz, das Ergebnis wird stündlich gespeichert:
   Grundpreis, mit Speicherstrom zum Speicherpreis, also auch Netzladung zum Netzpreis beim
   Laden. Die Grundgebühr ist in beiden Häusern gleich und fällt heraus.
 - **Auto:** Im Vergleichshaus lädt das Auto ab dem Anstecken mit voller Leistung, bis die
-  Energie für den Ziel-SoC geladen ist, mindestens aber so viel wie tatsächlich. Wird es
-  abgesteckt, bevor es tatsächlich so viel bekommen hat, wird der Überschuss zu seinen
-  durchschnittlichen Kosten gutgeschrieben. Beide Häuser laden also dieselbe Energie. Ohne
-  bekannten SoC, bekanntes Ziel oder bestätigt angestecktes Fahrzeug lädt das Vergleichsauto
-  nur die tatsächlich geladene Energie, dafür sofort mit voller Leistung.
+  Energie für das aktuelle Ladeziel geladen ist, mindestens aber so viel wie tatsächlich.
+  Maßgeblich sind der SoC beim Anstecken sowie das aktuelle Ladeziel und die Akkugröße; ein
+  nach dem Anstecken angelegter oder geänderter Ladeplan wirkt sofort. Wird das Auto
+  abgesteckt (mindestens fünf Minuten lang gemeldet), nachdem es tatsächlich weniger bekommen
+  hat, wird der Überschuss aus den letzten simulierten Ladestunden dieser Sitzung entfernt,
+  mit Energie und Kosten. Beide Häuser laden dann in jedem Zeitraum dieselbe Energie, auch über
+  Mitternacht hinweg. Für diese Stunden wird der virtuelle Akku nicht neu gerechnet; die
+  entfernte Energie zählt als Netzbezug. Solange das Auto angesteckt ist und die Simulation mehr
+  geladen hat, ist der Vergleich vorläufig und wird so gekennzeichnet. Ein kurz fehlender
+  Ladeleistungswert beendet die Sitzung nicht. Ohne bekannten SoC, bekanntes Ziel oder bestätigt
+  angestecktes Fahrzeug lädt das Vergleichsauto nur die tatsächlich geladene Energie, dafür
+  sofort mit voller Leistung.
 - **Aufteilung:** Der Anteil **Auto** ist der Unterschied zwischen den Mehrkosten des sofort
   ladenden Autos im Vergleichshaus und den tatsächlichen Autokosten der Bilanz. Der Rest der
   Gesamtersparnis entfällt auf die **übrigen Verbraucher** (Speichersteuerung, Netzladen,
@@ -1386,11 +1393,16 @@ Steuerung, für denselben Tag, Monat oder dasselbe Jahr wie in den übrigen Ausw
 - **Vergleichswerte:** Tabelle mit Realbetrieb, Simulation und Differenz (Realbetrieb −
   Simulation) für PV-Erzeugung, Verbrauch, Netzbezug, Einspeisung, Speicher geladen und
   entladen, Autarkie, Eigenverbrauchsquote, Speicher-SoC am Ende des Zeitraums und
-  Energiekosten. Darunter steht, wie viel Energie der virtuelle Akku geliefert hat und was sie
-  zum Einspeisetarif einschließlich der Verluste gekostet hat.
+  Energiekosten. Getrennt aufgeführt sind die geladene Fahrzeugenergie, der Fahrzeug-SoC am
+  Ende des Zeitraums (bei einem Fahrzeug), die Ladekosten des Fahrzeugs und die Energiekosten
+  ohne Fahrzeug. Darunter steht, wie viel Energie der virtuelle Akku geliefert hat und was sie
+  zum Einspeisetarif einschließlich der Verluste gekostet hat, und ob der Fahrzeugvergleich
+  noch vorläufig ist.
 - **Diagramme** je Stunde, Tag oder Monat: Energiekosten beider Häuser, die seit Beginn des
   Zeitraums aufgelaufene Ersparnis, Netzbezug und Einspeisung beider Häuser sowie in der
   Tagesansicht der Speicher-SoC am Ende jeder Stunde (sonst die entladene Speicherenergie).
+  Hat ein Fahrzeug geladen, zeigt ein weiteres Diagramm die geladene Energie beider Häuser als
+  Balken und den Fahrzeug-SoC am Ende jedes Abschnitts als Linien auf einer Prozentachse.
   Zeigen oder Tippen auf einen Abschnitt zeigt seine Werte.
 
 Autarkie ist der Anteil des Verbrauchs, der nicht aus dem Netz kam; Netzladen des echten Akkus

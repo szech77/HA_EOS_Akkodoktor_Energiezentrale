@@ -146,6 +146,7 @@ class Accounting:
                 db.execute("DELETE FROM meta WHERE key='savings'")
             state=None
         self.savings=savings.SavingsModel(state)
+        self.restore_session_slots()
 
     def connect(self):
         return sqlite3.connect(self.path)
@@ -412,6 +413,25 @@ class Accounting:
         self.previous=(now,sample)
         self.restored=False
 
+    def restore_session_slots(self):
+        """Give a vehicle session of an earlier release its hourly slots from the stored hours.
+
+        Its hours are the latest stored hours that book this vehicle; an hour without it
+        ends the search. Without slots its excess could only be credited when unplugged.
+        """
+        open_sessions=[key for key,value in self.savings.sessions.items() if 'slots' not in value]
+        if not open_sessions: return
+        with closing(self.connect()) as db:
+            rows=db.execute('SELECT hour,day,payload FROM savings ORDER BY hour DESC').fetchall()
+        for key in open_sessions:
+            slots=[]
+            for hour,day,payload in rows:
+                entry=(json.loads(payload).get('vehicles') or {}).get(key)
+                if entry is None: break
+                slots.append((f'{hour}|{day}',[number(entry.get('kwh')) or 0.,number(entry.get('eur')) or 0.]))
+            self.savings.sessions[key]['slots']=dict(reversed(slots))
+            _LOGGER.info('Savings comparison vehicle session restored: vehicle=%s hours=%d',key,len(slots))
+
     def vehicle_contexts(self, row, vehicles):
         """Charging power and goal of each vehicle in this interval, keyed like the ledger."""
         consumers=row.get('consumers',{})
@@ -424,18 +444,33 @@ class Accounting:
             result[key]=(number(consumers.get(key)),{'connected':live.get('car_connected'),'soc':live.get('car_soc'),
                 'target_soc':vehicle.get('charge_target_soc'),'capacity_wh':limits.get('capacity_wh'),
                 'efficiency':limits.get('efficiency'),'max_power_w':live.get('max_charge_power_w')})
-        if not result and 'car' in consumers and number(consumers.get('car')) is not None:
+        # A missing charging power does not end an open session: it counts as no charging.
+        if not result and 'car' in consumers and (number(consumers.get('car')) is not None or 'car' in self.savings.sessions):
             result['car']=(number(consumers.get('car')),dict(self.savings_context.get('vehicle') or {}))
         return result
 
     def book_savings(self,db,row,hours,effective,vehicles,hour,day):
         window=savings.battery_window(effective,self.savings_context.get('battery'))
         amount=self.savings.interval(row,hours,self.grid_price(row),self.pv_price(row.get('time')),window,
-                                     self.vehicle_contexts(row,vehicles))
+                                     self.vehicle_contexts(row,vehicles),f'{hour}|{day}')
         if amount is None: return
+        corrections=amount.pop('corrections',[])
         old=db.execute('SELECT payload FROM savings WHERE hour=? AND day=?',(hour,day)).fetchone()
         total=savings.add(json.loads(old[0]) if old else savings.empty(),amount)
         db.execute('INSERT OR REPLACE INTO savings VALUES (?,?,?)',(hour,day,json.dumps(total)))
+        # A finished vehicle session corrects the hours it charged too much in.
+        for item in corrections:
+            slot_hour,slot_day=item['slot'].split('|',1)
+            key=(int(slot_hour),slot_day)
+            stored=db.execute('SELECT payload FROM savings WHERE hour=? AND day=?',key).fetchone()
+            if stored is None:
+                # The hour is gone (e.g. cleared): book the correction now, as a credit.
+                key,payload=(hour,day),savings.correct(json.loads(db.execute(
+                    'SELECT payload FROM savings WHERE hour=? AND day=?',(hour,day)).fetchone()[0]),
+                    {**item,'sim_soc':None},energy=False)
+            else:
+                payload=savings.correct(json.loads(stored[0]),item)
+            db.execute('INSERT OR REPLACE INTO savings VALUES (?,?,?)',(*key,json.dumps(payload)))
 
     def savings_report(self, start, end, period, hourly, now):
         """Savings of the report period, in total and per chart bin.
@@ -475,7 +510,11 @@ class Accounting:
             # Running saving of the period up to the end of this bin, for the comparison chart.
             cumulative+=entry['saving_eur']
             result.append({'time':key,**entry,'cumulative_saving_eur':cumulative})
-        return {**savings.report(total),'bins':result}
+        # An open vehicle session that charged more than reality still gets corrected.
+        pending=any(value['baseline_kwh']>value['actual_kwh']+1e-3
+                    and any(slot.split('|',1)[1]<end.isoformat() for slot in value.get('slots') or ())
+                    for value in self.savings.sessions.values())
+        return {**savings.report(total),'bins':result,'vehicle_pending':pending}
 
     def grid_price(self, row):
         stamp = instant(row.get('time'))

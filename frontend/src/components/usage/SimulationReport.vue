@@ -22,6 +22,11 @@ const charts = createCompareCharts(decimal)
 
 const savings = computed(() => report.value?.savings ?? null)
 const view = computed(() => savings.value?.compare ?? null)
+/** Vehicle charging of the period, or null when no vehicle charged or reported a SoC. */
+const vehicle = computed(() => {
+  const value = view.value?.vehicle
+  return value && (value.real_kwh > 0.001 || value.sim_kwh > 0.001 || isNumber(value.real_soc)) ? value : null
+})
 const bins = computed<readonly CompareBin[]>(() => savings.value?.bins ?? [])
 const slots = computed(() => slotsOf(report.value, period.value, host.locale(), store.zone()))
 const approx = computed(() => (savings.value?.estimated ? '≈ ' : ''))
@@ -59,6 +64,17 @@ const rows = computed<Row[]>(() => {
     return { label, real: percent(real), sim: percent(sim), diff: isNumber(real) && isNumber(sim) ? signed(real - sim, value => `${decimal(value, 0)} %`) : '—' }
   }
   const soc = (homes.real.soc ?? null) !== null || (homes.sim.soc ?? null) !== null
+  const car = vehicle.value
+  const cost = (label: string, real: number | null | undefined, sim: number): Row =>
+    ({ label, real: money(real), sim: money(sim), diff: isNumber(real) ? signed(real - sim, text.money) : '—' })
+  // Vehicle charging and the rest of the home are listed separately below the home totals.
+  const split: Row[] = car && homes.other ? [
+    { label: t('usage.simulation_vehicle_energy'), real: energy(car.real_kwh), sim: energy(car.sim_kwh), diff: signed(car.real_kwh - car.sim_kwh, text.energy) },
+    ...(isNumber(car.real_soc) || isNumber(car.sim_soc)
+      ? [{ label: t('usage.simulation_vehicle_soc'), real: percent(car.real_soc), sim: percent(car.sim_soc), diff: '' }] : []),
+    cost(t('usage.simulation_vehicle_cost'), car.real_cost_eur, car.sim_cost_eur),
+    cost(t('usage.simulation_other_cost'), homes.other.real_cost_eur, homes.other.sim_cost_eur),
+  ] : []
   return [
     { label: t('usage.simulation_pv'), real: energy(homes.pv_kwh), sim: energy(homes.pv_kwh), diff: '' },
     kwh(t('usage.simulation_load'), 'load_kwh'),
@@ -69,6 +85,7 @@ const rows = computed<Row[]>(() => {
     share(t('usage.simulation_autarky'), 'autarky_percent'),
     share(t('usage.simulation_self_consumption'), 'self_consumption_percent'),
     ...(soc ? [{ label: t('usage.simulation_soc_end'), real: percent(homes.real.soc), sim: percent(homes.sim.soc), diff: '' }] : []),
+    ...split,
     { label: t('usage.simulation_cost'), real: money(homes.real.cost_eur), sim: money(homes.sim.cost_eur), diff: signed(homes.real.cost_eur - homes.sim.cost_eur, text.money), sum: true },
   ]
 })
@@ -111,6 +128,19 @@ const batteryChart = computed(() => (period.value === 'day'
     { label: sim, color: COMPARE_COLORS.sim, value: bin => home(bin)?.sim.discharge_kwh ?? null },
   ], (bin, slot) => line(slot, [`${real} ${energy(home(bin)?.real.discharge_kwh)}`, `${sim} ${energy(home(bin)?.sim.discharge_kwh)}`]), viewport.value)))
 
+// Charged energy of both vehicles as bars, their SoC at the end of each slot as lines (right axis).
+const vehicleChart = computed(() => (vehicle.value ? charts.combo(t('usage.simulation_vehicle_chart'), bins.value, slots.value, [
+  { label: `${t('usage.simulation_vehicle_charged')} · ${real}`, color: COMPARE_COLORS.car, value: bin => bin.car_actual_kwh },
+  { label: `${t('usage.simulation_vehicle_charged')} · ${sim}`, color: COMPARE_COLORS.carSim, value: bin => bin.car_baseline_kwh },
+], [
+  { label: `SoC · ${real}`, color: COMPARE_COLORS.car, value: bin => home(bin)?.vehicle?.real_soc ?? null },
+  { label: `SoC · ${sim}`, color: COMPARE_COLORS.sim, value: bin => home(bin)?.vehicle?.sim_soc ?? null, dashed: true },
+], (bin, slot) => {
+  const car = home(bin)?.vehicle
+  return line(slot, [`${t('usage.simulation_vehicle_charged')} ${energy(bin.car_actual_kwh)} / ${energy(bin.car_baseline_kwh)}`,
+    `SoC ${percent(car?.real_soc)} / ${percent(car?.sim_soc)}`, t('usage.simulation_real_sim')])
+}, viewport.value) : null))
+
 const legends = computed(() => ({
   pair: [{ label: real, color: COMPARE_COLORS.real }, { label: sim, color: COMPARE_COLORS.sim }],
   saving: [{ label: t('usage.simulation_cumulative'), color: COMPARE_COLORS.saving }],
@@ -121,6 +151,12 @@ const legends = computed(() => ({
     { label: `${t('usage.feed_in')} · ${sim}`, color: COMPARE_COLORS.exportSim },
   ],
   battery: [{ label: real, color: COMPARE_COLORS.battery }, { label: sim, color: COMPARE_COLORS.sim, dashed: period.value === 'day' }],
+  vehicle: [
+    { label: `${t('usage.simulation_vehicle_charged')} · ${real}`, color: COMPARE_COLORS.car },
+    { label: `${t('usage.simulation_vehicle_charged')} · ${sim}`, color: COMPARE_COLORS.carSim },
+    { label: `SoC · ${real}`, color: COMPARE_COLORS.car, dashed: false },
+    { label: `SoC · ${sim}`, color: COMPARE_COLORS.sim, dashed: true },
+  ],
 }))
 const hint = computed(() => t('usage.simulation_hint'))
 const virtualPrice = computed(() => {
@@ -147,12 +183,14 @@ const virtualPrice = computed(() => {
           </div>
         </div>
         <p v-if="virtualPrice" class="footnote">{{ virtualPrice }}</p>
+        <p v-if="savings.vehicle_pending" class="footnote">{{ t('usage.simulation_vehicle_pending') }}</p>
       </section>
       <section class="chart-panel compare-charts">
         <CompareChart v-if="costChart" :model="costChart" :legend="legends.pair" :hint="hint" />
         <CompareChart v-if="savingChart" :model="savingChart" :legend="legends.saving" :hint="hint" />
         <CompareChart v-if="gridChart" :model="gridChart" :legend="legends.grid" :hint="hint" />
         <CompareChart v-if="batteryChart" :model="batteryChart" :legend="legends.battery" :hint="hint" />
+        <CompareChart v-if="vehicleChart" :model="vehicleChart" :legend="legends.vehicle" :hint="hint" />
       </section>
       <p class="footnote">{{ t('usage.simulation_note') }}</p>
     </template>

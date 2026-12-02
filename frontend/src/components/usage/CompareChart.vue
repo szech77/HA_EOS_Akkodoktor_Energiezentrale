@@ -31,6 +31,7 @@ watch(() => props.model, () => {
         <line :x1="model.left" :x2="model.width - model.right" :y1="tick.y" :y2="tick.y" stroke="var(--edge)" :stroke-width="tick.strong ? 2 : undefined" />
         <text :x="model.left - 8" :y="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
       </template>
+      <text v-for="(tick, index) in model.axisRight ?? []" :key="`r${index}`" :x="model.width - model.right + 6" :y="tick.y + 4" text-anchor="start">{{ tick.label }}</text>
       <rect v-for="(bar, index) in model.bars" :key="`b${index}`" :x="bar.x" :y="bar.y" :width="bar.width" :height="bar.height" :style="{ fill: bar.color }" />
       <polyline v-for="(line, index) in model.lines" :key="`l${index}`" class="compare-line" :class="{ dashed: line.dashed }" :points="line.points" :style="{ stroke: line.color }" />
       <text v-for="(label, index) in model.labels" :key="`t${index}`" :x="label.x" :y="label.y" text-anchor="middle">{{ label.text }}</text>
