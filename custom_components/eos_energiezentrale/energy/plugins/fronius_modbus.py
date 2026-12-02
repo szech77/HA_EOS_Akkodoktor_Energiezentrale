@@ -65,6 +65,8 @@ class FroniusModbus(BatteryDriver):
         self.grid_model = None
         if not values["grid_meter_enabled"]:
             self.measurement_keys = BatteryDriver.measurement_keys + ("solar", "inverter_ac")
+        # Fixed cause and register location of each missing measurement (diagnostics only).
+        self._source_problems = {}
         self.model = None
         self.mppt = None
         self.inverter_model = None
@@ -103,6 +105,7 @@ class FroniusModbus(BatteryDriver):
         return self._read_single(states,now)
 
     def _read_single(self, states, now, include_grid=True):
+        self._source_problems = {}
         storage = self._storage()
         soc = self._scaled(storage[6], storage[20], 100)
         powers = self._powers()
@@ -285,14 +288,26 @@ class FroniusModbus(BatteryDriver):
             self.model = self.mppt = self.inverter_model = None
             raise ModbusError("Invalid SunSpec MPPT model layout")
         powers = {}
+        scale = signed(header[4])
         for index in range(count):
-            module = self.client.read(address + 10 + index * 20, 20)
+            start = address + 10 + index * 20
+            module = self.client.read(start, 20)
             identity = module[0]
             # Fronius: MPP1/2 are PV, MPP3 storage charging, MPP4 discharging.
             if identity in (1, 2, 3, 4):
                 if identity in powers:
                     raise ModbusError("Duplicate SunSpec measurement channel")
                 powers[identity] = self._scaled(module[11], header[4], 1000000)
+                if powers[identity] is None:
+                    # Distinguish a not implemented value, an unsupported power scale and
+                    # an implausible result; only the register location is retained.
+                    reason, location = (('not_implemented', start + 11) if module[11] == 65535 else
+                                        ('scale_invalid', address + 4) if not measurement_scale(scale) else
+                                        ('out_of_range', start + 11))
+                    key = 'solar' if identity in (1, 2) else 'battery_charge' if identity == 3 else 'battery_discharge'
+                    self._source_problems.setdefault(key, {
+                        'reason': reason, 'max_age_s': 45 if key == 'solar' else 120,
+                        'stage': 'mppt', 'unit': self.client.unit, 'address': location, 'count': 1})
         return powers
 
     def _storage(self):

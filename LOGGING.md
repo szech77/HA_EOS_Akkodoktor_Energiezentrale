@@ -224,6 +224,23 @@ angeschlossenen Fahrzeug nur die Ladeleistung der Wallbox (`plugin_measurements_
 mit `car`), bleiben bestätigte Ladegrenzen, EOS-Ladeziel und Plan bis zu 120 Sekunden
 gültig; ohne Leistungswert wird trotzdem kein Ladebefehl gesendet.
 
+Pausiert die Regelung eine Wallbox, steht der Grund einmal je Ursachenwechsel im Log:
+`Vehicle charging paused by control: reason=<grund> mode=<plan|pv|fast> scope=<ort>
+charging=<true|false>`. Fehlende oder unbrauchbare Geräte- und Messdaten sind eine
+Warnung: `wallbox_power_missing`, `wallbox_phases_missing`, `wallbox_current_missing`,
+`wallbox_limits_missing`, `grid_missing`, `battery_discharge_missing`, `solar_missing`,
+`measurement_feedback_timeout` und `wallbox_error`. Reguläre Pausen sind INFO:
+`no_charge_demand`, `below_minimum_power`, `vehicle_unplugged`, `battery_support_floor`
+und `battery_support_ended`. Gibt die Regelung danach wieder frei, folgt INFO
+`Vehicle charging released by control after pause: reason=<grund>`. Messwerte werden
+dabei nicht protokolliert.
+
+Fehlt beim Fronius-Plugin `fronius_modbus` eine MPPT-Leistung, nennt
+`plugin_measurements_incomplete` die Ursache je Messwert: `not_implemented` (Register
+meldet „nicht verfügbar“), `scale_invalid` (Skalierungsfaktor außerhalb −10 bis +10)
+oder `out_of_range` (unplausibler skalierter Wert), dazu Stufe `mppt`, Unit-ID und
+Registeradresse.
+
 Das OCPP-Plugin protokolliert nach jeder Verbindung oder jedem Neustart der Wallbox
 das Ergebnis der automatischen Einrichtung als INFO `OCPP charge point setup`
 (Profilebene, Einheit, Remote Trigger und geänderte Konfigurationsschlüssel) und warnt,
@@ -393,6 +410,22 @@ charging is never held. If only the wallbox charging power of a connected vehicl
 missing (`plugin_measurements_incomplete` for `car`), confirmed charging limits, the EOS
 goal and the plan stay valid for up to 120 seconds; no charge command is sent without
 a power reading.
+
+When control pauses a wallbox, the cause is logged once per change:
+`Vehicle charging paused by control: reason=<cause> mode=<plan|pv|fast> scope=<scope>
+charging=<true|false>`. Missing or unusable device data is a warning
+(`wallbox_power_missing`, `wallbox_phases_missing`, `wallbox_current_missing`,
+`wallbox_limits_missing`, `grid_missing`, `battery_discharge_missing`, `solar_missing`,
+`measurement_feedback_timeout`, `wallbox_error`); regular pauses are INFO
+(`no_charge_demand`, `below_minimum_power`, `vehicle_unplugged`,
+`battery_support_floor`, `battery_support_ended`). A later release logs INFO
+`Vehicle charging released by control after pause: reason=<cause>`. No measurements
+are logged.
+
+If the `fronius_modbus` plugin lacks an MPPT power, `plugin_measurements_incomplete`
+names the cause per measurement: `not_implemented` (register reports "not
+available"), `scale_invalid` (scale factor outside -10 to +10) or `out_of_range`
+(implausible scaled value), with stage `mppt`, unit ID and register address.
 
 After every connection or charger reboot, the OCPP plugin logs the result of its
 automatic setup at INFO as `OCPP charge point setup` (stack level, rate unit, remote

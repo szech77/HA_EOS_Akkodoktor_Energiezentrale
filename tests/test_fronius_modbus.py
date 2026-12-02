@@ -302,6 +302,18 @@ def test_fine_power_scales_keep_pv_and_battery_power(scale, factor):
         assert not any(issue['code'] == 'plugin_measurements_incomplete' for issue in driver.telemetry_status)
 
 
+@pytest.mark.parametrize('register,value,reason,address', [
+    (40073, 65525, 'scale_invalid', 40073), (40130, 65535, 'not_implemented', 40130), (40073, 10, 'out_of_range', 40130)])
+def test_missing_mppt_power_names_its_cause_and_register(register, value, reason, address):
+    with inverter() as (driver, server):
+        server.registers[register] = value
+        driver.read({}, NOW)
+        issue = next(item for item in driver.telemetry_status if item.get('source_problems'))
+        problems = {row['measurement']: row['reason'] for row in issue['source_problems']}
+        assert problems['battery_charge'] == reason
+        assert issue['details']['stage'] == 'mppt' and issue['details']['address'] == address
+
+
 def test_coarse_power_scale_keeps_implausible_values_unknown():
     with inverter() as (driver, server):
         server.registers[40073] = 10

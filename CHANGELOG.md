@@ -7,7 +7,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Keine.
+- Protokollierung: Pausiert die Regelung eine Wallbox, steht der Grund einmal je Ursachenwechsel im Log (`Vehicle charging paused by control: reason=…`), etwa `battery_discharge_missing`, `wallbox_phases_missing` oder `no_charge_demand`, mit Modus, Ort und ob gerade geladen wurde. Fehlende Geräte- oder Messdaten sind eine Warnung, reguläre Pausen INFO; die anschließende Freigabe wird als INFO protokolliert. Das Fronius-Plugin `fronius_modbus` nennt bei fehlender MPPT-Leistung die Ursache (`not_implemented`, `scale_invalid`, `out_of_range`) samt Registeradresse in `plugin_measurements_incomplete`. Messwerte werden nicht protokolliert.
 
 ### Bugfixes
 

@@ -44,6 +44,12 @@ PLAN_DECISION_MAX_AGE_S = 120
 # power reading this long, so one failed read does not clear its EOS goal and plan.
 VEHICLE_POWER_GAP_S = 120
 
+# Causes of a control-initiated wallbox pause that point to missing or unusable
+# measurements or device data; logged as warnings, all other causes as information.
+PAUSE_WARNINGS = frozenset({'wallbox_power_missing', 'wallbox_phases_missing', 'wallbox_current_missing',
+                            'wallbox_limits_missing', 'grid_missing', 'battery_discharge_missing',
+                            'solar_missing', 'measurement_feedback_timeout', 'wallbox_error'})
+
 # Independently enabled control areas: the storage and the vehicle charging.
 DOMAINS = ('battery', 'vehicle')
 
@@ -169,6 +175,8 @@ class Controller:
         self.vehicle_profile_confirmed = None
         self.vehicle_profile_at = None
         self.vehicle_power_gap_since = None
+        # Last logged cause of a control-initiated wallbox pause (see note_car_pause).
+        self.car_pause_reason = None
         self.vehicle_idle = IdleReleaseWatch()
         # (planned W, plan-based PV charging, monotonic time) of the last plan-based cycle.
         self.plan_decision = None
@@ -1080,6 +1088,28 @@ class Controller:
             self.vehicle_power_gap_since = clock
         return previous if clock - self.vehicle_power_gap_since <= VEHICLE_POWER_GAP_S else profile
 
+    def note_car_pause(self, reason, box):
+        """Log why control paused the wallbox, once per change of cause.
+
+        Only fixed cause and mode identifiers are logged, never measurements. Missing
+        device data is a warning; regular pauses (no demand, too little surplus) are info.
+        """
+        if reason == self.car_pause_reason:
+            return
+        self.car_pause_reason = reason
+        daily = self.config.daily
+        mode = 'fast' if daily['fast'] else 'pv' if daily['pv'] else 'plan'
+        scope = getattr(self.config.wallbox, 'diagnostic_scope', None)
+        scope = scope if isinstance(scope, str) else 'plugin/wallbox'
+        level = logging.WARNING if reason in PAUSE_WARNINGS else logging.INFO
+        _LOGGER.log(level, 'Vehicle charging paused by control: reason=%s mode=%s scope=%s charging=%s',
+                    reason, mode, scope, bool(box.charging))
+
+    def note_car_release(self):
+        if self.car_pause_reason is not None:
+            _LOGGER.info('Vehicle charging released by control after pause: reason=%s', self.car_pause_reason)
+            self.car_pause_reason = None
+
     def stop_idle_wallbox(self, box):
         """Stop a wallbox that must not charge, tolerating an unreachable one.
 
@@ -1109,6 +1139,7 @@ class Controller:
             self.pv_support.reset()
             self.candidate = self.phase_target = None
             self.record_failure('wallbox', error)
+            self.note_car_pause('wallbox_error', box)
             if not box.plugged:
                 self.errors['wallbox_stop'] = 'StopUnconfirmed'
                 return
@@ -1392,6 +1423,7 @@ class Controller:
                 raise
             self.control_step = 'wallbox_control'
         elif floor_stop or (was_supported and (not pv or surplus is None or surplus < support_minimum)):
+            self.note_car_pause('battery_support_floor' if floor_stop else 'battery_support_ended', box)
             driver.pause(box)
             self.commanded_car_w = 0
             self.pv_session = False
@@ -1400,6 +1432,14 @@ class Controller:
         if (not box.plugged or box.phases is None or box.amps is None or not box.step or not box.maximum
                 or box.watts is None or live["grid"] is None or live["battery_discharge"] is None
                 or (pv and live["solar"] is None) or (not pv and planned <= 0)):
+            self.note_car_pause('vehicle_unplugged' if not box.plugged else
+                                'wallbox_phases_missing' if box.phases is None else
+                                'wallbox_current_missing' if box.amps is None else
+                                'wallbox_limits_missing' if not box.step or not box.maximum else
+                                'wallbox_power_missing' if box.watts is None else
+                                'grid_missing' if live['grid'] is None else
+                                'battery_discharge_missing' if live['battery_discharge'] is None else
+                                'solar_missing' if pv and live['solar'] is None else 'no_charge_demand', box)
             self.stop_idle_wallbox(box)
             self.pv_session = False
             self.candidate = self.phase_target = None
@@ -1422,6 +1462,7 @@ class Controller:
             awaiting_feedback = pv and planned == 0 and not new_reports
             if elapsed<daily["regulation_interval_s"] or awaiting_feedback:
                 if awaiting_feedback and elapsed>=opts.get("command_settle_s",60):
+                    self.note_car_pause('measurement_feedback_timeout', box)
                     driver.pause(box)
                     self.commanded_car_w = 0
                     self.pv_session=False
@@ -1475,6 +1516,7 @@ class Controller:
         else:
             self.candidate = None
         if amps is None:
+            self.note_car_pause('below_minimum_power', box)
             driver.pause(box)
             self.commanded_car_w = 0
             self.pv_session = False
@@ -1488,11 +1530,13 @@ class Controller:
             self.phase_target = None
         if not box.enabled or abs(box.amps - amps) >= 0.05:
             driver.charge(amps, box)
+            self.note_car_release()
             self.commanded_car_w = amps*phase*voltage
             self.last_write = now
         elif callable(getattr(driver, "hold", None)):
             # The release stays unchanged; a driver may restart a vehicle that stopped by itself.
             driver.hold(amps, box)
+            self.note_car_release()
         self.pv_session = solar_only
         live["car_control"] = 'pv_battery' if supported else "pv_only" if solar_only else "eos_pv" if pv else "grid_charge"
 
