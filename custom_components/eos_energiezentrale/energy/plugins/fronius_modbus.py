@@ -15,6 +15,16 @@ def signed(value):
     return value - 65536 if value >= 32768 else value
 
 
+def measurement_scale(factor):
+    """SunSpec allows scale factors from -10 to 10 (0x8000 = not implemented).
+
+    The GEN24 switches MPPT power to finer scales such as -5 when DC power is
+    small (e.g. at night); rejecting those dropped PV and battery power at once.
+    Value plausibility is checked separately on the scaled result.
+    """
+    return -10 <= factor <= 10
+
+
 class FroniusModbus(BatteryDriver):
     measurement_keys = BatteryDriver.measurement_keys + ("solar", "grid", "house_total", "inverter_ac")
     info = PluginInfo("fronius_modbus", "Fronius GEN24 direct Modbus TCP", "battery")
@@ -145,7 +155,7 @@ class FroniusModbus(BatteryDriver):
             if length < 14: raise ModbusError("Incomplete integer inverter model")
             raw, scale = self.client.read(address + 14, 2)
             factor = signed(scale)
-            value = signed(raw) * 10 ** factor if raw != 32768 and -4 <= factor <= 4 else None
+            value = signed(raw) * 10 ** factor if raw != 32768 and measurement_scale(factor) else None
         else:
             if length < 22: raise ModbusError("Incomplete float inverter model")
             raw = self.client.read(address + 22, 2)
@@ -179,7 +189,7 @@ class FroniusModbus(BatteryDriver):
         if identity<110:
             if length<31: return None
             raw,scale=self.client.read(address+31,2)
-            value=signed(raw)*10**signed(scale) if raw!=32768 and -4<=signed(scale)<=4 else None
+            value=signed(raw)*10**signed(scale) if raw!=32768 and measurement_scale(signed(scale)) else None
         else:
             if length<38: return None
             value=struct.unpack('>f',struct.pack('>HH',*self.client.read(address+38,2)))[0]
@@ -247,7 +257,7 @@ class FroniusModbus(BatteryDriver):
             if length < 21: raise ModbusError("Incomplete integer grid meter")
             values = self.grid_client.read(address + 18, 5)
             scale = signed(values[4])
-            value = signed(values[0]) * 10 ** scale if values[0] != 32768 and -4 <= scale <= 4 else None
+            value = signed(values[0]) * 10 ** scale if values[0] != 32768 and measurement_scale(scale) else None
         else:
             if length < 28: raise ModbusError("Incomplete float grid meter")
             values = self.grid_client.read(address + 28, 2)
@@ -259,7 +269,7 @@ class FroniusModbus(BatteryDriver):
     @staticmethod
     def _scaled(raw, scale, maximum):
         factor = signed(scale)
-        if raw == 65535 or not -4 <= factor <= 4:
+        if raw == 65535 or not measurement_scale(factor):
             return None
         value = raw * 10 ** factor
         return value if 0 <= value <= maximum else None

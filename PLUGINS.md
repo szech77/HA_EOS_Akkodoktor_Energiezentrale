@@ -243,7 +243,9 @@ PV-Kanäle 1 und 2 werden nicht als Batterie ausgewertet. Modelladressen und
 Kanalanordnung werden erkannt. Alle drei Werte werden bei jedem Poll neu abgefragt,
 ohne gespeicherte Altwerte als aktuelle Messungen auszugeben. Fehlende Kanäle,
 nicht implementierte Register oder ungültige Skalierung bleiben unbekannt; echte
-Nullwerte bleiben gültig. Verbindungs- und Protokollfehler lösen den bestehenden
+Nullwerte bleiben gültig. Gültig sind Skalierungsfaktoren im SunSpec-Bereich −10 bis +10:
+Der GEN24 meldet kleine DC-Leistungen, etwa nachts, zeitweise mit feinerer Skalierung
+(z. B. −5). Unplausible skalierte Werte bleiben unbekannt. Verbindungs- und Protokollfehler lösen den bestehenden
 Steuerfehlerpfad einschließlich Rückgabeversuch aus.
 
 ### Mehrere Wechselrichter und Batteriespeicher

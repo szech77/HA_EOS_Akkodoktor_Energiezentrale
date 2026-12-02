@@ -289,6 +289,37 @@ def test_power_scaling_uses_unsigned_words_and_channel_ids():
         assert (measured.charge, measured.discharge) == (1500, 4000)
 
 
+@pytest.mark.parametrize('scale,factor', [(65531, 1e-5), (65526, 1e-10)])
+def test_fine_power_scales_keep_pv_and_battery_power(scale, factor):
+    # A GEN24 reports small night-time DC power with a finer scale such as -5.
+    with inverter() as (driver, server):
+        server.registers[40073] = scale
+        server.registers[40130], server.registers[40150] = 33091, 36105
+        measured = driver.read({}, NOW)
+        assert measured.charge == pytest.approx(33091 * factor)
+        assert measured.discharge == pytest.approx(36105 * factor)
+        assert measured.measurements['solar'].value == pytest.approx((900 + 1100) * factor)
+        assert not any(issue['code'] == 'plugin_measurements_incomplete' for issue in driver.telemetry_status)
+
+
+def test_coarse_power_scale_keeps_implausible_values_unknown():
+    with inverter() as (driver, server):
+        server.registers[40073] = 10
+        measured = driver.read({}, NOW)
+        # 1500 W raw * 10^10 exceeds the plausible range: unknown, never a wrong value.
+        assert measured.charge is None and measured.measurements['solar'].value is None
+        assert measured.discharge == 0
+
+
+@pytest.mark.parametrize('scale', [65525, 11, 32768])
+def test_power_scales_outside_the_sunspec_range_are_unknown(scale):
+    with inverter() as (driver, server):
+        server.registers[40073] = scale
+        measured = driver.read({}, NOW)
+        assert measured.charge is None and measured.discharge is None
+        assert measured.measurements['solar'].value is None
+
+
 def test_missing_battery_channel_never_uses_pv_power():
     with inverter() as (driver, server):
         server.registers[40119] = 5  # No channel 3.
