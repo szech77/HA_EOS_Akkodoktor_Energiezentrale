@@ -26,6 +26,8 @@ export interface CompareChartModel {
   readonly top: number
   readonly bottom: number
   readonly axis: readonly { readonly y: number; readonly label: string; readonly strong: boolean }[]
+  /** Second axis on the right, e.g. a SoC in percent beside energy bars. */
+  readonly axisRight?: readonly { readonly y: number; readonly label: string }[]
   readonly bars: readonly { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly color: string }[]
   readonly lines: readonly { readonly points: string; readonly color: string; readonly dashed: boolean }[]
   readonly labels: readonly { readonly x: number; readonly y: number; readonly text: string }[]
@@ -38,6 +40,7 @@ const LEFT = 48
 const RIGHT = 12
 const TOP = 14
 const BOTTOM = 34
+const RIGHT_AXIS = 44
 
 export const COMPARE_COLORS = {
   real: 'var(--accent)',
@@ -47,6 +50,8 @@ export const COMPARE_COLORS = {
   export: 'var(--solar)',
   exportSim: 'color-mix(in srgb,var(--solar) 40%,transparent)',
   battery: 'var(--battery)',
+  car: 'var(--car)',
+  carSim: 'color-mix(in srgb,var(--car) 40%,transparent)',
   saving: 'var(--ok)',
 } as const
 
@@ -143,5 +148,34 @@ export function createCompareCharts(decimal: (value: number, digits?: number) =>
     }
   }
 
-  return { bars, lines }
+  /**
+   * Bars on the left axis with lines on a second axis on the right (``range``, e.g. 0–100 %),
+   * such as the charged energy and the SoC of a vehicle.
+   */
+  function combo(label: string, bins: readonly CompareBin[], slots: readonly Slot[], barSeries: readonly CompareSeries[],
+    lineSeries: readonly CompareSeries[], tooltip: (bin: CompareBin, slot: Slot) => string, viewport: Viewport,
+    range: readonly [number, number] = [0, 100], digits = 1): CompareChartModel | null {
+    const base = bars(label, bins, slots, barSeries, tooltip, viewport, digits)
+    const right = lines(label, bins, slots, lineSeries, tooltip, viewport, range, 0)
+    if (!base) return right
+    if (!right) return base
+    const y = scale(range[1], range[0])
+    const width = base.width
+    // Leave room for the right axis labels.
+    const squeeze = (x: number) => LEFT + (x - LEFT) * (width - LEFT - RIGHT_AXIS) / (width - LEFT - RIGHT)
+    return {
+      ...base,
+      right: RIGHT_AXIS,
+      axisRight: [range[1], (range[0] + range[1]) / 2, range[0]].map(value => ({ y: y(value), label: `${decimal(value, 0)} %` })),
+      bars: base.bars.map(bar => ({ ...bar, x: squeeze(bar.x), width: bar.width * (width - LEFT - RIGHT_AXIS) / (width - LEFT - RIGHT) })),
+      lines: right.lines.map(line => ({ ...line, points: line.points.split(' ').map(point => {
+        const [x, value] = point.split(',')
+        return `${squeeze(Number(x)).toFixed(1)},${value}`
+      }).join(' ') })),
+      labels: base.labels.map(item => ({ ...item, x: squeeze(item.x) })),
+      hits: base.hits.map(hit => ({ ...hit, x: squeeze(hit.x), width: hit.width * (width - LEFT - RIGHT_AXIS) / (width - LEFT - RIGHT) })),
+    }
+  }
+
+  return { bars, lines, combo }
 }

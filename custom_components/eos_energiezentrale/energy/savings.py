@@ -9,8 +9,14 @@ never exports from the battery. The virtual battery starts empty at its minimum 
 
 A vehicle in the comparison home charges at full power from plug-in until it holds
 the energy needed for its target SoC, and at least as much as it actually received.
-If it is unplugged after receiving less than the comparison home charged, the excess
-is credited back at its average cost, so both homes always deliver the same energy.
+The need follows the current goal: the SoC at plug-in stays, a later or changed charge
+plan and the vehicle's capacity apply at once. When the vehicle is unplugged after
+receiving less than the comparison home charged, the excess is removed from the latest
+simulated charging hours of that session, energy and cost, so both homes deliver the
+same energy in every period and day. The virtual battery is not simulated again for
+those hours; the removed energy counts as grid import, as a vehicle charging at full
+power on plug-in draws far more than the battery's discharging power. While a session
+is open, its comparison is provisional.
 
 Costs are valued like the ledger values consumption: grid import at the grid price,
 PV used directly at the feed-in tariff, battery energy at the cost of its charge and
@@ -20,8 +26,20 @@ and discharging efficiencies at the power of the moment. The real costs come fro
 ledger report of the same hours, so they match its net cost without the grid base fee,
 which is the same in both homes. Amounts are kWh/EUR on the AC side.
 """
+import logging
+
 from .domain import number
 from .efficiency_curves import efficiency
+
+_LOGGER = logging.getLogger(__name__)
+# A vehicle reported unplugged keeps its session this long, so a brief wallbox outage
+# does not end it, correct it and start the charge to its target again.
+UNPLUG_CONFIRM_S = 300
+
+
+def percent_value(value):
+    value = number(value)
+    return value if value is not None and 0 <= value <= 100 else None
 
 # Two scenarios: 'rest' runs house and heat pump only, 'full' adds the vehicles that
 # charge at once. Their difference is the vehicles' share of the comparison cost.
@@ -138,39 +156,117 @@ class SavingsModel:
             if self.content[key] is None:
                 self.content[key], self.value[key] = window['min_kwh'], 0.
 
-    def vehicle(self, key, context, actual_w, hours):
-        """Energy the comparison vehicle takes in this interval, in kWh."""
+    def vehicle(self, key, context, actual_w, hours, slot=None):
+        """Energy the comparison vehicle takes in this interval in kWh, or None when its
+        session has ended (unplugged for UNPLUG_CONFIRM_S)."""
         session = self.sessions.get(key)
-        if context.get('connected') is False:
+        connected = context.get('connected')
+        if connected is False:
+            if session is None:
+                return None
+            session['away_s'] = session.get('away_s', 0.) + hours * 3600
+            if session['away_s'] < UNPLUG_CONFIRM_S:
+                # Energy measured meanwhile still belongs to the session.
+                session['actual_kwh'] += max(0., actual_w or 0.) * hours / 1000
+                self.record(session, slot, 0.)
+                return 0.
             return None
+        soc = percent_value(context.get('soc'))
+        if session is None and connected is not True and not (actual_w and actual_w > 0):
+            # Neither plugged in nor charging: no session to follow.
+            return 0.
         if session is None:
-            need = 0.
-            soc, target = number(context.get('soc')), number(context.get('target_soc'))
-            capacity, rate = number(context.get('capacity_wh')), number(context.get('efficiency'))
             # Only a confirmed plug-in starts charging to the target; with an unknown plug
             # state the comparison vehicle only follows the energy it really received.
-            if context.get('connected') is True and None not in (soc, target, capacity) and target > soc:
-                need = (target - soc) * capacity / 100000 / (rate if rate and 0 < rate <= 1 else 1)
-            session = self.sessions[key] = {'need_kwh': need, 'actual_kwh': 0., 'baseline_kwh': 0.,
-                                            'marginal_eur': 0., 'power_w': 0.}
+            session = self.sessions[key] = {'need_kwh': 0., 'actual_kwh': 0., 'baseline_kwh': 0.,
+                                            'marginal_eur': 0., 'power_w': 0., 'slots': {},
+                                            'start_soc': soc if connected is True else None,
+                                            'target_soc': None, 'capacity_wh': None, 'efficiency': None}
+            _LOGGER.info('Savings comparison vehicle session started: vehicle=%s', key)
+        session['away_s'] = 0.
+        if connected is True:
+            self.update_goal(key, session, context, soc)
         energy = max(0., actual_w or 0.) * hours / 1000
         session['actual_kwh'] += energy
         session['power_w'] = max(session['power_w'], number(context.get('max_power_w')) or 0., max(0., actual_w or 0.))
         wanted = max(session['need_kwh'], session['actual_kwh']) - session['baseline_kwh']
         delivered = max(0., min(wanted, session['power_w'] * hours / 1000))
         session['baseline_kwh'] += delivered
+        self.record(session, slot, delivered)
         return delivered
 
-    def finish(self, key):
-        """(kWh, EUR) to credit back for what the comparison vehicle charged beyond the
-        real session, or None."""
+    @staticmethod
+    def update_goal(key, session, context, soc):
+        """Follow the current target SoC, capacity and efficiency; the SoC at plug-in stays."""
+        if 'slots' not in session:
+            # A session of an earlier release keeps its fixed need.
+            return
+        if session.get('start_soc') is None and soc is not None and session['actual_kwh'] <= 1e-6:
+            session['start_soc'] = soc
+        target, capacity = percent_value(context.get('target_soc')), number(context.get('capacity_wh'))
+        rate = number(context.get('efficiency'))
+        for name, value in (('target_soc', target), ('capacity_wh', capacity if capacity and capacity > 0 else None),
+                            ('efficiency', rate if rate and 0 < rate <= 1 else None)):
+            if value is not None:
+                session[name] = value
+        start, target, capacity = session['start_soc'], session['target_soc'], session['capacity_wh']
+        if None in (start, target, capacity):
+            return
+        need = max(0., target - start) * capacity / 100000 / (session['efficiency'] or 1)
+        if abs(need - session['need_kwh']) > 1e-6:
+            if session['need_kwh'] > 0 or session['baseline_kwh'] > 0:
+                _LOGGER.info('Savings comparison vehicle goal changed: vehicle=%s', key)
+            session['need_kwh'] = need
+
+    @staticmethod
+    def simulated_soc(session, energy):
+        """SoC of the comparison vehicle after ``energy`` kWh of this session, or None."""
+        start, capacity = session.get('start_soc'), session.get('capacity_wh')
+        if start is None or not capacity:
+            return None
+        return min(100., start + energy * (session.get('efficiency') or 1) * 100000 / capacity)
+
+    @staticmethod
+    def record(session, slot, delivered):
+        """Remember the simulated charge per hour and the session energy at its end."""
+        if slot is None or 'slots' not in session:
+            return
+        entry = session['slots'].setdefault(slot, [0., 0., 0.])
+        entry[0] += delivered
+        entry[2] = session['baseline_kwh']
+
+    def finish(self, key, reason):
+        """Corrections of the stored hours for what the comparison vehicle charged beyond
+        the real session: a list of {'slot', 'vehicle', 'kwh', 'eur'[, 'sim_soc']}.
+
+        A slot of None means the current interval (sessions without hourly slots)."""
         session = self.sessions.pop(key, None)
         if not session:
-            return None
+            return []
         excess = session['baseline_kwh'] - session['actual_kwh']
-        if excess <= 1e-9 or session['baseline_kwh'] <= 0:
-            return None
-        return key, -excess, -excess * session['marginal_eur'] / session['baseline_kwh']
+        slots = session.get('slots') or {}
+        corrections = {}
+        if excess > 1e-9 and session['baseline_kwh'] > 0:
+            remaining = excess
+            for slot, entry in reversed(list(slots.items())):
+                if remaining <= 1e-9:
+                    break
+                kwh, eur = entry[0], entry[1]
+                take = min(kwh, remaining)
+                if take > 1e-12:
+                    corrections[slot] = {'slot': slot, 'vehicle': key, 'kwh': -take, 'eur': -eur * take / kwh}
+                    remaining -= take
+            if remaining > 1e-9:
+                corrections[None] = {'slot': None, 'vehicle': key, 'kwh': -remaining,
+                                     'eur': -remaining * session['marginal_eur'] / session['baseline_kwh']}
+            # The simulated SoC of every hour follows the corrected energy.
+            for slot, entry in slots.items():
+                soc = self.simulated_soc(session, min(entry[2], session['actual_kwh'])) if len(entry) > 2 else None
+                if soc is not None:
+                    corrections.setdefault(slot, {'slot': slot, 'vehicle': key, 'kwh': 0., 'eur': 0.})['sim_soc'] = soc
+        _LOGGER.info('Savings comparison vehicle session ended: vehicle=%s reason=%s corrected_hours=%d',
+                     key, reason, sum(1 for item in corrections.values() if item['kwh'] < 0))
+        return list(corrections.values())
 
     def flows(self, amount, row, result, load_w, sim_w, pv_w, hours, window):
         """Book the measured flows of the real home and the simulated ones of this interval."""
@@ -189,12 +285,14 @@ class SavingsModel:
                          'sim': content / window['capacity_kwh'] * 100
                          if window is not None and content is not None else None}
 
-    def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles):
+    def interval(self, row, hours, price_ct, feed_in_ct, window, vehicles, slot=None):
         """Book one interval of the comparison home; returns its amounts or None when the
         inputs are incomplete.
 
         Only the real load and PV generation of ``row`` are used. ``vehicles`` maps a
-        vehicle key to (actual charging power in W, context).
+        vehicle key to (actual charging power in W, context). ``slot`` names the stored
+        hour ('<hour>|<day>'); corrections of earlier hours are returned under
+        'corrections' for the caller to apply to its stored hours (see ``correct``).
         """
         pv, load = number(row.get('solar')), number(row.get('house_total'))
         if pv is None or load is None or hours <= 0:
@@ -207,20 +305,20 @@ class SavingsModel:
             amount['estimated_seconds'] = amount['seconds']
         actual_car = sum(max(0., value or 0.) for value, _ in vehicles.values())
         rest = max(0., load - actual_car)
-        baseline, credits = {}, []
+        baseline, corrections, socs = {}, [], {}
         for key, (watts, context) in vehicles.items():
-            energy = self.vehicle(key, context, watts, hours)
+            energy = self.vehicle(key, context, watts, hours, slot)
             if energy is None:
-                credit = self.finish(key)
-                if credit:
-                    credits.append(credit)
+                corrections += self.finish(key, 'unplugged')
             else:
                 baseline[key] = energy
                 amount['car_actual_kwh'] += max(0., watts or 0.) * hours / 1000
+                session = self.sessions.get(key)
+                if session is not None:
+                    socs[key + '|real'] = percent_value(context.get('soc'))
+                    socs[key + '|sim'] = self.simulated_soc(session, session['baseline_kwh'])
         for key in [key for key in self.sessions if key not in vehicles]:
-            credit = self.finish(key)
-            if credit:
-                credits.append(credit)
+            corrections += self.finish(key, 'removed')
         loads = {'rest': rest, 'full': rest + sum(baseline.values()) * 1000 / hours}
         for key in SCENARIOS:
             battery = (self.content[key], self.value[key]) if self.content[key] is not None else None
@@ -234,16 +332,44 @@ class SavingsModel:
         marginal = amount['full_eur'] - amount['rest_eur']
         for key, energy in baseline.items():
             share = marginal * energy / total if total > 0 else 0.
-            self.sessions[key]['marginal_eur'] += share
             amount['vehicles'][key] = {'eur': share, 'kwh': energy}
+            session = self.sessions.get(key)
+            if session is None:
+                continue
+            session['marginal_eur'] += share
+            if slot is not None and 'slots' in session:
+                session['slots'][slot][1] += share
         amount['car_baseline_kwh'] = total
-        for key, energy, cost in credits:
-            amount['car_baseline_kwh'] += energy
-            amount['full_eur'] += cost
-            entry = amount['vehicles'].setdefault(key, {'eur': 0., 'kwh': 0.})
-            entry['eur'] += cost
-            entry['kwh'] += energy
+        amount['soc'].update({key: value for key, value in socs.items() if value is not None})
+        stored = []
+        for item in corrections:
+            if item['slot'] is None:
+                correct(amount, item, energy=False)
+            else:
+                stored.append(item)
+        if stored:
+            amount['corrections'] = stored
         return amount
+
+
+def correct(amount, item, energy=True):
+    """Apply one session correction to the stored amounts of an hour.
+
+    Removed simulated charging lowers the comparison cost and vehicle energy; with
+    ``energy`` it also lowers the simulated load and grid import (see module doc).
+    """
+    key, kwh, eur = item['vehicle'], item.get('kwh', 0.), item.get('eur', 0.)
+    amount['car_baseline_kwh'] = amount.get('car_baseline_kwh', 0.) + kwh
+    amount['full_eur'] = amount.get('full_eur', 0.) + eur
+    if energy:
+        amount['sim_load_kwh'] = max(0., amount.get('sim_load_kwh', 0.) + kwh)
+        amount['sim_import_kwh'] = max(0., amount.get('sim_import_kwh', 0.) + kwh)
+    entry = amount.setdefault('vehicles', {}).setdefault(key, {'eur': 0., 'kwh': 0.})
+    entry['eur'] += eur
+    entry['kwh'] += kwh
+    if item.get('sim_soc') is not None:
+        amount.setdefault('soc', {})[key + '|sim'] = item['sim_soc']
+    return amount
 
 
 def coverage(booked, consumers):
@@ -304,7 +430,16 @@ def compare(total):
                        'autarky_percent': _percent(value['import'], value['load']),
                        'self_consumption_percent': _percent(value['export'], pv), 'soc': soc.get(home)}
     homes['sim'].update(direct_kwh=total.get('sim_direct_kwh', 0.), battery_eur=total.get('sim_battery_eur', 0.))
-    return {'pv_kwh': pv, **homes}
+    # Vehicle charging separately: energy, cost and, for a single vehicle, its SoC at the end.
+    keys = {name.rsplit('|', 1)[0] for name in soc if '|' in name}
+    single = next(iter(keys)) if len(keys) == 1 else None
+    car_cost = (total.get('costs') or {}).get('car')
+    vehicle = {'real_kwh': total.get('car_actual_kwh', 0.), 'sim_kwh': total.get('car_baseline_kwh', 0.),
+               'real_cost_eur': car_cost, 'sim_cost_eur': total['full_eur'] - total['rest_eur'],
+               'real_soc': soc.get(single + '|real') if single else None,
+               'sim_soc': soc.get(single + '|sim') if single else None}
+    other = {'real_cost_eur': total['actual_eur'] - (car_cost or 0.), 'sim_cost_eur': total['rest_eur']}
+    return {'pv_kwh': pv, **homes, 'vehicle': vehicle, 'other': other}
 
 
 def entry(comparison, saving, estimated):

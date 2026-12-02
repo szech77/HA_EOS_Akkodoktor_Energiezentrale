@@ -167,11 +167,25 @@ export interface CompareHome {
   readonly battery_eur?: number
 }
 
+/** Vehicle charging of both homes, listed separately (savings.compare). */
+export interface CompareVehicle {
+  readonly real_kwh: number
+  readonly sim_kwh: number
+  readonly real_cost_eur: number | null
+  readonly sim_cost_eur: number
+  /** Vehicle SoC at the end of the period; null with several or without vehicles. */
+  readonly real_soc: number | null
+  readonly sim_soc: number | null
+}
+
 /** The real home beside the simulated home without control. */
 export interface SavingsCompare {
   readonly pv_kwh: number
   readonly real: CompareHome
   readonly sim: CompareHome
+  readonly vehicle?: CompareVehicle
+  /** Costs of house and heat pump without the vehicles. */
+  readonly other?: { readonly real_cost_eur: number; readonly sim_cost_eur: number }
 }
 
 export interface SavingsTotal extends SavingsEntry {
@@ -188,6 +202,8 @@ export interface Savings extends SavingsTotal {
   readonly consumers?: Readonly<Record<string, SavingsEntry>>
   /** Per chart bin; cumulative_saving_eur is the period's saving up to the end of the bin. */
   readonly bins?: readonly (SavingsTotal & { readonly time: string; readonly cumulative_saving_eur?: number })[]
+  /** An open vehicle session still charged more than reality: corrected on unplug. */
+  readonly vehicle_pending?: boolean
 }
 
 export interface Report {
