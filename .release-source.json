@@ -1,0 +1,10 @@
+{
+  "branch": "main",
+  "bundle_sha256": "aa7c39376f0173b5b543cdd5a19e72a973a3d5a86f405f95cfb101736e27c768",
+  "channel": "stable",
+  "date": "2026-12-02",
+  "notes_sha256": "88ea281d47c0ad99554fc4dca8353af01a744443ecdaf26eec725bae1a554c1f",
+  "source_changelog_sha256": "c317340156e6fcd8618e86489cd27c347c2e7253f433b984c10443f6d029862d",
+  "source_commit": "dd4d5a31b183875ca37e59b290467937d419fe6c",
+  "version": "0.35.2"
+}
