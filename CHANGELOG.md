@@ -7,11 +7,11 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Keine.
+- Protokollierung: Pausiert die Regelung eine Wallbox, steht der Grund einmal je Ursachenwechsel im Log (`Vehicle charging paused by control: reason=…`), etwa `battery_discharge_missing`, `wallbox_phases_missing` oder `no_charge_demand`, mit Modus, Ort und ob gerade geladen wurde. Fehlende Geräte- oder Messdaten sind eine Warnung, reguläre Pausen INFO; die anschließende Freigabe wird als INFO protokolliert. Das Fronius-Plugin `fronius_modbus` nennt bei fehlender MPPT-Leistung die Ursache (`not_implemented`, `scale_invalid`, `out_of_range`) samt Registeradresse in `plugin_measurements_incomplete`. Messwerte werden nicht protokolliert.
 
 ### Bugfixes
 
-- EOS-Assistent: Wetteranbieter mit den von EOS verwendeten Kennungen `ClearOutside`, `BrightSky` und `OpenMeteo` anbieten statt der nicht existierenden Namen `WeatherClearOutside` und `WeatherBrightSky`. Bisher war die Auswahl leer, wenn EOS noch keinen Wetteranbieter hatte (z. B. nach EOS Connect), und das Speichern scheiterte mit einem unverständlichen Fehler. Ohne in EOS konfigurierten Anbieter bieten Wetter-, Strompreis- und Lastprognose „Beibehalten“ nur noch an, wenn EOS keine Auswahl meldet; ein trotzdem übermittelter Wert wird mit dem neuen Grund `provider_missing` und einer verständlichen Meldung abgelehnt und protokolliert. Das Feld heißt jetzt „Wetteranbieter in EOS (keine Home-Assistant-Entität)“.
+- Fronius GEN24 direkt per Modbus (`fronius_modbus`): Skalierungsfaktoren im SunSpec-Bereich −10 bis +10 akzeptieren statt nur −4 bis +4. Der GEN24 meldet kleine DC-Leistungen, etwa nachts, zeitweise mit Skalierung −5; bisher fielen dann PV-, Batterielade- und Batterieentladeleistung gleichzeitig weg. Das löste wiederholte Warnungen `plugin_measurements_incomplete` aus, und die Regelung pausierte währenddessen eine laufende Fahrzeugladung. Unplausible skalierte Werte bleiben weiterhin unbekannt; die Skalierung von Steuerbefehlen ist unverändert.
 
 ### Breaking Changes
 
