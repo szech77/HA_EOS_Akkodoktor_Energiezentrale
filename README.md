@@ -1348,10 +1348,13 @@ Bilanz, das Ergebnis wird stündlich gespeichert:
 - **Auto:** Im Vergleichshaus lädt das Auto ab dem Anstecken mit voller Leistung, bis die
   Energie für das aktuelle Ladeziel geladen ist, mindestens aber so viel wie tatsächlich.
   Maßgeblich sind der SoC beim Anstecken sowie das aktuelle Ladeziel und die Akkugröße; ein
-  nach dem Anstecken angelegter oder geänderter Ladeplan wirkt sofort. Wird das Auto
-  abgesteckt (mindestens fünf Minuten lang gemeldet), nachdem es tatsächlich weniger bekommen
-  hat, wird der Überschuss aus den letzten simulierten Ladestunden dieser Sitzung entfernt,
-  mit Energie und Kosten. Beide Häuser laden dann in jedem Zeitraum dieselbe Energie, auch über
+  nach dem Anstecken angelegter oder geänderter Ladeplan wirkt sofort. Abgerechnet wird die
+  Sitzung, wenn das Auto abgesteckt wird (mindestens fünf Minuten lang gemeldet), wenn das
+  Ladeziel gelöscht wird oder abläuft und wenn der tatsächliche SoC das Ladeziel erreicht. Hat
+  das Vergleichsauto bis dahin mehr geladen als das echte, wird der Überschuss aus den letzten
+  simulierten Ladestunden dieser Sitzung entfernt, mit Energie und Kosten. Bleibt das Auto
+  angesteckt, beginnt eine neue Sitzung beim aktuellen SoC; ohne aktives Ladeziel folgt sie der
+  tatsächlich geladenen Energie. Beide Häuser laden dann in jedem Zeitraum dieselbe Energie, auch über
   Mitternacht hinweg. Für diese Stunden wird der virtuelle Akku nicht neu gerechnet; die
   entfernte Energie zählt als Netzbezug. Solange das Auto angesteckt ist und die Simulation mehr
   geladen hat, ist der Vergleich vorläufig und wird so gekennzeichnet. Ein kurz fehlender

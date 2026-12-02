@@ -10,10 +10,13 @@ never exports from the battery. The virtual battery starts empty at its minimum 
 A vehicle in the comparison home charges at full power from plug-in until it holds
 the energy needed for its target SoC, and at least as much as it actually received.
 The need follows the current goal: the SoC at plug-in stays, a later or changed charge
-plan and the vehicle's capacity apply at once. When the vehicle is unplugged after
-receiving less than the comparison home charged, the excess is removed from the latest
-simulated charging hours of that session, energy and cost, so both homes deliver the
-same energy in every period and day. The virtual battery is not simulated again for
+plan and the vehicle's capacity apply at once. The session is settled when the vehicle
+is unplugged, when its charge goal is removed (deleted or expired) and when its real SoC
+reaches the goal: if the comparison home charged more than reality, the excess is removed
+from the latest simulated charging hours of that session, energy and cost, so both homes
+deliver the same energy in every period and day. A vehicle that stays plugged in then
+starts a new session at its current SoC; without an active goal it follows the energy
+it really receives. The virtual battery is not simulated again for
 those hours; the removed energy counts as grid import, as a vehicle charging at full
 power on plug-in draws far more than the battery's discharging power. While a session
 is open, its comparison is provisional.
@@ -145,6 +148,8 @@ class SavingsModel:
         sessions = state.get('sessions')
         self.sessions = {key: dict(value) for key, value in sessions.items()
                          if isinstance(key, str) and isinstance(value, dict)} if isinstance(sessions, dict) else {}
+        # Corrections of sessions settled while their vehicle stays plugged in, for interval().
+        self.pending = []
 
     def state(self):
         return {'version': VERSION, 'content': dict(self.content), 'value': dict(self.value),
@@ -178,13 +183,16 @@ class SavingsModel:
         if session is None:
             # Only a confirmed plug-in starts charging to the target; with an unknown plug
             # state the comparison vehicle only follows the energy it really received.
-            session = self.sessions[key] = {'need_kwh': 0., 'actual_kwh': 0., 'baseline_kwh': 0.,
-                                            'marginal_eur': 0., 'power_w': 0., 'slots': {},
-                                            'start_soc': soc if connected is True else None,
-                                            'target_soc': None, 'capacity_wh': None, 'efficiency': None}
+            session = self.sessions[key] = self.new_session(soc if connected is True else None)
             _LOGGER.info('Savings comparison vehicle session started: vehicle=%s', key)
         session['away_s'] = 0.
         if connected is True:
+            reason = self.settle_reason(session, context, soc)
+            if reason is not None:
+                self.pending += self.finish(key, reason)
+                session = self.sessions[key] = self.new_session(soc)
+                if reason == 'goal_reached':
+                    session['reached'] = True
             self.update_goal(key, session, context, soc)
         energy = max(0., actual_w or 0.) * hours / 1000
         session['actual_kwh'] += energy
@@ -196,14 +204,47 @@ class SavingsModel:
         return delivered
 
     @staticmethod
+    def new_session(soc):
+        return {'need_kwh': 0., 'actual_kwh': 0., 'baseline_kwh': 0., 'marginal_eur': 0., 'power_w': 0.,
+                'slots': {}, 'start_soc': soc, 'target_soc': None, 'capacity_wh': None, 'efficiency': None,
+                'goal_active': None}
+
+    @staticmethod
+    def settle_reason(session, context, soc):
+        """Why a plugged-in session is settled now: 'goal_removed', 'goal_reached' or None.
+
+        ``goal_active`` False means no charge goal applies (deleted or expired); None means
+        unknown and settles nothing. A session that took no energy has nothing to settle.
+        """
+        if session['baseline_kwh'] <= 1e-9 and session['actual_kwh'] <= 1e-9:
+            return None
+        active = context.get('goal_active')
+        if active is False and session.get('goal_active') is True:
+            return 'goal_removed'
+        target = percent_value(context.get('target_soc'))
+        if active is True and soc is not None and target is not None:
+            if soc < target:
+                session.pop('reached', None)
+            elif not session.get('reached'):
+                return 'goal_reached'
+        return None
+
+    @staticmethod
     def update_goal(key, session, context, soc):
         """Follow the current target SoC, capacity and efficiency; the SoC at plug-in stays."""
         if 'slots' not in session:
             # A session of an earlier release keeps its fixed need.
             return
+        active = context.get('goal_active')
+        if active is not None:
+            session['goal_active'] = active
         if session.get('start_soc') is None and soc is not None and session['actual_kwh'] <= 1e-6:
             session['start_soc'] = soc
-        target, capacity = percent_value(context.get('target_soc')), number(context.get('capacity_wh'))
+        # Without an active goal the comparison vehicle follows the energy it really receives.
+        target = percent_value(context.get('target_soc')) if active is not False else None
+        if active is False:
+            session['target_soc'], session['need_kwh'] = None, 0.
+        capacity = number(context.get('capacity_wh'))
         rate = number(context.get('efficiency'))
         for name, value in (('target_soc', target), ('capacity_wh', capacity if capacity and capacity > 0 else None),
                             ('efficiency', rate if rate and 0 < rate <= 1 else None)):
@@ -322,6 +363,7 @@ class SavingsModel:
                     socs[key + '|sim'] = self.simulated_soc(session, session['baseline_kwh'])
         for key in [key for key in self.sessions if key not in vehicles]:
             corrections += self.finish(key, 'removed')
+        corrections, self.pending = corrections + self.pending, []
         loads = {'rest': rest, 'full': rest + sum(baseline.values()) * 1000 / hours}
         for key in SCENARIOS:
             battery = (self.content[key], self.value[key]) if self.content[key] is not None else None

@@ -996,6 +996,11 @@ class Controller:
         goal = selected_goal(self.config.daily, now, self.config.zone)
         return goal[0] if goal else self.config.daily['target_soc']
 
+    def goal_active(self, now):
+        """Whether an active charge goal with a coming departure applies."""
+        from .charge_plans import selected_goal
+        return selected_goal(self.config.daily, now, self.config.zone) is not None
+
     def sync_goal(self, now, clock, departure):
         if self.config.options.get('wallbox_type')=='none':
             return False
@@ -1747,6 +1752,7 @@ class Controller:
                     "eos_run": self.eos_run_state(now),
                     "vehicle_forecast_source": projection,
                     "charge_target_soc": self.goal_target(now),
+                    "charge_goal_active": self.goal_active(now),
                     "charge_limits": charge_limits,
                     "charge_departure": departure.isoformat() if (departure := next_departure(self.config.daily, now, self.config.zone)) else None,
                     "plan_generated_at": generated.isoformat() if current else None,

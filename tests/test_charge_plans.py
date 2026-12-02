@@ -105,8 +105,11 @@ def test_plans_persist_delete_and_use_selected_soc_for_confirmed_eos_goal():
         assert app.sync_goal(NOW, 100, departure)
         app.config.eos.set_vehicle_goal.assert_called_once_with('ev1', 63, departure)
         assert app.snapshot(NOW)['charge_target_soc'] == 63
+        assert app.snapshot(NOW)['charge_goal_active'] is True
         assert len(app.snapshot(NOW)['charge_plan_view']) == 2
         restored.update({**restored.daily, 'charge_plans': []})
+        # Without a plan the general target stays, but no goal is active.
+        assert app.snapshot(NOW)['charge_target_soc'] == 95 and app.snapshot(NOW)['charge_goal_active'] is False
         assert not app.sync_goal(NOW + timedelta(seconds=31), 131, None)
         app.config.eos.set_vehicle_goal.assert_called_with('ev1', 0, None)
         assert Configuration(OPTIONS, Mock(), directory).daily['charge_plans'] == []

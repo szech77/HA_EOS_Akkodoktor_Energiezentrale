@@ -442,7 +442,8 @@ class Accounting:
             live=vehicle.get('live') if isinstance(vehicle.get('live'),dict) else {}
             limits=vehicle.get('charge_limits') if isinstance(vehicle.get('charge_limits'),dict) else {}
             result[key]=(number(consumers.get(key)),{'connected':live.get('car_connected'),'soc':live.get('car_soc'),
-                'target_soc':vehicle.get('charge_target_soc'),'capacity_wh':limits.get('capacity_wh'),
+                'target_soc':vehicle.get('charge_target_soc'),'goal_active':vehicle.get('charge_goal_active'),
+                'capacity_wh':limits.get('capacity_wh'),
                 'efficiency':limits.get('efficiency'),'max_power_w':live.get('max_charge_power_w')})
         # A missing charging power does not end an open session: it counts as no charging.
         if not result and 'car' in consumers and (number(consumers.get('car')) is not None or 'car' in self.savings.sessions):

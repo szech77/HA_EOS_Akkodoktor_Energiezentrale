@@ -125,3 +125,43 @@ def test_a_session_of_the_previous_release_gets_its_hours_from_the_stored_compar
         corrections = restarted.savings.finish('car/v', 'unplugged')
         assert {item['slot']: item['kwh'] for item in corrections} == pytest.approx(
             {f'{hour + 3600}|2026-12-01': -11., f'{hour}|2026-12-01': -2.})
+
+
+GOAL = {'connected': True, 'soc': 20, 'target_soc': 30, 'capacity_wh': 50000, 'efficiency': 1.,
+        'max_power_w': 11000, 'goal_active': True}
+
+
+def test_reaching_the_goal_settles_the_session_while_the_vehicle_stays_plugged_in():
+    model = savings.SavingsModel()
+    first = model.interval(NIGHT, 1, 30, 8, None, {'car': (1000, GOAL)}, '1|d')
+    # 5 kWh to the goal at once, 1 kWh real so far.
+    assert first['car_baseline_kwh'] == pytest.approx(5)
+    reached = model.interval(NIGHT, 1, 30, 8, None, {'car': (0, {**GOAL, 'soc': 30})}, '2|d')
+    assert {item['slot']: item['kwh'] for item in reached['corrections'] if item['kwh']} == pytest.approx({'1|d': -4})
+    session = model.sessions['car']
+    assert session['start_soc'] == 30 and session['need_kwh'] == 0 and session['reached']
+    # Further charging beyond the goal is followed, but settles nothing again.
+    again = model.interval(NIGHT, 1, 30, 8, None, {'car': (2000, {**GOAL, 'soc': 34})}, '3|d')
+    assert again['car_baseline_kwh'] == pytest.approx(2) and 'corrections' not in again
+    # A higher goal later charges from the SoC where the last session ended.
+    model.interval(NIGHT, .1, 30, 8, None, {'car': (0, {**GOAL, 'soc': 34, 'target_soc': 40})}, '4|d')
+    assert model.sessions['car']['need_kwh'] == pytest.approx(5) and 'reached' not in model.sessions['car']
+
+
+def test_removing_the_goal_settles_the_session_and_then_follows_the_real_energy():
+    model = savings.SavingsModel()
+    model.interval(NIGHT, 1, 30, 8, None, {'car': (1000, GOAL)}, '1|d')
+    removed = model.interval(NIGHT, 1, 30, 8, None,
+                             {'car': (500, {**GOAL, 'soc': 22, 'target_soc': 80, 'goal_active': False})}, '2|d')
+    # The general target of 80 % applies to no plan: the session ends without the goal.
+    assert {item['slot']: item['kwh'] for item in removed['corrections'] if item['kwh']} == pytest.approx({'1|d': -4})
+    assert removed['car_baseline_kwh'] == pytest.approx(.5)
+    session = model.sessions['car']
+    assert session['need_kwh'] == 0 and session['target_soc'] is None and session['start_soc'] == 22
+
+
+def test_an_unknown_goal_state_settles_nothing():
+    model = savings.SavingsModel()
+    model.interval(NIGHT, 1, 30, 8, None, {'car': (1000, GOAL)}, '1|d')
+    amount = model.interval(NIGHT, 1, 30, 8, None, {'car': (0, {**GOAL, 'soc': 31, 'goal_active': None})}, '2|d')
+    assert 'corrections' not in amount and model.sessions['car']['baseline_kwh'] == pytest.approx(5)

@@ -605,7 +605,8 @@ class EnergyCoordinator(DataUpdateCoordinator):
         return {"battery": {"min_soc": daily.get("battery_min_soc"), "max_soc": daily.get("battery_max_soc"),
                             "charge_w": options.get("battery_charge_w"), "discharge_w": options.get("battery_discharge_w")},
                 "vehicle": {"connected": live.get("car_connected"), "soc": live.get("car_soc"),
-                            "target_soc": result.get("charge_target_soc"), "capacity_wh": limits.get("capacity_wh"),
+                            "target_soc": result.get("charge_target_soc"), "goal_active": result.get("charge_goal_active"),
+                            "capacity_wh": limits.get("capacity_wh"),
                             "efficiency": limits.get("efficiency"), "max_power_w": live.get("max_charge_power_w")}}
 
     def _accounting(self):
