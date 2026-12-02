@@ -209,10 +209,11 @@ class SavingsModel:
                             ('efficiency', rate if rate and 0 < rate <= 1 else None)):
             if value is not None:
                 session[name] = value
-        start, target, capacity = session['start_soc'], session['target_soc'], session['capacity_wh']
+        # A session of an earlier release lacks its SoC at plug-in and keeps its fixed need.
+        start, target, capacity = session.get('start_soc'), session.get('target_soc'), session.get('capacity_wh')
         if None in (start, target, capacity):
             return
-        need = max(0., target - start) * capacity / 100000 / (session['efficiency'] or 1)
+        need = max(0., target - start) * capacity / 100000 / (session.get('efficiency') or 1)
         if abs(need - session['need_kwh']) > 1e-6:
             if session['need_kwh'] > 0 or session['baseline_kwh'] > 0:
                 _LOGGER.info('Savings comparison vehicle goal changed: vehicle=%s', key)
@@ -232,6 +233,8 @@ class SavingsModel:
         if slot is None or 'slots' not in session:
             return
         entry = session['slots'].setdefault(slot, [0., 0., 0.])
+        # Hours restored from an earlier release carry no session energy yet.
+        entry.extend([0.] * (3 - len(entry)))
         entry[0] += delivered
         entry[2] = session['baseline_kwh']
 

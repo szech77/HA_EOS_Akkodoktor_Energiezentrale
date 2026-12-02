@@ -117,6 +117,11 @@ def test_a_session_of_the_previous_release_gets_its_hours_from_the_stored_compar
         restarted = Accounting(directory, zone)
         assert restarted.savings.sessions['car/v']['slots'] == {
             f'{hour}|2026-12-01': [4., 1.2], f'{hour + 3600}|2026-12-01': [11., 3.3]}
+        # The restored session keeps booking, also into a restored hour, with its fixed need.
+        context = {'connected': True, 'soc': 48, 'target_soc': 50, 'capacity_wh': 77000, 'max_power_w': 11000}
+        amount = restarted.savings.interval({'solar': 0, 'grid': 500, 'house_total': 500}, 1 / 60, 30, 8, None,
+                                            {'car/v': (0, context)}, f'{hour + 3600}|2026-12-01')
+        assert amount['car_baseline_kwh'] == 0 and restarted.savings.sessions['car/v']['need_kwh'] == 15.
         corrections = restarted.savings.finish('car/v', 'unplugged')
         assert {item['slot']: item['kwh'] for item in corrections} == pytest.approx(
             {f'{hour + 3600}|2026-12-01': -11., f'{hour}|2026-12-01': -2.})
