@@ -1,5 +1,35 @@
 # Hardware-Plugins
 
+## Teststand der Plugins
+
+Alle Plugins sind mit automatischen Tests gegen lokale Geräteemulatoren oder
+simulierte HA-Entitäten geprüft. Die Tabelle zeigt, welche zusätzlich an echter
+Hardware laufen. Rückmeldungen aus dem eigenen Betrieb bitte als Issue melden; danach
+wird die Tabelle angepasst.
+
+| Plugin | ID | Teststand | Getestete Hardware / Rückmeldung |
+|---|---|---|---|
+| Fronius GEN24 direct Modbus TCP | `fronius_modbus` | ✅ An echter Hardware bestätigt | Fronius GEN24 mit Speicher, Steuerung im Dauerbetrieb der Entwicklungsanlage; mehrere GEN24 in einer Speichergruppe nur mit Emulator geprüft |
+| Victron GX direct Modbus TCP | `victron_modbus` | ✅ An echter Hardware bestätigt | Victron GX mit ESS-Steuerung, stabil im Dauerbetrieb ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
+| NRGkick Gen2 local JSON API | `nrgkick_local` | ✅ An echter Hardware bestätigt | NRGkick Gen2 im Dauerbetrieb der Entwicklungsanlage, zusammen mit Fronius GEN24 |
+| Huawei SUN2000 with LUNA2000 / Modbus TCP | `huawei_modbus` | 🧪 Im Praxistest | SUN2000 mit LUNA2000 über SDongle; Steuerung stabil, vereinzelte Timeouts des SDongle ([#98](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/98)). Zweite Anlage im Aufbau: SUN2000 10 kWp mit 10-kWh-Akku |
+| go-e Charger – lokale HTTP-API v2 | `goe_http_v2` | 🧪 Im Praxistest | Lesefehler und Ladeabbrüche aus dem Praxistest in v0.36.0 behoben, Bestätigung ausstehend ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)). Zweite Anlage im Aufbau mit zwei Wallboxen und zwei Fahrzeugen |
+| Deye SUN-12K-SG04LP3-EU / Modbus TCP gateway | `deye_modbus` | Emulator | Hardwaretest steht aus |
+| OCPP 1.6J – direct connection | `ocpp` | Emulator | Kein Hardwaretest dokumentiert |
+| Victron GX (Home Assistant official) | `victron_gx` | Simulierte Entitäten | Hardwaretest steht aus |
+| Victron Venus MQTT / HACS | `victron_ha` | Simulierte Entitäten | Hardwaretest steht aus |
+| Fronius GEN24 / BYD | `fronius` | Simulierte Entitäten | Kein Hardwaretest dokumentiert |
+| NRGkick | `nrgkick` | Simulierte Entitäten | Kein Hardwaretest dokumentiert |
+| Generischer HA-Speicher / -Wechselrichter / -Wallbox | `generic` | Simulierte Entitäten | Verhalten hängt von den zugeordneten HA-Entitäten ab |
+
+Die PV-Varianten (nur lesend) von Fronius, Deye und Huawei teilen Verbindung und
+Messwerte mit dem jeweiligen Speicher-Plugin und haben denselben Teststand.
+
+Zusätzlich im Aufbau ist eine Anlage mit mehreren Systemen: Huawei SUN2000 (10 kWp,
+10-kWh-Akku), ein 8-kWh-DIY-Akku (48 V) an Victron, eine zweite PV-Anlage über MQTT,
+die Wallboxen go-e und KEBA sowie zwei Fahrzeuge. Sie prüft vor allem das Zusammenspiel
+mehrerer Speicher, Wallboxen und Fahrzeuge.
+
 ## Notstrombetrieb erkennen
 
 Die Energiezentrale zeigt bestätigten Notstrombetrieb im Panel an. Im
@@ -390,8 +420,10 @@ Der Timer setzt nur die Leistungsgrenzen zurück, nicht alle sonstigen Einstellu
 
 Modbus TCP bietet weder Verschlüsselung noch Anmeldung. Nur im geschützten lokalen
 Netz betreiben und den Port nicht ins Internet freigeben. Die Implementierung ist
-mit einem lokalen TCP-Geräteemulator getestet; ein Test am eigenen GEN24 inklusive
-Verbindungsausfall und Automatik-Rückgabe ist vor unbeaufsichtigtem Betrieb erforderlich.
+mit einem lokalen TCP-Geräteemulator getestet und läuft an einem GEN24 mit Speicher
+im Dauerbetrieb. Andere Firmwarestände und Anlagen können abweichen; ein Test am
+eigenen GEN24 inklusive Verbindungsausfall und Automatik-Rückgabe ist vor
+unbeaufsichtigtem Betrieb erforderlich.
 
 Referenzen: [Fronius GEN24 Modbus-Handbuch](https://manuals.fronius.com/html/4204102649/en-US.html),
 [SunSpec-Modell 124](https://github.com/sunspec/models/blob/master/json/model_124.json),
@@ -811,7 +843,8 @@ kann ein Ladestopp nicht bestätigt oder garantiert werden; ein fehlgeschlagener
 Stop bleibt als eigener Hinweis sichtbar und wird bei aktiver Regelung erneut
 versucht. Ein Kommunikationsausfall kann auch ein weiterhin ladendes Gerät
 betreffen. Getestet wird gegen einen
-lokalen HTTP-Geräteemulator. Vor unbeaufsichtigtem Betrieb am eigenen Gerät
+lokalen HTTP-Geräteemulator; an einem NRGkick Gen2 läuft das Plugin im Dauerbetrieb.
+Andere Firmwarestände können abweichen. Vor unbeaufsichtigtem Betrieb am eigenen Gerät
 Ladestopp, Stromgrenzen und gegebenenfalls Phasenumschaltung prüfen.
 
 Quelle: [Offizielle NRGkick-Gen2-API-Dokumentation](https://nrgkick.com/wp-content/uploads/local_api_docu_simulate-1.html).
