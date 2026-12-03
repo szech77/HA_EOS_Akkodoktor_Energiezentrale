@@ -641,7 +641,12 @@ weitere Abfragen an dieses Gerät sofort scheitern; ein Stoppbefehl (`frc=1`) wi
 trotzdem gesendet. Vor dem Einschalten werden
 Kabel-/Adaptergrenzen, Fahrzeuganwesenheit und Phasen erneut geprüft. Strom wird
 vor Freigabe gesetzt. Eine fehlgeschlagene Vorgabe löst einen bestätigten
-Pauseversuch aus; nicht bestätigte Pausen bleiben Steuerfehler.
+Pauseversuch aus; nicht bestätigte Pausen bleiben Steuerfehler. Ein Lesefehler allein
+stoppt die Wallbox nicht: Scheitert die Statusabfrage vor einer Vorgabe oder fehlt
+darin die Leistung, sendet das Plugin nichts, und die Regelung behält bis zu 120
+Sekunden den zuletzt bestätigten Befehl (siehe [LOGGING.md](LOGGING.md)). Eine schnell
+fehlgeschlagene oder unvollständige Statusabfrage wird einmal sofort wiederholt, eine
+Zeitüberschreitung nicht. Eine leicht negative Gesamtleistung bis −50 W gilt als 0 W.
 
 Die Phasenumschaltung pausiert zuerst, verlangt danach zwei frische stromfreie
 Messungen mit mindestens drei Sekunden Abstand und prüft neben höchstens 30 W
@@ -1086,11 +1091,14 @@ Schreiboperationen `None`. Asynchrone oder abweichende Signaturen werden abgewie
 
 Antwortet das Gerät nicht, löst `_read` einen `OSError`/`ValueError` aus oder liefert
 eine Ablesung ohne Werte: beim Speicher `soc`, `charge` und `discharge` alle `None`,
-bei der Wallbox `watts=None` mit Status `unavailable`/`unknown`. Eine ladende
-Wallbox, die nur keine Leistung liefert, gibt `watts=None` mit Status `charging` und
-sonst unveränderten Werten zurück. Die Regelung
-überbrückt das bis zu 30 Sekunden mit der letzten gültigen Ablesung und sendet dem
-Gerät in dieser Zeit keinen neuen Befehl (siehe `LOGGING.md`). Ein Plugin braucht
+bei der Wallbox `watts=None` mit Status `unavailable`/`unknown`. Eine zum Laden
+freigegebene Wallbox mit angestecktem Fahrzeug, die nur keine Leistung liefert, gibt `watts=None` mit Status
+`connected` bzw. `charging` und sonst unveränderten Werten zurück. Die Regelung
+überbrückt das bis zu 30 Sekunden (Wallbox: 120 Sekunden) mit der letzten gültigen
+Ablesung und sendet dem Gerät in dieser Zeit keinen neuen Befehl (siehe `LOGGING.md`).
+Kann ein Wallbox-Plugin das Gerät unmittelbar vor einem Ladebefehl nicht lesen, löst
+es `DeviceReadError` aus (`energy.failures`), ohne etwas zu senden oder die Wallbox
+selbst zu stoppen; die Regelung behält dann den zuletzt bestätigten Befehl. Ein Plugin braucht
 deshalb keine eigene Wiederholung über mehrere Regelzyklen und darf keine
 veralteten Werte als neue Messung ausgeben.
 

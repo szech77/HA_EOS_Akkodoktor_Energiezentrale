@@ -426,11 +426,13 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         for module,api in ((goe_http_v2,goe_api),(nrgkick_local,nrgkick_api)):
             with self.subTest(plugin=module.__name__):
                 threads=[];original=module.build_opener
+                # go-e reads a failed status once more at once, so both attempts fail here.
+                failures=2 if module is goe_http_v2 else 1
 
                 def checked_build(*args,**kwargs):
                     threads.append(threading.get_ident())
                     self.assertNotEqual(threads[-1],loop_thread)
-                    if len(threads)==1: raise OSError('Simulated certificate loading failure')
+                    if len(threads)<=failures: raise OSError('Simulated certificate loading failure')
                     return original(*args,**kwargs)
 
                 with patch.object(module,'build_opener',side_effect=checked_build),api() as (driver,server):
@@ -441,7 +443,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
                     for _ in range(2):
                         sample=await self.hass.async_add_executor_job(driver.read,{},datetime.now(timezone.utc))
                         self.assertEqual(sample.status,'connected')
-                    self.assertEqual(len(threads),2)  # One failure, one cached successful client.
+                    self.assertEqual(len(threads),failures+1)  # Failures, then one cached successful client.
                     context=next(handler._context for handler in driver.opener.handlers if isinstance(handler,HTTPSHandler))
                     self.assertEqual(context.verify_mode,ssl.CERT_REQUIRED)
                     self.assertTrue(context.check_hostname)

@@ -604,3 +604,51 @@ def test_an_unplugged_vehicle_is_never_unplugged():
         for seconds in (0, 60, 3600):
             hold_at(driver, clock, seconds)
         assert not server.writes
+
+
+def test_small_negative_idle_power_is_zero_and_an_implausible_value_is_named_without_the_value():
+    from custom_components.eos_energiezentrale.energy.plugins.goe_http_v2 import POWER_NOISE_W
+    with api() as (driver, server), \
+            patch('custom_components.eos_energiezentrale.energy.plugins.goe_http_v2.sleep'):
+        server.data['nrg'][11] = -3.5
+        assert driver.read({}, NOW).watts == 0 and driver._source_problems == {}
+        for value, reason in ((-(POWER_NOISE_W + 1), 'out_of_range'), (None, 'not_reported'), ('x', 'invalid_value')):
+            server.data['nrg'][11] = value
+            assert driver.read({}, NOW).watts is None
+            assert driver._source_problems['car'] == {'reason': reason, 'max_age_s': 120, 'stage': 'nrg'}
+
+
+def test_a_failed_or_incomplete_status_answer_is_read_again_once():
+    with api() as (driver, server), \
+            patch('custom_components.eos_energiezentrale.energy.plugins.goe_http_v2.sleep'):
+        server.data['nrg'][11] = 1500.
+        server.fail_status = 1
+        assert driver.read({}, NOW).watts == 1500 and len(server.requests) == 2
+        server.requests.clear()
+        full = list(server.data['nrg'])
+        server.data['nrg'][11] = None
+        server.pending['nrg'] = (full, 1)
+        assert driver.read({}, NOW).watts == 1500 and len(server.requests) == 2
+        # A lasting problem is not retried endlessly.
+        server.requests.clear()
+        server.down = True
+        assert driver.read({}, NOW).status == 'unavailable' and len(server.requests) == 2
+
+
+@pytest.mark.parametrize('outage', ['power', 'down'])
+def test_a_charge_command_without_a_complete_reading_changes_nothing(outage):
+    from custom_components.eos_energiezentrale.energy.failures import DeviceReadError
+    with api() as (driver, server), \
+            patch('custom_components.eos_energiezentrale.energy.plugins.goe_http_v2.sleep'):
+        server.data.update(car=2, frc=2, alw=True, amp=16)
+        server.data['nrg'][11] = 7000.
+        state = driver.read({}, NOW)
+        if outage == 'power':
+            server.data['nrg'][11] = None
+        else:
+            server.down = True
+        server.writes.clear()
+        # Control decides whether to hold the last command; the charger is not stopped.
+        with pytest.raises(DeviceReadError):
+            driver.charge(10, state)
+        assert server.writes == [] and server.data['frc'] == 2
