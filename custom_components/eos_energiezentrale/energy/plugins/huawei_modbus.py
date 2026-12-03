@@ -38,6 +38,9 @@ SELF_CONSUMPTION = 2
 LUNA2000 = 2
 # Storage running status: standby, running, sleep. Offline (0) and fault (3) are not valid.
 STORAGE_VALID = (1, 2, 4)
+# House consumption is inverter AC plus the grid meter, read one after the other. A
+# power change between both reads can make the sum slightly negative; that is no load.
+HOUSE_SKEW_W = 200
 
 CONNECTION = (
     PluginField('host','SDongle host / IP','text'),
@@ -155,9 +158,9 @@ class HuaweiConnection:
         self.identified=self.client.opened
         self.identified_at=monotonic()
 
-    def problem(self,key,address,count,max_age=120):
+    def problem(self,key,address,count,max_age=120,reason='invalid_value'):
         # Retain rejected field locations, never register contents or values.
-        self.problems[key]={'reason':'invalid_value','max_age_s':max_age,'stage':key,
+        self.problems[key]={'reason':reason,'max_age_s':max_age,'stage':key,
                             'unit':self.client.unit,'address':address,'count':count}
 
     def solar(self):
@@ -211,8 +214,12 @@ class HuaweiConnection:
                 grid=None
             if grid is None: self.problem('grid',37100,15,45)
             house=ac+grid if ac is not None and grid is not None else None
+            if house is not None and -HOUSE_SKEW_W<=house<0: house=0
             house=bounded(house,0,1000000) if house is not None else None
-            if house is None: self.problem('house_total',32080,2)
+            if house is None:
+                # Inputs missing are reported themselves; a sum below the skew is implausible.
+                self.problem('house_total',32080,2,reason='out_of_range' if ac is not None and grid is not None
+                             else 'invalid_value')
             values.update(grid=grid,house_total=house)
         soc=power=None
         if battery:

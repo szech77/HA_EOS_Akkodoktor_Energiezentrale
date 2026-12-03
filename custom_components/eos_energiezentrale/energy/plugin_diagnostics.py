@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from functools import wraps
 from .contracts import BatteryReading, WallboxReading, PluginInfo
-from .status import DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details, transient_failure
+from .status import DEVICE_FAILURE_GAP_S, DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details, transient_failure
 from .clients import reading, report_time, measurement_max_age
 from .domain import number
 from .failures import brief_device_failure
@@ -63,7 +63,7 @@ def report_plugin_read(plugin, missing=(), *, error=None, controls=(), problems=
         # control and becomes a notice and log entry only once it lasts.
         grace = getattr(plugin, '_read_grace', None)
         if grace is None:
-            plugin._read_grace = grace = TransientGrace(DEVICE_READ_GRACE_S)
+            plugin._read_grace = grace = TransientGrace(DEVICE_READ_GRACE_S, DEVICE_FAILURE_GAP_S)
         if code is None:
             grace.clear(group)
         elif not grace.visible(group, details, now, brief=(

@@ -101,3 +101,41 @@ def test_a_fleet_sends_its_storage_command_through_the_retry():
         with pytest.raises(TimeoutError) as raised:
             app.tick(NOW, 0)
         assert app.failed_command is raised.value and app.retry_command(raised.value, 0)
+
+
+def test_an_isolated_timeout_after_a_quiet_spell_starts_a_new_grace():
+    with huawei() as (driver, server, _):
+        driver.client.confirm_timeout, driver.client.confirm_interval = .05, .01
+        server.ignore_writes = True
+        command = BatteryCommand('limits', 1000, 1000)
+        start = plugin_diagnostics.datetime.now(plugin_diagnostics.timezone.utc)
+        with patch.object(plugin_diagnostics, 'datetime') as clock:
+            # One timeout, then the command is not sent for hours (e.g. control released).
+            for elapsed in (0, 2 * 3600):
+                clock.now.return_value = start + timedelta(seconds=elapsed)
+                with pytest.raises(ModbusError):
+                    driver.apply(command, {})
+                assert not getattr(driver, 'telemetry_status', [])
+            # Recurring within the regulation interval, it is shown once it lasts.
+            for elapsed in (2 * 3600 + 120, 2 * 3600 + 121):
+                clock.now.return_value = start + timedelta(seconds=elapsed)
+                with pytest.raises(ModbusError):
+                    driver.apply(command, {})
+        assert [item['code'] for item in driver.telemetry_status] == ['plugin_operation_failed']
+
+
+def test_transient_grace_gap():
+    from custom_components.eos_energiezentrale.energy.status import (
+        DEVICE_FAILURE_GAP_S, DEVICE_READ_GRACE_S, TransientGrace)
+    grace, timeout = TransientGrace(DEVICE_READ_GRACE_S, DEVICE_FAILURE_GAP_S), {'exception': 'TimeoutError'}
+    at = lambda seconds: NOW + timedelta(seconds=seconds)  # noqa: E731
+    assert not grace.visible('apply', timeout, at(0))
+    assert not grace.visible('apply', timeout, at(DEVICE_FAILURE_GAP_S + 1))
+    assert grace.visible('apply', timeout, at(DEVICE_FAILURE_GAP_S + 1 + DEVICE_READ_GRACE_S))
+    # A visible failure stays visible while it recurs, and a new one after a quiet spell is hidden again.
+    assert grace.visible('apply', timeout, at(2 * DEVICE_FAILURE_GAP_S))
+    assert not grace.visible('apply', timeout, at(4 * DEVICE_FAILURE_GAP_S))
+    # Without a gap (EOS requests), the first failure still counts.
+    eos = TransientGrace(DEVICE_READ_GRACE_S)
+    assert not eos.visible('eos', timeout, at(0))
+    assert eos.visible('eos', timeout, at(3600))
