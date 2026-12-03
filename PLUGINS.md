@@ -11,10 +11,10 @@ wird die Tabelle angepasst.
 |---|---|---|---|
 | Fronius GEN24 direct Modbus TCP | `fronius_modbus` | ✅ An echter Hardware bestätigt | Fronius GEN24 mit Speicher, Steuerung im Dauerbetrieb der Entwicklungsanlage; mehrere GEN24 in einer Speichergruppe nur mit Emulator geprüft |
 | Victron GX direct Modbus TCP | `victron_modbus` | ✅ An echter Hardware bestätigt | Victron GX mit ESS-Steuerung, stabil im Dauerbetrieb ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
+| NRGkick Gen2 local JSON API | `nrgkick_local` | ✅ An echter Hardware bestätigt | NRGkick Gen2 im Dauerbetrieb der Entwicklungsanlage, zusammen mit Fronius GEN24 |
 | Huawei SUN2000 with LUNA2000 / Modbus TCP | `huawei_modbus` | 🧪 Im Praxistest | SUN2000 mit LUNA2000 über SDongle; Steuerung stabil, vereinzelte Timeouts des SDongle ([#98](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/98)). Zweite Anlage im Aufbau: SUN2000 10 kWp mit 10-kWh-Akku |
 | go-e Charger – lokale HTTP-API v2 | `goe_http_v2` | 🧪 Im Praxistest | Lesefehler und Ladeabbrüche aus dem Praxistest in v0.36.0 behoben, Bestätigung ausstehend ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)). Zweite Anlage im Aufbau mit zwei Wallboxen und zwei Fahrzeugen |
 | Deye SUN-12K-SG04LP3-EU / Modbus TCP gateway | `deye_modbus` | Emulator | Hardwaretest steht aus |
-| NRGkick Gen2 local JSON API | `nrgkick_local` | Emulator | Hardwaretest steht aus |
 | OCPP 1.6J – direct connection | `ocpp` | Emulator | Kein Hardwaretest dokumentiert |
 | Victron GX (Home Assistant official) | `victron_gx` | Simulierte Entitäten | Hardwaretest steht aus |
 | Victron Venus MQTT / HACS | `victron_ha` | Simulierte Entitäten | Hardwaretest steht aus |
@@ -843,7 +843,8 @@ kann ein Ladestopp nicht bestätigt oder garantiert werden; ein fehlgeschlagener
 Stop bleibt als eigener Hinweis sichtbar und wird bei aktiver Regelung erneut
 versucht. Ein Kommunikationsausfall kann auch ein weiterhin ladendes Gerät
 betreffen. Getestet wird gegen einen
-lokalen HTTP-Geräteemulator. Vor unbeaufsichtigtem Betrieb am eigenen Gerät
+lokalen HTTP-Geräteemulator; an einem NRGkick Gen2 läuft das Plugin im Dauerbetrieb.
+Andere Firmwarestände können abweichen. Vor unbeaufsichtigtem Betrieb am eigenen Gerät
 Ladestopp, Stromgrenzen und gegebenenfalls Phasenumschaltung prüfen.
 
 Quelle: [Offizielle NRGkick-Gen2-API-Dokumentation](https://nrgkick.com/wp-content/uploads/local_api_docu_simulate-1.html).
