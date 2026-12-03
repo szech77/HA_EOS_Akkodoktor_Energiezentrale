@@ -1,0 +1,10 @@
+{
+  "branch": "bugfix/range-factor-restart",
+  "bundle_sha256": "aa7c39376f0173b5b543cdd5a19e72a973a3d5a86f405f95cfb101736e27c768",
+  "channel": "beta",
+  "date": "2026-12-03",
+  "notes_sha256": "e3af90dabd2f0a6a86fb9813966e443084c25037bf822fb4049504d523a6cf3b",
+  "source_changelog_sha256": "13a177948efad10037bf9399bd2c458111da4ea620e385d460fd98a8b1921fc8",
+  "source_commit": "8b53e4022da3cd8fb696a10b8c39bd9c280061f8",
+  "version": "0.35.3b47190855544"
+}
