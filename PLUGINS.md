@@ -11,8 +11,8 @@ wird die Tabelle angepasst.
 |---|---|---|---|
 | Fronius GEN24 direct Modbus TCP | `fronius_modbus` | ✅ An echter Hardware bestätigt | Fronius GEN24 mit Speicher, Steuerung im Dauerbetrieb der Entwicklungsanlage; mehrere GEN24 in einer Speichergruppe nur mit Emulator geprüft |
 | Victron GX direct Modbus TCP | `victron_modbus` | ✅ An echter Hardware bestätigt | Victron GX mit ESS-Steuerung, stabil im Dauerbetrieb ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
-| Huawei SUN2000 with LUNA2000 / Modbus TCP | `huawei_modbus` | 🧪 Im Praxistest | SUN2000 mit LUNA2000 über SDongle; Steuerung stabil, vereinzelte Timeouts des SDongle ([#98](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/98)) |
-| go-e Charger – lokale HTTP-API v2 | `goe_http_v2` | 🧪 Im Praxistest | Lesefehler und Ladeabbrüche aus dem Praxistest in v0.36.0 behoben, Bestätigung ausstehend ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
+| Huawei SUN2000 with LUNA2000 / Modbus TCP | `huawei_modbus` | 🧪 Im Praxistest | SUN2000 mit LUNA2000 über SDongle; Steuerung stabil, vereinzelte Timeouts des SDongle ([#98](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/98)). Zweite Anlage im Aufbau: SUN2000 10 kWp mit 10-kWh-Akku |
+| go-e Charger – lokale HTTP-API v2 | `goe_http_v2` | 🧪 Im Praxistest | Lesefehler und Ladeabbrüche aus dem Praxistest in v0.36.0 behoben, Bestätigung ausstehend ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)). Zweite Anlage im Aufbau mit zwei Wallboxen und zwei Fahrzeugen |
 | Deye SUN-12K-SG04LP3-EU / Modbus TCP gateway | `deye_modbus` | Emulator | Hardwaretest steht aus |
 | NRGkick Gen2 local JSON API | `nrgkick_local` | Emulator | Hardwaretest steht aus |
 | OCPP 1.6J – direct connection | `ocpp` | Emulator | Kein Hardwaretest dokumentiert |
@@ -24,6 +24,11 @@ wird die Tabelle angepasst.
 
 Die PV-Varianten (nur lesend) von Fronius, Deye und Huawei teilen Verbindung und
 Messwerte mit dem jeweiligen Speicher-Plugin und haben denselben Teststand.
+
+Zusätzlich im Aufbau ist eine Anlage mit mehreren Systemen: Huawei SUN2000 (10 kWp,
+10-kWh-Akku), ein 8-kWh-DIY-Akku (48 V) an Victron, eine zweite PV-Anlage über MQTT,
+die Wallboxen go-e und KEBA sowie zwei Fahrzeuge. Sie prüft vor allem das Zusammenspiel
+mehrerer Speicher, Wallboxen und Fahrzeuge.
 
 ## Notstrombetrieb erkennen
 
