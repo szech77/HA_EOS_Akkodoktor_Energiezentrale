@@ -242,8 +242,6 @@ angeschlossenen Fahrzeug nur die Ladeleistung der Wallbox (`plugin_measurements_
 mit `car`), bleiben bestätigte Ladegrenzen, EOS-Ladeziel und Plan bis zu 120 Sekunden
 gültig; ohne Leistungswert wird trotzdem kein Ladebefehl gesendet.
 
-
-
 Die Ersparnis-Simulation protokolliert je Fahrzeug als INFO `Savings comparison vehicle
 session started`, `… goal changed` (Ladeziel oder Akkugröße nach dem Anstecken geändert),
 `… session restored` (Sitzung einer früheren Version mit Anzahl ihrer Stunden übernommen)
@@ -268,12 +266,6 @@ Fehlt beim Fronius-Plugin `fronius_modbus` eine MPPT-Leistung, nennt
 meldet „nicht verfügbar“), `scale_invalid` (Skalierungsfaktor außerhalb −10 bis +10)
 oder `out_of_range` (unplausibler skalierter Wert), dazu Stufe `mppt`, Unit-ID und
 Registeradresse.
-
-Die Ersparnis-Simulation protokolliert je Fahrzeug als INFO `Savings comparison vehicle
-session started`, `… goal changed` (Ladeziel oder Akkugröße nach dem Anstecken geändert),
-`… session restored` (Sitzung einer früheren Version mit Anzahl ihrer Stunden übernommen)
-und `… session ended` mit Grund (`unplugged`, `removed`) und der Anzahl korrigierter
-Stunden. Energie, SoC und Kosten werden dabei nicht protokolliert.
 
 Das OCPP-Plugin protokolliert nach jeder Verbindung oder jedem Neustart der Wallbox
 das Ergebnis der automatischen Einrichtung als INFO `OCPP charge point setup`
@@ -463,8 +455,6 @@ missing (`plugin_measurements_incomplete` for `car`), confirmed charging limits,
 goal and the plan stay valid for up to 120 seconds; no charge command is sent without
 a power reading.
 
-
-
 The savings simulation logs per vehicle at INFO `Savings comparison vehicle session
 started`, `… goal changed` (charge target or capacity changed after plug-in), `… session
 restored` (a session of an earlier release taken over with its number of hours) and
@@ -488,12 +478,6 @@ If the `fronius_modbus` plugin lacks an MPPT power, `plugin_measurements_incompl
 names the cause per measurement: `not_implemented` (register reports "not
 available"), `scale_invalid` (scale factor outside -10 to +10) or `out_of_range`
 (implausible scaled value), with stage `mppt`, unit ID and register address.
-
-The savings simulation logs per vehicle at INFO `Savings comparison vehicle session
-started`, `… goal changed` (charge target or capacity changed after plug-in), `… session
-restored` (a session of an earlier release taken over with its number of hours) and
-`… session ended` with its reason (`unplugged`, `removed`) and the number of corrected
-hours. Energy, SoC and costs are not logged.
 
 After every connection or charger reboot, the OCPP plugin logs the result of its
 automatic setup at INFO as `OCPP charge point setup` (stack level, rate unit, remote
