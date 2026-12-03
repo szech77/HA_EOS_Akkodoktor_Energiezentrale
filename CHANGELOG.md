@@ -11,7 +11,8 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- Mehrere Hausspeicher: Lade- und Entladeleistung des zusammengefassten Speichers sind jetzt die Summe der je Gerät eingetragenen Leistungen, wie bereits die Kapazität. Bisher erhielten EOS, Regelung und Anzeige die Werte aus „Technische Grenzen“ (Vorgabe 4760 W), sodass EOS z. B. bei zwei Speichern mit zusammen 18 kWh nur mit der Leistung eines Speichers plante. Bei einem einzelnen Speicher gelten weiterhin die Werte aus „Technische Grenzen“.
+- Wallbox-Lesefehler stoppen keine Ladung mehr: Liefert eine zum Laden freigegebene Wallbox mit angestecktem Fahrzeug kurzzeitig keine Ladeleistung, bleibt der zuletzt bestätigte Befehl bis zu 120 Sekunden bestehen (bisher 30 Sekunden und nur bei ladendem Fahrzeug). Das gilt auch, wenn der Status dabei nur zwischen „verbunden“ und „lädt“ wechselt, etwa wenn ein Fahrzeug nach einer Pause neu startet. Bisher pausierte die Regelung bei jedem solchen Aussetzer (`wallbox_power_missing`) und gab danach wieder frei; manche Fahrzeuge beenden dabei ihre Ladesitzung und laden erst nach erneutem Anstecken. Geänderte Freigabe, Grenzen oder Phasen sowie ein abgestecktes Fahrzeug wirken weiter sofort, und überschreitet der Netzbezug in dieser Zeit die Netzbezugsgrenze, wird die Wallbox trotzdem gestoppt (`grid_limit_during_wallbox_hold`). Hinweise erscheinen wie bisher nach 30 Sekunden.
+- go-e Charger (`goe_http_v2`): Ein Lesefehler unmittelbar vor einem Ladebefehl stoppt die Wallbox nicht mehr selbst; das Plugin sendet nichts, und die Regelung behält den letzten Befehl. Eine schnell fehlgeschlagene oder unvollständige Statusabfrage wird einmal sofort wiederholt, eine leicht negative Gesamtleistung bis −50 W gilt als 0 W. Fehlt die Leistung, nennt `plugin_measurements_incomplete` die Ursache (`not_reported`, `invalid_value`, `out_of_range`, Stufe `nrg`) ohne den Messwert.
 
 ### Breaking Changes
 

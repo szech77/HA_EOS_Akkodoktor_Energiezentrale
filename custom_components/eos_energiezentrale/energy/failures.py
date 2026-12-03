@@ -46,6 +46,14 @@ class HardwareAPIError(OSError):
         self.fields = sorted(set(fields) & FIELDS)
 
 
+class DeviceReadError(HardwareAPIError):
+    """The device state needed for a command could not be read; nothing was sent.
+
+    Control keeps the last confirmed command while the device's last valid reading
+    is recent (controller.held_read) and only then pauses as before.
+    """
+
+
 # Network errors of an unreachable device or service (connect, route, reset).
 _NETWORK_ERRNOS = frozenset(getattr(errno, name) for name in (
     'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'EHOSTDOWN', 'ECONNREFUSED', 'ECONNRESET', 'ECONNABORTED', 'ETIMEDOUT')
@@ -59,8 +67,10 @@ GATEWAY_UNREACHABLE = frozenset({10, 11})
 
 def brief_device_failure(error):
     """A device command that may have reached the device but lacked a timely answer:
-    a lost connection or a setting the device did not report back in time."""
-    return connection_lost(error) or getattr(error, 'reason', None) == 'readback_mismatch'
+    a lost connection or a setting the device did not report back in time. A failed
+    read before a command (DeviceReadError) is brief as well; nothing was sent."""
+    return (connection_lost(error) or getattr(error, 'reason', None) == 'readback_mismatch'
+            or isinstance(error, DeviceReadError))
 
 
 def connection_lost(error):

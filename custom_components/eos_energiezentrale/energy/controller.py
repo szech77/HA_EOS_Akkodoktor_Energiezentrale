@@ -20,7 +20,7 @@ from .alignment import ChargeTransitionDisplay, report_times
 from .measurement_sources import CAR_SOC_MAX_AGE_S, resolve_sources
 from .vehicle_limits import charging_profile, fixed_phases, optional_charger, vehicle_box, vehicle_phases
 from .eos_measurements import MeasurementSync, device_samples
-from .failures import BackendError, brief_device_failure, connection_lost
+from .failures import BackendError, DeviceReadError, brief_device_failure, connection_lost
 from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
 from .pv_support import PVSupport
 from .vehicle_projection import RANGE_MIN_SOC, car_range_view, projected_vehicle_soc
@@ -48,7 +48,8 @@ VEHICLE_POWER_GAP_S = 120
 # measurements or device data; logged as warnings, all other causes as information.
 PAUSE_WARNINGS = frozenset({'wallbox_power_missing', 'wallbox_phases_missing', 'wallbox_current_missing',
                             'wallbox_limits_missing', 'grid_missing', 'battery_discharge_missing',
-                            'solar_missing', 'measurement_feedback_timeout', 'wallbox_error'})
+                            'solar_missing', 'measurement_feedback_timeout', 'wallbox_error',
+                            'grid_limit_during_wallbox_hold'})
 
 # Independently enabled control areas: the storage and the vehicle charging.
 DOMAINS = ('battery', 'vehicle')
@@ -71,6 +72,12 @@ SUPPLY_GRACE_S = 60
 # A storage or wallbox read that briefly fails keeps the last valid reading this long.
 # Meanwhile no new command goes to that device; a longer outage acts as before.
 READ_HOLD_S = DEVICE_READ_GRACE_S
+# A wallbox keeps its last confirmed command this long while its readings drop out.
+# A charging power sample is accepted for the same age elsewhere (VEHICLE_POWER_GAP_S,
+# plugin diagnostics); the grid limit is still enforced meanwhile (Controller.tick).
+WALLBOX_READ_HOLD_S = VEHICLE_POWER_GAP_S
+# Wallbox states of a plugged vehicle; a change between them alone may be held.
+PLUGGED_STATUSES = frozenset({'connected', 'charging'})
 # Errors from EOS requests; short communication failures are held back (status.TransientGrace).
 EOS_ISSUE_AREAS = ('eos', 'eos_price', 'eos_measurements', 'goal', 'battery_limits', 'vehicle_limits')
 
@@ -78,12 +85,12 @@ EOS_ISSUE_AREAS = ('eos', 'eos_price', 'eos_measurements', 'goal', 'battery_limi
 def read_failed(value):
     """A device reading without a usable value: the device did not answer.
 
-    A wallbox that reports charging but no charging power counts as well.
+    A wallbox with a plugged vehicle but no power reading counts as well.
     """
     if isinstance(value, BatteryReading):
         return value.soc is None and value.charge is None and value.discharge is None
     if isinstance(value, WallboxReading):
-        return value.watts is None and value.status in {'', 'unknown', 'unavailable', 'charging'}
+        return value.watts is None and value.status in {'', 'unknown', 'unavailable'} | PLUGGED_STATUSES
     return False
 
 
@@ -516,9 +523,10 @@ class Controller:
         """Read a device, bridging a brief read failure with its last valid reading.
 
         A raised error or a reading without any value counts as failed. For up to
-        READ_HOLD_S after the last valid reading that reading stands in and the area is
-        marked in ``read_hold``: control then sends that device no new command. During
-        a backup pause or after a longer outage the failure acts as before.
+        READ_HOLD_S (a wallbox: WALLBOX_READ_HOLD_S) after the last valid reading that
+        reading stands in and the area is marked in ``read_hold``: control then sends
+        that device no new command. During a backup pause or after a longer outage the
+        failure acts as before.
         """
         try:
             value = driver.read(states, now)
@@ -541,13 +549,18 @@ class Controller:
     def held_read(self, area, now, value=None):
         """The last valid reading of a briefly failing read area, or None.
 
-        A wallbox answer without power but with any other change is never held.
+        A plugged wallbox answering without power is held only while its last valid
+        reading was released for charging and nothing but the power and a change
+        between connected and charging differs; any other change is never held.
         """
         last = self.valid_reads.get(area)
+        limit = WALLBOX_READ_HOLD_S if area == 'wallbox_read' else READ_HOLD_S
         if (self.backup_paused or last is None
-                or not 0 <= (now - last[1]).total_seconds() <= READ_HOLD_S
-                or (isinstance(value, WallboxReading) and value.status == 'charging'
-                    and replace(value, watts=last[0].watts, sample=last[0].sample) != last[0])):
+                or not 0 <= (now - last[1]).total_seconds() <= limit
+                or (isinstance(value, WallboxReading) and value.status in PLUGGED_STATUSES
+                    and (last[0].status not in PLUGGED_STATUSES or not last[0].enabled or
+                         replace(value, watts=last[0].watts, sample=last[0].sample,
+                                 status=last[0].status) != last[0]))):
             self.read_hold.discard(area)
             return None
         self.read_hold.add(area)
@@ -1110,6 +1123,24 @@ class Controller:
             _LOGGER.info('Vehicle charging released by control after pause: reason=%s', self.car_pause_reason)
             self.car_pause_reason = None
 
+    def guard_held_wallbox(self, box, live):
+        """Stop a held, released wallbox once the fresh grid meter exceeds its limit.
+
+        Without a wallbox reading no new current is set, but the grid limit must not
+        wait for the wallbox to answer again. A failed stop stays a visible error.
+        """
+        grid = live.get('grid')
+        if not box.enabled or grid is None or grid <= self.config.options['grid_limit_w']:
+            return
+        self.note_car_pause('grid_limit_during_wallbox_hold', box)
+        try:
+            self.config.wallbox.pause(box)
+        except (OSError, ValueError):
+            self.errors['wallbox_stop'] = 'StopUnconfirmed'
+        else:
+            self.commanded_car_w = 0
+            self.errors.pop('wallbox_stop', None)
+
     def stop_idle_wallbox(self, box):
         """Stop a wallbox that must not charge, tolerating an unreachable one.
 
@@ -1133,6 +1164,11 @@ class Controller:
         try:
             self.regulate_car(box, live, planned, pv, now, clock, states)
         except (OSError, ValueError) as error:
+            if (isinstance(error, DeviceReadError) and self.control_step != 'battery_support'
+                    and self.held_read('wallbox_read', now) is not None):
+                # The wallbox could not be read for this command and nothing was sent:
+                # its last confirmed command stays in force like on a failed poll.
+                return
             if self.control_step == 'battery_support' or not optional_charger(self.config.wallbox):
                 raise
             self.pv_session = False
@@ -1308,9 +1344,11 @@ class Controller:
         # A held wallbox reading keeps the last confirmed wallbox command.
         if car_enabled and 'wallbox_read' not in self.read_hold:
             self.control_vehicle(box, live, planned, pv, now, clock, states)
+        if car_enabled and 'wallbox_read' not in self.read_hold:
             self.vehicle_idle.update(box, planned > 0 or pv, clock, self.config.wallbox)
         elif car_enabled:
             self.vehicle_idle.keep()
+            self.guard_held_wallbox(box, live)
         if (reason := self.vehicle_idle.active()) is not None:
             self.error_details[VEHICLE_IDLE] = {'reason': reason}
         command = battery_command(battery_order, battery.soc,
