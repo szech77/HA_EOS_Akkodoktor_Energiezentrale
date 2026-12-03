@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import KpiCards from '@/components/device/KpiCards.vue'
+import SimulationReport from '@/components/usage/SimulationReport.vue'
 import SourceBar from '@/components/usage/SourceBar.vue'
 import UsageChart from '@/components/usage/UsageChart.vue'
 import { narrowScreen, useViewport } from '@/composables/useViewport'
@@ -11,7 +12,8 @@ import { profileOf, slotsOf, type BinGroup } from '@/utils/usageCharts'
 
 /**
  * Consumption and cost report of one page (PV, house, car, vehicle, heat pump, grid or total):
- * key figures, chart by period, prices, energy mix and the facts the backend selected.
+ * key figures, chart by period, prices, energy mix and the facts the backend selected. The
+ * simulation page compares real operation with the simulated home without control instead.
  */
 const props = defineProps<{ reportKey: string; /** Time of the panel snapshot; a newer one may reload the report. */ tick: number }>()
 const store = useUsageStore()
@@ -38,12 +40,13 @@ const range = computed(() => {
   return new Intl.DateTimeFormat(host.locale(), { timeZone: 'UTC', ...options[period.value] }).format(new Date(`${data.date}T12:00:00Z`))
 })
 const current = computed(() => !report.value || report.value.end > store.today())
+const simulation = computed(() => key.value === 'simulation')
 const device = computed(() => (key.value.startsWith('car/') || ['house', 'heat', 'grid', 'car'].includes(key.value) ? key.value : null))
 const eyebrow = computed(() => {
-  const kind = key.value === 'grid' ? 'usage.eyebrow_grid' : key.value === 'pv' ? 'usage.eyebrow_pv' : key.value === 'total' ? 'usage.eyebrow_total' : 'usage.eyebrow_consumer'
+  const kind = key.value === 'grid' ? 'usage.eyebrow_grid' : key.value === 'pv' ? 'usage.eyebrow_pv' : key.value === 'total' ? 'usage.eyebrow_total' : simulation.value ? 'usage.eyebrow_simulation' : 'usage.eyebrow_consumer'
   return t(kind) + (range.value ? ` · ${range.value}` : '')
 })
-const figures = computed(() => text.figures(key.value, report.value, period.value))
+const figures = computed(() => (simulation.value ? { lead: t('usage.simulation_lead'), kpis: [] } : text.figures(key.value, report.value, period.value)))
 
 // Day view: power profile (kW), hourly energy (kWh) or hourly costs (€); month and year: kWh or €.
 // PV production has no euro view; its value appears as feed-in credit and in the consumers' costs.
@@ -94,6 +97,7 @@ const prices = computed(() => text.prices(key.value, report.value))
 const mix = computed(() => text.mix(key.value, report.value))
 const facts = computed(() => (view.value?.facts ?? []).map(fact => text.fact(fact)))
 const vehicles = computed(() => (key.value === 'car' && store.vehicles().length > 1 ? store.vehicles() : []))
+const savings = computed(() => text.savings(key.value, report.value))
 
 function choose(group: BinGroup) {
   if (period.value !== 'day') store.drill(group.date)
@@ -135,70 +139,83 @@ function centerChip() {
       <a v-if="device" class="plan-link" :href="`#${device}`">{{ t('usage.device_link') }}</a>
     </div>
     <p role="status">{{ error ?? (loading ? t('billing.loading') : '') }}</p>
-    <KpiCards :cards="figures.kpis" />
-    <section class="chart-panel">
-      <div class="panel-heading">
-        <h2>{{ t('usage.history') }}</h2>
-        <div class="chart-tools">
-          <div class="segctl small" role="group" :aria-label="t('usage.chart_unit')">
-            <button v-for="item in units" :key="item.value" type="button" :hidden="item.hidden" :aria-pressed="shownUnit === item.value" @click="store.selectUnit(item.value)">{{ item.label }}</button>
+    <SimulationReport v-if="simulation" />
+    <template v-else>
+      <KpiCards :cards="figures.kpis" />
+      <section class="chart-panel">
+        <div class="panel-heading">
+          <h2>{{ t('usage.history') }}</h2>
+          <div class="chart-tools">
+            <div class="segctl small" role="group" :aria-label="t('usage.chart_unit')">
+              <button v-for="item in units" :key="item.value" type="button" :hidden="item.hidden" :aria-pressed="shownUnit === item.value" @click="store.selectUnit(item.value)">{{ item.label }}</button>
+            </div>
+            <span class="tag">{{ unitTag }}</span>
           </div>
-          <span class="tag">{{ unitTag }}</span>
         </div>
-      </div>
-      <div class="series-legend">
-        <template v-for="(item, index) in legend" :key="index">
-          <span v-if="item.group" class="legend-group">{{ item.label }}</span>
-          <span v-else><i :style="item.color ? { background: item.color } : { border: `1px dashed ${SOURCE_COLORS.pv}` }"></i>{{ item.label }}</span>
-        </template>
-      </div>
-      <div id="usage-charts">
-        <UsageChart v-if="chart" :model="chart" :readout="charts.readout" @bin="choose" />
-        <p v-else class="empty-state">{{ t('billing.no_data') }}</p>
-      </div>
-      <p class="footnote" aria-live="polite">{{ binHint }}</p>
-    </section>
-    <div class="usage-two">
-      <details class="plan-panel acc" :open="open">
-        <summary><h2>{{ t('usage.prices') }}</h2><span class="tag">{{ priceTag }}</span></summary>
-        <div>
-          <p v-if="prices.heading" class="ph">{{ prices.heading }}</p>
-          <div v-for="(row, index) in prices.rows" :key="index" class="prow" :class="{ sum: row.sum }">
-            <span>{{ row.label }}</span><span class="num dim">{{ row.rate }}</span><span class="num">{{ row.value }}</span>
+        <div class="series-legend">
+          <template v-for="(item, index) in legend" :key="index">
+            <span v-if="item.group" class="legend-group">{{ item.label }}</span>
+            <span v-else><i :style="item.color ? { background: item.color } : { border: `1px dashed ${SOURCE_COLORS.pv}` }"></i>{{ item.label }}</span>
+          </template>
+        </div>
+        <div id="usage-charts">
+          <UsageChart v-if="chart" :model="chart" :readout="charts.readout" @bin="choose" />
+          <p v-else class="empty-state">{{ t('billing.no_data') }}</p>
+        </div>
+        <p class="footnote" aria-live="polite">{{ binHint }}</p>
+      </section>
+      <div class="usage-two">
+        <details class="plan-panel acc" :open="open">
+          <summary><h2>{{ t('usage.prices') }}</h2><span class="tag">{{ priceTag }}</span></summary>
+          <div>
+            <p v-if="prices.heading" class="ph">{{ prices.heading }}</p>
+            <div v-for="(row, index) in prices.rows" :key="index" class="prow" :class="{ sum: row.sum }">
+              <span>{{ row.label }}</span><span class="num dim">{{ row.rate }}</span><span class="num">{{ row.value }}</span>
+            </div>
+            <p v-if="prices.note" class="footnote">{{ prices.note }}</p>
           </div>
-          <p v-if="prices.note" class="footnote">{{ prices.note }}</p>
-        </div>
-      </details>
-      <details class="plan-panel acc" :open="open">
-        <summary><h2>{{ mix.title }}</h2><span class="tag">{{ mix.total }}</span></summary>
-        <div id="usage-table">
-          <SourceBar v-if="mix.bar" :bar="mix.bar" />
-          <div v-if="mix.items.length" class="list">
-            <div v-for="(item, index) in mix.items" :key="index" class="row">
-              <span><i class="source-dot" :style="{ background: item.color }"></i>{{ item.label }}<template v-if="item.detail"><br><small>{{ item.detail }}</small></template></span>
-              <span class="num">{{ item.value }}</span>
+        </details>
+        <details class="plan-panel acc" :open="open">
+          <summary><h2>{{ mix.title }}</h2><span class="tag">{{ mix.total }}</span></summary>
+          <div id="usage-table">
+            <SourceBar v-if="mix.bar" :bar="mix.bar" />
+            <div v-if="mix.items.length" class="list">
+              <div v-for="(item, index) in mix.items" :key="index" class="row">
+                <span><i class="source-dot" :style="{ background: item.color }"></i>{{ item.label }}<template v-if="item.detail"><br><small>{{ item.detail }}</small></template></span>
+                <span class="num">{{ item.value }}</span>
+              </div>
+            </div>
+            <div v-if="vehicles.length" class="billing-links">
+              <a v-for="vehicle in vehicles" :key="vehicle.id" :href="`#usage/car/${vehicle.id}`">{{ vehicle.name }} →</a>
             </div>
           </div>
-          <div v-if="vehicles.length" class="billing-links">
-            <a v-for="vehicle in vehicles" :key="vehicle.id" :href="`#usage/car/${vehicle.id}`">{{ vehicle.name }} →</a>
+        </details>
+      </div>
+      <details v-if="savings" id="usage-savings" class="plan-panel acc" :open="open">
+        <summary><h2>{{ t('usage.control_savings') }}</h2><span class="tag accent">{{ savings.tag }}</span></summary>
+        <div>
+          <p v-if="savings.heading" class="ph">{{ savings.heading }}</p>
+          <div v-for="(row, index) in savings.rows" :key="index" class="prow" :class="{ sum: row.sum }">
+            <span>{{ row.label }}</span><span class="num dim">{{ row.rate }}</span><span class="num">{{ row.value }}</span>
           </div>
+          <p class="footnote">{{ savings.note }}</p>
         </div>
       </details>
-    </div>
-    <details class="plan-panel acc" :open="open">
-      <summary><h2>{{ t('usage.facts') }}</h2></summary>
-      <div class="list">
-        <template v-for="(fact, index) in facts" :key="index">
-          <a v-if="fact.href" class="row rowlink" :href="fact.href"><span><b>{{ fact.title }}</b><br><small>{{ fact.text }}</small></span><span class="tag accent">{{ fact.tag }}</span></a>
-          <div v-else class="row"><span><b>{{ fact.title }}</b><br><small>{{ fact.text }}</small></span><span class="tag">{{ fact.tag }}</span></div>
-        </template>
-        <p v-if="!facts.length" class="footnote">{{ t(loading ? 'billing.loading' : 'billing.no_data') }}</p>
-      </div>
-    </details>
-    <details class="plan-panel">
-      <summary>{{ t('billing.quality') }}</summary>
-      <p>{{ text.quality(key, report) }}</p>
-      <p>{{ t('billing.inventory_note') }}</p>
-    </details>
+      <details class="plan-panel acc" :open="open">
+        <summary><h2>{{ t('usage.facts') }}</h2></summary>
+        <div class="list">
+          <template v-for="(fact, index) in facts" :key="index">
+            <a v-if="fact.href" class="row rowlink" :href="fact.href"><span><b>{{ fact.title }}</b><br><small>{{ fact.text }}</small></span><span class="tag accent">{{ fact.tag }}</span></a>
+            <div v-else class="row"><span><b>{{ fact.title }}</b><br><small>{{ fact.text }}</small></span><span class="tag">{{ fact.tag }}</span></div>
+          </template>
+          <p v-if="!facts.length" class="footnote">{{ t(loading ? 'billing.loading' : 'billing.no_data') }}</p>
+        </div>
+      </details>
+      <details class="plan-panel">
+        <summary>{{ t('billing.quality') }}</summary>
+        <p>{{ text.quality(key, report) }}</p>
+        <p>{{ t('billing.inventory_note') }}</p>
+      </details>
+    </template>
   </section>
 </template>

@@ -50,9 +50,9 @@ const knownVehicle = (context: RouteContext, key: string) => {
   return id !== null && vehicles(context).some(vehicle => vehicle.id === id)
 }
 
-/** Report pages: PV, house, car(s), heat pump, grid and the total balance. */
+/** Report pages: PV, house, car(s), heat pump, grid, the total balance and the simulation comparison. */
 function reportAvailable(context: RouteContext, report: string): boolean {
-  if (['total', 'grid', 'pv', 'house'].includes(report)) return true
+  if (['total', 'simulation', 'grid', 'pv', 'house'].includes(report)) return true
   if (report === 'heat' || report === 'car') return consumerEnabled(context, report)
   return knownVehicle(context, report)
 }

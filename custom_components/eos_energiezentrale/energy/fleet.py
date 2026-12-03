@@ -508,6 +508,7 @@ class FleetController(Controller):
                              "source_configuration":self.pv_availability.decorate(deepcopy(payload['source_configuration']),now),
                              "charge_plan_view":plan_view(controllers[payload['id']].config.daily,now,self.config.zone),
                              "charge_target_soc":controllers[payload['id']].goal_target(now),
+                             "charge_goal_active":controllers[payload['id']].goal_active(now),
                              "eos_run":controllers[payload['id']].eos_run_state(now),
                              "errors":controllers[payload["id"]].visible_errors(now),
                              "error_details":dict(controllers[payload["id"]].error_details),

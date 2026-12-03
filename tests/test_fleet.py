@@ -224,6 +224,7 @@ class FleetRequirements(unittest.TestCase):
         app.tick(NOW,0)
         payload=app.snapshot(NOW)['vehicles']
         self.assertEqual([row['charge_target_soc'] for row in payload],[65,90])
+        self.assertEqual([row['charge_goal_active'] for row in payload],[True,True])
         self.assertEqual([row['charge_plan_view'][0]['id'] for row in payload],['work','trip'])
 
     def test_shared_pv_gap_defers_warning_and_keeps_only_display_value(self):

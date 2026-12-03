@@ -249,6 +249,13 @@ angeschlossenen Fahrzeug nur die Ladeleistung der Wallbox (`plugin_measurements_
 mit `car`), bleiben bestätigte Ladegrenzen, EOS-Ladeziel und Plan bis zu 120 Sekunden
 gültig; ohne Leistungswert wird trotzdem kein Ladebefehl gesendet.
 
+Die Ersparnis-Simulation protokolliert je Fahrzeug als INFO `Savings comparison vehicle
+session started`, `… goal changed` (Ladeziel oder Akkugröße nach dem Anstecken geändert),
+`… session restored` (Sitzung einer früheren Version mit Anzahl ihrer Stunden übernommen)
+und `… session ended` mit Grund (`unplugged`, `removed` für ein entferntes Fahrzeug,
+`goal_removed` für ein gelöschtes oder abgelaufenes Ladeziel, `goal_reached`) und der Anzahl
+korrigierter Stunden. Energie, SoC und Kosten werden dabei nicht protokolliert.
+
 Pausiert die Regelung eine Wallbox, steht der Grund einmal je Ursachenwechsel im Log:
 `Vehicle charging paused by control: reason=<grund> mode=<plan|pv|fast> scope=<ort>
 charging=<true|false>`. Fehlende oder unbrauchbare Geräte- und Messdaten sind eine
@@ -460,6 +467,13 @@ charging is never held. If only the wallbox charging power of a connected vehicl
 missing (`plugin_measurements_incomplete` for `car`), confirmed charging limits, the EOS
 goal and the plan stay valid for up to 120 seconds; no charge command is sent without
 a power reading.
+
+The savings simulation logs per vehicle at INFO `Savings comparison vehicle session
+started`, `… goal changed` (charge target or capacity changed after plug-in), `… session
+restored` (a session of an earlier release taken over with its number of hours) and
+`… session ended` with its reason (`unplugged`, `removed` for a removed vehicle,
+`goal_removed` for a deleted or expired charge goal, `goal_reached`) and the number of
+corrected hours. Energy, SoC and costs are not logged.
 
 When control pauses a wallbox, the cause is logged once per change:
 `Vehicle charging paused by control: reason=<cause> mode=<plan|pv|fast> scope=<scope>

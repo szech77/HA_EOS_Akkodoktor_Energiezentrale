@@ -80,6 +80,7 @@ describe('routes', () => {
     expect(resolveRoute('#car/a%20b', context)).toMatchObject({ key: 'car/a%20b', page: { name: 'device', device: 'car' }, section: 'car' })
     // Reports belong to the overview section, as before; the car section is the car pages.
     expect(resolveRoute('#usage/car/c', context)).toMatchObject({ page: { name: 'usage', report: 'car/c' }, section: 'overview' })
+    expect(resolveRoute('#usage/simulation', context)).toMatchObject({ page: { name: 'usage', report: 'simulation' }, section: 'overview' })
     expect(resolveRoute('#settings', context)).toMatchObject({ page: { name: 'settings' }, section: 'settings' })
     for (const hash of ['#heat', '#usage/heat', '#car/unknown', '#car/%E0%A4%A', '#usage/invalid', '#nothing', '']) {
       expect(resolveRoute(hash, context).page).toEqual({ name: 'overview' })

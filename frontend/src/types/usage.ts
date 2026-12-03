@@ -140,6 +140,72 @@ export interface PvForecast {
   readonly points?: readonly { readonly time: string; readonly end: string; readonly w?: number }[]
 }
 
+/** Costs without and with control and the saving of one consumer or the whole home (savings.py). */
+export interface SavingsEntry {
+  readonly comparison_eur: number
+  readonly actual_eur: number
+  readonly saving_eur: number
+  /** Saving in percent of the cost without control; null when that cost is too small to compare. */
+  readonly percent: number | null
+  readonly estimated: boolean
+}
+
+/** One home of the simulation comparison (savings.compare); amounts in kWh/EUR, shares in percent. */
+export interface CompareHome {
+  readonly load_kwh: number
+  readonly import_kwh: number
+  readonly export_kwh: number
+  readonly charge_kwh: number
+  readonly discharge_kwh: number
+  readonly cost_eur: number
+  readonly autarky_percent: number | null
+  readonly self_consumption_percent: number | null
+  /** Battery SoC at the end of the period, or null without a battery reading. */
+  readonly soc: number | null
+  /** Simulated home only: PV used directly and the value of the virtual battery's energy. */
+  readonly direct_kwh?: number
+  readonly battery_eur?: number
+}
+
+/** Vehicle charging of both homes, listed separately (savings.compare). */
+export interface CompareVehicle {
+  readonly real_kwh: number
+  readonly sim_kwh: number
+  readonly real_cost_eur: number | null
+  readonly sim_cost_eur: number
+  /** Vehicle SoC at the end of the period; null with several or without vehicles. */
+  readonly real_soc: number | null
+  readonly sim_soc: number | null
+}
+
+/** The real home beside the simulated home without control. */
+export interface SavingsCompare {
+  readonly pv_kwh: number
+  readonly real: CompareHome
+  readonly sim: CompareHome
+  readonly vehicle?: CompareVehicle
+  /** Costs of house and heat pump without the vehicles. */
+  readonly other?: { readonly real_cost_eur: number; readonly sim_cost_eur: number }
+}
+
+export interface SavingsTotal extends SavingsEntry {
+  readonly car_eur: number
+  readonly other_eur: number
+  readonly car_actual_kwh: number
+  readonly car_baseline_kwh: number
+  readonly seconds: number
+  readonly compare?: SavingsCompare
+}
+
+/** Savings of the whole home, per consumer ('house', 'heat', 'car', 'car/<id>') and per chart bin. */
+export interface Savings extends SavingsTotal {
+  readonly consumers?: Readonly<Record<string, SavingsEntry>>
+  /** Per chart bin; cumulative_saving_eur is the period's saving up to the end of the bin. */
+  readonly bins?: readonly (SavingsTotal & { readonly time: string; readonly cumulative_saving_eur?: number })[]
+  /** An open vehicle session still charged more than reality: corrected on unplug. */
+  readonly vehicle_pending?: boolean
+}
+
 export interface Report {
   readonly date: string
   readonly end: string
@@ -154,6 +220,7 @@ export interface Report {
   readonly historical_error?: boolean
   readonly reconstructed?: boolean
   readonly started?: string | null
+  readonly savings?: Savings | null
 }
 
 export interface BasePrice {

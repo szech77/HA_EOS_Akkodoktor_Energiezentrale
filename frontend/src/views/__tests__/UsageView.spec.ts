@@ -88,6 +88,119 @@ describe('report pages', () => {
     expect(page.page.store.text.prices('house', data).rows.some(row => row.label.includes('2026-11-'))).toBe(false)
   })
 
+  it.each(['de', 'en'] as const)('show savings in euros and percent on every report page (%s)', async code => {
+    const messages = code === 'de' ? de : en
+    const entry = (comparison: number, saving: number, percent: number | null) =>
+      ({ comparison_eur: comparison, actual_eur: comparison - saving, saving_eur: saving, percent, estimated: false })
+    const savings = { ...entry(10, 3.5, 35), car_eur: 2.25, other_eur: 1.25, car_actual_kwh: 12, car_baseline_kwh: 12, seconds: 86400,
+      consumers: { car: entry(4, 2.25, 56.25), house: entry(5, 1, 20), heat: entry(1, 0.25, null) }, bins: [] }
+    const data = report({ period: 'month', date: '2026-11-01', end: '2026-12-01', savings,
+      consumers: { house: { total: amount(4, 1.2), bins: [] }, car: { total: amount(2, 0.5), bins: [] } } })
+    const page = open(() => data, { code })
+    const number = (value: string) => (code === 'de' ? value.replace('.', ',') : value)
+    for (const [key, tag, rows] of [
+      ['total', number('3.50'), [messages['usage.control_savings_car'], messages['usage.control_savings_other']]],
+      ['grid', number('3.50'), [messages['usage.control_savings_scope_home']]],
+      ['car', number('2.25'), []],
+      ['house', number('1.00'), [messages['usage.control_savings_scope_shared']]],
+    ] as const) {
+      page.page.show(key)
+      await flush()
+      const panel = page.text('#usage-savings')
+      expect(panel).toContain(messages['usage.control_savings'])
+      expect(panel).toContain(messages['usage.control_savings_without'])
+      expect(panel).toContain(messages['usage.control_savings_with'])
+      for (const text of rows) expect(panel).toContain(text)
+      expect(page.text('#usage-savings summary .tag')).toContain(tag)
+    }
+    page.page.show('total')
+    await flush()
+    expect(page.text('#usage-savings summary .tag')).toContain('35 %')
+    // No percentage without a meaningful cost to compare with.
+    page.page.show('heat')
+    await flush()
+    expect(page.text('#usage-savings summary .tag')).not.toContain('%')
+    reset()
+    const none = open(() => report({ period: 'month', date: '2026-11-01', end: '2026-12-01', savings: null,
+      consumers: { house: { total: amount(4, 1.2), bins: [] } } }), { code })
+    none.page.show('total')
+    await flush()
+    expect(none.$('#usage-savings')).toBeNull()
+  })
+
+  it.each(['de', 'en'] as const)('compare real operation with the simulation in figures and charts (%s)', async code => {
+    const messages = code === 'de' ? de : en
+    const home = (values: Partial<Record<string, number | null>>) => ({ load_kwh: 10, import_kwh: 4, export_kwh: 1, charge_kwh: 3, discharge_kwh: 2,
+      cost_eur: 1.5, autarky_percent: 60, self_consumption_percent: 80, soc: 40, ...values })
+    const vehicle = (soc: number) => ({ real_kwh: 4, sim_kwh: 6, real_cost_eur: 1, sim_cost_eur: 1.8, real_soc: soc, sim_soc: soc + 10 })
+    const compare = (real: object, sim: object, car = vehicle(50)) => ({ pv_kwh: 5, real: home(real), sim: home({ direct_kwh: 2, battery_eur: 0.18, ...sim }),
+      vehicle: car, other: { real_cost_eur: 0.5, sim_cost_eur: 0.7 } })
+    const bin = (time: string, saving: number, cumulative: number, soc: number) => ({ time, comparison_eur: 1, actual_eur: 1 - saving, saving_eur: saving,
+      percent: saving * 100, estimated: false, car_eur: 0, other_eur: saving, car_actual_kwh: 4, car_baseline_kwh: 6, seconds: 3600,
+      cumulative_saving_eur: cumulative, compare: compare({ soc }, { soc: soc - 20, import_kwh: 5 }, vehicle(soc)) })
+    const hours = ['2026-11-18T10:00:00+00:00', '2026-11-18T11:00:00+00:00']
+    const savings = { comparison_eur: 2.5, actual_eur: 1.5, saving_eur: 1, percent: 40, estimated: false, car_eur: 0, other_eur: 1,
+      car_actual_kwh: 8, car_baseline_kwh: 12, seconds: 7200, vehicle_pending: true,
+      compare: compare({}, { import_kwh: 6, cost_eur: 2.5, autarky_percent: 40, soc: 10 }, { ...vehicle(60), real_kwh: 8, sim_kwh: 12 }),
+      consumers: {}, bins: [bin(hours[0] as string, 0.4, 0.4, 50), bin(hours[1] as string, 0.6, 1, 60)] }
+    const data = report({ period: 'day', date: '2026-11-18', end: '2026-11-19', hours, savings, consumers: { house: { total: amount(10, 1.5), bins: [] } } })
+    const page = open(() => data, { code, storage: memory({ 'eos-energiezentrale.billing-period': 'day' }) })
+    page.page.show('simulation')
+    await flush()
+    expect(page.text('.subnav [aria-current]')).toBe(messages['usage.simulation_nav'])
+    expect(page.text('#usage h1')).toBe(messages['usage.simulation_title'])
+    // Real cost, simulated cost, saving and autarky come from the backend.
+    const cards = page.kpis()
+    expect(cards.map(card => card[0])).toEqual([messages['usage.simulation_cost_real'], messages['usage.simulation_cost_sim'],
+      messages['usage.control_savings_total'], messages['usage.simulation_autarky']])
+    expect(cards[2]?.[1]).toContain('40 %')
+    expect(cards[3]?.[1]).toBe('60 %')
+    const table = page.text('.compare-table')
+    for (const key of ['usage.simulation_real', 'usage.simulation_sim', 'usage.simulation_diff', 'usage.import', 'usage.simulation_discharge',
+      'usage.simulation_self_consumption', 'usage.simulation_soc_end', 'usage.simulation_cost']) expect(table).toContain(messages[key])
+    // Difference real − simulation: 4 kWh against 6 kWh grid import, 1.50 € against 2.50 €.
+    const row = (label: string) => [...root.querySelectorAll('.compare-row')].find(item => item.firstElementChild?.textContent === label)?.textContent ?? ''
+    expect(row(messages['usage.import'] as string)).toMatch(/−\s?2/)
+    expect(row(messages['usage.simulation_cost'] as string)).toMatch(/−\s?€?1[.,]00/)
+    expect(page.text('#simulation-report')).toContain(code === 'de' ? '0,18' : '0.18')
+    // Vehicle charging and the rest of the home are listed separately: 8 kWh real against 12 kWh simulated.
+    for (const key of ['usage.simulation_vehicle_energy', 'usage.simulation_vehicle_soc', 'usage.simulation_vehicle_cost',
+      'usage.simulation_other_cost']) expect(table).toContain(messages[key])
+    expect(row(messages['usage.simulation_vehicle_energy'] as string)).toMatch(/−\s?4/)
+    expect(row(messages['usage.simulation_vehicle_soc'] as string)).toMatch(/60 %.*70 %/)
+    expect(page.text('#simulation-report')).toContain(messages['usage.simulation_vehicle_pending'])
+    // Day: costs, running saving, grid, battery SoC and the vehicle per hour.
+    const titles = [...root.querySelectorAll('.compare-chart h3')].map(item => item.textContent)
+    expect(titles).toEqual([messages['usage.simulation_cost_chart'], messages['usage.simulation_saving_chart'],
+      messages['usage.simulation_grid_chart'], messages['usage.simulation_soc_chart'], messages['usage.simulation_vehicle_chart']])
+    expect(root.querySelectorAll('.compare-chart .compare-line').length).toBe(5)
+    const chart = (index: number) => root.querySelectorAll('.compare-chart')[index] as HTMLElement
+    chart(3).querySelector('.compare-hit')?.dispatchEvent(new Event('pointerdown'))
+    await flush()
+    expect(chart(3).querySelector('.compare-readout')?.textContent).toMatch(/50 %.*30 %/)
+    // The vehicle chart: charged energy as bars, the SoC as lines on a right axis in percent.
+    expect(chart(4).querySelectorAll('rect:not(.compare-hit)').length).toBe(4)
+    expect([...chart(4).querySelectorAll('text')].map(item => item.textContent)).toContain('100 %')
+    chart(4).querySelector('.compare-hit')?.dispatchEvent(new Event('pointerdown'))
+    await flush()
+    expect(chart(4).querySelector('.compare-readout')?.textContent).toMatch(/50 %.*60 %/)
+    // The consumer report parts stay away from the simulation page.
+    expect(page.$('#usage-charts')).toBeNull()
+    expect(page.$('#usage-savings')).toBeNull()
+    reset()
+    const month = open(() => report({ period: 'month', date: '2026-11-01', end: '2026-12-01', savings: { ...savings, bins: [{ ...bin('2026-11-18', 1, 1, 50) }] },
+      consumers: { house: { total: amount(10, 1.5), bins: [] } } }), { code })
+    month.page.show('simulation')
+    await flush()
+    expect([...root.querySelectorAll('.compare-chart h3')].map(item => item.textContent)).toContain(messages['usage.simulation_discharge_chart'])
+    reset()
+    const none = open(() => report({ period: 'month', date: '2026-11-01', end: '2026-12-01', savings: null,
+      consumers: { house: { total: amount(4, 1.2), bins: [] } } }), { code })
+    none.page.show('simulation')
+    await flush()
+    expect(none.text('#simulation-report')).toBe(messages['usage.simulation_empty'])
+  })
+
   it('show total consumption for every period from backend totals, without ledger rows as consumers', async () => {
     for (const period of ['day', 'month', 'year'] as const) {
       const stamp = period === 'day' ? '2026-02-01T00:00:00+00:00' : period === 'month' ? '2026-02-01' : '2026-02'
