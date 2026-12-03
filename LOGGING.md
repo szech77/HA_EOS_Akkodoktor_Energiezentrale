@@ -233,6 +233,13 @@ werden, erscheint `assignment_save` (Kennung `system/assignment_save`) mit dem
 Ausnahmetyp. Die Regelung arbeitet mit der Zuordnung im Speicher weiter; nach einem
 Neustart wird das Fahrzeug neu erkannt. Ein erfolgreicher Speicherversuch behebt den Hinweis.
 
+Kann das gelernte Verhältnis Reichweite je SoC-Prozent nicht aus `range_factors.json`
+gelesen oder dort gespeichert werden, steht einmal je Ursache die Warnung `Vehicle range
+factors could not be read: <ausnahme>` bzw. `… could not be saved: <ausnahme>` im Log; nach
+einem erfolgreichen Speichern folgt INFO `Vehicle range factors saved again`. Die Anzeige
+nutzt das Verhältnis im Speicher weiter, Regelung und Ladeplanung sind nicht betroffen.
+Werte werden nicht protokolliert.
+
 Plant EOS nach geänderten Fahrzeugvorgaben neu, läuft eine bereits laufende planbasierte
 Ladung mit der letzten Planentscheidung weiter, statt bis zum neuen Plan zu pausieren:
 INFO `Vehicle charging continues with the previous EOS plan while EOS replans` und
@@ -438,6 +445,12 @@ If the assignment of vehicles to wallboxes cannot be saved to `assignment.json`,
 `assignment_save` (ID `system/assignment_save`) appears with the exception type.
 Control continues with the assignment in memory; after a restart the vehicle is
 detected again. A successful save resolves the notice.
+
+If the learned range per SoC percent cannot be read from or saved to
+`range_factors.json`, the warning `Vehicle range factors could not be read: <exception>`
+or `… could not be saved: <exception>` is logged once per cause; a later successful save
+logs INFO `Vehicle range factors saved again`. The display keeps the value in memory;
+control and charge planning are not affected. Values are not logged.
 
 While EOS replans after changed vehicle inputs, a running plan-based charge keeps its
 last plan decision instead of pausing until the new plan: INFO `Vehicle charging

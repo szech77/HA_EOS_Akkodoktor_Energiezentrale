@@ -1,7 +1,12 @@
 """Display-only EV SoC projections when EOS has no matching vehicle curve."""
 from datetime import timedelta
+import json
+import logging
+from pathlib import PurePath
 
 from .domain import instant, number
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def projected_vehicle_soc(rows, evidence, now, soc, daily, *, connected, maximum_w=0,
@@ -76,6 +81,69 @@ def projected_vehicle_soc(rows, evidence, now, soc, daily, *, connected, maximum
 
 # Below this SoC the range per percent is too sensitive to rounding of both values.
 RANGE_MIN_SOC = 10
+RANGE_FACTORS_FILE = 'range_factors.json'
+# The factor follows the vehicle's own range estimate; small drifts are not written.
+RANGE_FACTOR_SAVE_CHANGE = .02
+RANGE_FACTOR_MAX = 500
+
+
+def valid_range_factor(value):
+    return type(value) in (int, float) and 0 < value <= RANGE_FACTOR_MAX
+
+
+class RangeFactors:
+    """Learned range per SoC percent of each vehicle, kept across restarts.
+
+    Display only: it lets the panel show the range of a SoC being set even while
+    the vehicle is below RANGE_MIN_SOC after a restart. Keyed by vehicle, since a
+    wallbox may charge different vehicles; values are stored, never logged."""
+
+    def __init__(self, directory):
+        self.path = directory / RANGE_FACTORS_FILE if isinstance(directory, PurePath) else None
+        self.values = {}
+        self.saved = {}
+        self.failure = None
+        if self.path is None:
+            return
+        try:
+            raw = json.loads(self.path.read_text(encoding='utf-8')) if self.path.exists() else {}
+        except (OSError, ValueError) as error:
+            self.report(error, 'load')
+            return
+        if isinstance(raw, dict):
+            self.values = {key: float(value) for key, value in raw.items()
+                           if isinstance(key, str) and valid_range_factor(value)}
+            self.saved = dict(self.values)
+
+    def get(self, vehicle):
+        return self.values.get(vehicle) if isinstance(vehicle, str) else None
+
+    def learn(self, vehicle, factor):
+        if not isinstance(vehicle, str) or not valid_range_factor(factor):
+            return
+        self.values[vehicle] = factor
+        saved = self.saved.get(vehicle)
+        if self.path is None or saved is not None and abs(factor - saved) <= saved * RANGE_FACTOR_SAVE_CHANGE:
+            return
+        pending = self.path.with_suffix('.tmp')
+        try:
+            pending.write_text(json.dumps(self.values, allow_nan=False), encoding='utf-8')
+            pending.replace(self.path)
+        except (OSError, ValueError) as error:
+            # The factor stays in memory; only a restart loses it.
+            self.report(error, 'save')
+            return
+        self.saved = dict(self.values)
+        if self.failure is not None:
+            _LOGGER.info('Vehicle range factors saved again')
+            self.failure = None
+
+    def report(self, error, stage):
+        cause = (stage, type(error).__name__)
+        if cause != self.failure:
+            _LOGGER.warning('Vehicle range factors could not be %s: %s',
+                            'read' if stage == 'load' else 'saved', cause[1])
+        self.failure = cause
 
 
 def car_range_view(measured, soc, per_soc):
