@@ -11,7 +11,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- Dokumentation: PLUGINS.md zeigt den Teststand aller Plugins in einer Übersicht (Emulator, Praxistest, an echter Hardware bestätigt). Victron GX direct Modbus TCP ist nach einem stabilen Praxistest als an echter Hardware bestätigt vermerkt.
+- Dokumentation: PLUGINS.md zeigt den Teststand aller Plugins in einer Übersicht (Emulator, Praxistest, an echter Hardware bestätigt). Fronius GEN24 direct Modbus TCP und Victron GX direct Modbus TCP sind als an echter Hardware bestätigt vermerkt.
 
 ### Breaking Changes
 

@@ -9,10 +9,10 @@ wird die Tabelle angepasst.
 
 | Plugin | ID | Teststand | Getestete Hardware / Rückmeldung |
 |---|---|---|---|
+| Fronius GEN24 direct Modbus TCP | `fronius_modbus` | ✅ An echter Hardware bestätigt | Fronius GEN24 mit Speicher, Steuerung im Dauerbetrieb der Entwicklungsanlage; mehrere GEN24 in einer Speichergruppe nur mit Emulator geprüft |
 | Victron GX direct Modbus TCP | `victron_modbus` | ✅ An echter Hardware bestätigt | Victron GX mit ESS-Steuerung, stabil im Dauerbetrieb ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
 | Huawei SUN2000 with LUNA2000 / Modbus TCP | `huawei_modbus` | 🧪 Im Praxistest | SUN2000 mit LUNA2000 über SDongle; Steuerung stabil, vereinzelte Timeouts des SDongle ([#98](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/98)) |
 | go-e Charger – lokale HTTP-API v2 | `goe_http_v2` | 🧪 Im Praxistest | Lesefehler und Ladeabbrüche aus dem Praxistest in v0.36.0 behoben, Bestätigung ausstehend ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
-| Fronius GEN24 direct Modbus TCP | `fronius_modbus` | Emulator | Hardwaretest steht aus |
 | Deye SUN-12K-SG04LP3-EU / Modbus TCP gateway | `deye_modbus` | Emulator | Hardwaretest steht aus |
 | NRGkick Gen2 local JSON API | `nrgkick_local` | Emulator | Hardwaretest steht aus |
 | OCPP 1.6J – direct connection | `ocpp` | Emulator | Kein Hardwaretest dokumentiert |
@@ -415,8 +415,10 @@ Der Timer setzt nur die Leistungsgrenzen zurück, nicht alle sonstigen Einstellu
 
 Modbus TCP bietet weder Verschlüsselung noch Anmeldung. Nur im geschützten lokalen
 Netz betreiben und den Port nicht ins Internet freigeben. Die Implementierung ist
-mit einem lokalen TCP-Geräteemulator getestet; ein Test am eigenen GEN24 inklusive
-Verbindungsausfall und Automatik-Rückgabe ist vor unbeaufsichtigtem Betrieb erforderlich.
+mit einem lokalen TCP-Geräteemulator getestet und läuft an einem GEN24 mit Speicher
+im Dauerbetrieb. Andere Firmwarestände und Anlagen können abweichen; ein Test am
+eigenen GEN24 inklusive Verbindungsausfall und Automatik-Rückgabe ist vor
+unbeaufsichtigtem Betrieb erforderlich.
 
 Referenzen: [Fronius GEN24 Modbus-Handbuch](https://manuals.fronius.com/html/4204102649/en-US.html),
 [SunSpec-Modell 124](https://github.com/sunspec/models/blob/master/json/model_124.json),
