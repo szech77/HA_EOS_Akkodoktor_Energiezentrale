@@ -183,6 +183,8 @@ class FleetController(Controller):
                 controller=Controller(proxy,config)
                 controller.update_eos=lambda now,clock,child=controller:self._share_plan(child)
             controller.support_driver = self.battery_driver
+            # Vehicles move between wallboxes; each one keeps its learned range factor.
+            controller.range_factors = self.range_factors
             # Children follow the fleet's remembered intent, including the
             # assumption that devices may still hold commands after a crash.
             controller.scope = dict(self.scope)

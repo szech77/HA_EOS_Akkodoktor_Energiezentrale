@@ -23,7 +23,7 @@ from .eos_measurements import MeasurementSync, device_samples
 from .failures import BackendError, DeviceReadError, brief_device_failure, connection_lost
 from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
 from .pv_support import PVSupport
-from .vehicle_projection import RANGE_MIN_SOC, car_range_view, projected_vehicle_soc
+from .vehicle_projection import RANGE_MIN_SOC, RangeFactors, car_range_view, projected_vehicle_soc
 from .eos_status import EOSRunStatus
 from .eos_prices import EOSPrices
 from .pv_availability import PVAvailability
@@ -152,8 +152,10 @@ class Controller:
         self.battery_limits_confirmed_at = None
         self.last_battery_limits_attempt = -1000
         self.soc = self.soc_report = self.soc_time = None
-        # Range per SoC percent from the last report with both values (display only).
+        # Range per SoC percent from the last report with both values (display only),
+        # remembered per vehicle across restarts.
         self.range_per_soc = None
+        self.range_factors = RangeFactors(getattr(config, "directory", None))
         self.soc_missing_since = None
         # The first poll starts the grace period if no usable vehicle SoC exists.
         for status in ('missing', 'unavailable'):
@@ -954,10 +956,15 @@ class Controller:
         """Read the optional range sensor and learn the range per SoC percent.
 
         The factor needs a range and a measured (not estimated) SoC of the same
-        vehicle; a low SoC would amplify rounding, so it keeps the last factor."""
+        vehicle; a low SoC would amplify rounding, so it keeps the last factor,
+        also the one learned for this vehicle before a restart."""
         if self.config.options.get("wallbox_type") == "none":
             return None
         entity = self.input_options.get("car_range_entity", "")
+        vehicle = getattr(self, "assigned_car", None)
+        vehicle = vehicle if vehicle != GUEST else None
+        if entity and self.range_per_soc is None:
+            self.range_per_soc = self.range_factors.get(vehicle)
         raw = reading(states, entity, now, "range", CAR_SOC_MAX_AGE_S) if entity else None
         raw = raw if raw is not None and 0 <= raw <= 5000 else None
         source = self.source_configuration['sources'].get('car_range')
@@ -965,6 +972,7 @@ class Controller:
             source['value'] = raw
         if raw is not None and measured and self.soc is not None and self.soc >= RANGE_MIN_SOC:
             self.range_per_soc = raw / self.soc
+            self.range_factors.learn(vehicle, self.range_per_soc)
         return raw
 
     def report_soc_availability(self, raw, now):

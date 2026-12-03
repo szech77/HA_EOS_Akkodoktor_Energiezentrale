@@ -95,3 +95,60 @@ def test_single_listed_vehicle_uses_the_source_sensor_end_to_end(tmp_path):
     assert live['car_range'] == 160 and live['car_range_per_soc'] == pytest.approx(4)
     rows = {row['key']: row for row in source_diagnostics(snapshot, NOW)['sources']}
     assert rows['car_range']['value'] == 160
+
+
+def test_a_restart_keeps_the_learned_factor_while_the_soc_is_low(control):
+    from custom_components.eos_energiezentrale.energy.controller import Controller
+    assert poll(control, 0, .4, 200)['live']['car_range_per_soc'] == pytest.approx(5)
+    stored = json.loads((control.directory / 'range_factors.json').read_text(encoding='utf-8'))
+    assert stored == {'vehicle': pytest.approx(5)}
+    control.app = Controller(control.ha, control.config)
+    # 8 % is below RANGE_MIN_SOC: nothing is learned, the stored factor is shown.
+    live = poll(control, 30, .08, 23)['live']
+    assert live['car_range'] == 23 and live['car_range_per_soc'] == pytest.approx(5)
+
+
+def test_range_factors_are_kept_per_vehicle_and_small_drifts_are_not_written(tmp_path):
+    from custom_components.eos_energiezentrale.energy.vehicle_projection import RangeFactors
+    factors = RangeFactors(tmp_path)
+    factors.learn('first', 5.0)
+    factors.learn('second', 4.0)
+    path = tmp_path / 'range_factors.json'
+    written = path.stat().st_mtime_ns
+    factors.learn('first', 5.05)
+    assert json.loads(path.read_text(encoding='utf-8')) == {'first': 5.0, 'second': 4.0}
+    assert path.stat().st_mtime_ns == written and factors.get('first') == 5.05
+    factors.learn('first', 5.5)
+    reloaded = RangeFactors(tmp_path)
+    assert (reloaded.get('first'), reloaded.get('second'), reloaded.get('third')) == (5.5, 4.0, None)
+    # A guest or unknown vehicle and implausible values are never stored.
+    for vehicle, value in ((None, 5.0), ('first', 0), ('first', 600), ('first', float('nan'))):
+        factors.learn(vehicle, value)
+    assert RangeFactors(tmp_path).values == {'first': 5.5, 'second': 4.0}
+
+
+def test_unreadable_or_invalid_range_factors_are_ignored_and_logged(tmp_path, caplog):
+    from custom_components.eos_energiezentrale.energy.vehicle_projection import RangeFactors
+    path = tmp_path / 'range_factors.json'
+    path.write_text('{"first": -1, "second": "4", "third": 3.5, "4": true}', encoding='utf-8')
+    assert RangeFactors(tmp_path).values == {'third': 3.5}
+    path.write_text('{broken', encoding='utf-8')
+    with caplog.at_level('WARNING'):
+        assert RangeFactors(tmp_path).values == {}
+    assert 'Vehicle range factors could not be read: JSONDecodeError' in caplog.text
+    assert RangeFactors(None).get('first') is None
+
+
+def test_a_failed_save_keeps_the_factor_and_is_logged_once(tmp_path, caplog):
+    from unittest.mock import patch
+    from custom_components.eos_energiezentrale.energy.vehicle_projection import RangeFactors
+    factors = RangeFactors(tmp_path)
+    with caplog.at_level('INFO'):
+        with patch('pathlib.Path.replace', side_effect=PermissionError()):
+            factors.learn('first', 5.0)
+            factors.learn('first', 6.0)
+        assert factors.get('first') == 6.0
+        assert caplog.text.count('Vehicle range factors could not be saved: PermissionError') == 1
+        factors.learn('first', 6.0)
+    assert 'Vehicle range factors saved again' in caplog.text
+    assert RangeFactors(tmp_path).get('first') == 6.0
