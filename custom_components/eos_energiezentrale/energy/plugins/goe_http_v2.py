@@ -15,9 +15,14 @@ from ..clients import NoRedirect, RequestDeadline, base_url
 from ..contracts import WallboxDriver, WallboxFeatures, WallboxReading, PluginInfo, PluginField
 from ..plugin_parameters import parameters
 from ..sanitiser import bounded
-from ..failures import HardwareAPIError
+from ..failures import DeviceReadError, HardwareAPIError
 
 REQUEST_GRACE_S=2  # Total exchange deadline beyond the socket inactivity timeout.
+# A status read that fails fast (refused or reset connection, malformed or incomplete
+# answer) is repeated once after this pause; a timeout is not, it already took long.
+STATUS_RETRY_S=.2
+# Measurement noise: a slightly negative total power of an idle charger counts as 0 W.
+POWER_NOISE_W=50
 # Some vehicles end their session during a charging pause and then report "complete"
 # (car=4) or wait without requesting power (car=3) although charging is allowed again.
 # They only start after being unplugged.
@@ -81,6 +86,16 @@ class GoEAPIError(HardwareAPIError):
     """Device errors without private response content or network locations."""
 
 
+class GoEReadError(GoEAPIError, DeviceReadError):
+    """The charger state could not be read; no setting was sent for it."""
+
+
+def power(value):
+    """Total power in W; small negative noise of an idle charger counts as 0 W."""
+    watts=bounded(value,-POWER_NOISE_W,25000)
+    return None if watts is None else max(0.,watts)
+
+
 def integer(value,minimum,maximum):
     return value if type(value) is int and minimum<=value<=maximum else None
 
@@ -115,6 +130,7 @@ class GoEHTTPv2(WallboxDriver):
         self.zero_after=self.zero_sample=self.phase_requested=None
         # Last charger decision for diagnostics; each change is logged at INFO.
         self.charger_status=None
+        self._source_problems={}
 
     def _request(self,path,timeout=3):
         def exchange():
@@ -133,6 +149,25 @@ class GoEHTTPv2(WallboxDriver):
 
     def _status(self,keys=STATUS_KEYS,timeout=3):
         return self._request('/api/status?'+urlencode({'filter':','.join(keys)}),timeout)
+
+    def _telemetry(self):
+        """One complete status answer; a fast failure or an incomplete answer is read again once."""
+        for attempt in (1,2):
+            started=monotonic()
+            try:
+                data=self._status()
+            except GoEAPIError as error:
+                # A timeout already used its time; a fast failure may be a dropped connection.
+                if attempt==2 or monotonic()-started>=1: raise GoEReadError('go-e status could not be read') from error
+            else:
+                self._record_status(data)
+                if (integer(data.get('frc'),0,2) is not None and type(data.get('alw')) is bool
+                        and type(data.get('adi')) is bool and integer(data.get('amp'),0,32) is not None
+                        and isinstance(data.get('nrg'),list) and 12<=len(data['nrg'])<=64
+                        and power(data['nrg'][11]) is not None):
+                    return data
+                if attempt==2: return data
+            sleep(STATUS_RETRY_S)
 
     def _set(self,**values):
         if not values or values.keys()-{'amp','frc','psm','sua'}: raise ValueError('Invalid go-e setting')
@@ -167,15 +202,19 @@ class GoEHTTPv2(WallboxDriver):
             sleep(.25)  # The charger recalculates permission once per second.
 
     def _observe(self,now):
-        data=self._status()
-        self._record_status(data)
+        data=self._telemetry()
         if (integer(data.get('frc'),0,2) is None or type(data.get('alw')) is not bool
                 or type(data.get('adi')) is not bool or integer(data.get('amp'),0,32) is None):
-            raise GoEAPIError('Incomplete go-e control response')
+            raise GoEReadError('Incomplete go-e control response')
         nrg=data.get('nrg')
         if not isinstance(nrg,list) or not 12<=len(nrg)<=64:
-            raise GoEAPIError('Incomplete go-e API v2 power measurement')
-        watts=bounded(nrg[11],0,25000)  # API v2 uses W; v1 has different scales.
+            raise GoEReadError('Incomplete go-e API v2 power measurement')
+        watts=power(nrg[11])  # API v2 uses W; v1 has different scales.
+        if watts is None:
+            # Only the fixed cause is retained, never the reported value.
+            self._source_problems['car']={'reason':'not_reported' if nrg[11] is None else
+                'invalid_value' if bounded(nrg[11],-1e9,1e9) is None else 'out_of_range',
+                'max_age_s':120,'stage':'nrg'}
         car=integer(data.get('car'),0,6)
         error=integer(data.get('err'),0,255)
         status={0:'unknown',1:'disconnected',2:'charging',3:'connected',4:'connected',5:'error',6:'unknown'}.get(car,'unknown')
@@ -225,6 +264,7 @@ class GoEHTTPv2(WallboxDriver):
             self.charger_status=status
 
     def _read(self,states,now):
+        self._source_problems={}
         try: return self._observe(now)[0]
         except GoEAPIError as error:
             from ..plugin_diagnostics import partial_read_failure
@@ -275,13 +315,18 @@ class GoEHTTPv2(WallboxDriver):
         if self.phase_requested is not None: raise GoEAPIError('go-e phase switch is pending')
         try:
             fresh,data,_,_=self._observe(datetime.now(timezone.utc))
+            if fresh.watts is None or fresh.status=='unknown':
+                # Nothing changes without a complete reading; control decides whether to hold.
+                raise GoEReadError('go-e reported no usable charging state')
             if (fresh.maximum is None or amps>fresh.maximum or fresh.phases not in (1,3)
                     or fresh.phases!=state.phases or fresh.nominal_voltage!=state.nominal_voltage
-                    or fresh.watts is None or fresh.status not in ('connected','charging')):
+                    or fresh.status not in ('connected','charging')):
                 raise GoEAPIError('go-e is not ready for requested charging current')
             if data['amp']!=int(amps): self._set(amp=int(amps))
             if data['frc']!=2 or not fresh.enabled: self._set(frc=2)
             elif self._stalled(data,fresh): self._simulate_unplugging(data)
+        except GoEReadError:
+            raise  # The charger was not changed; a failed read alone never stops it.
         except GoEAPIError:
             try: self._pause(state)
             except GoEAPIError: pass

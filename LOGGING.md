@@ -93,8 +93,8 @@ meldet, erzeugt `backup_power_unknown` erst, wenn der zuletzt bestätigte Netzbe
 
 Kurze Kommunikationsprobleme mit Speicher oder Wallbox beeinflussen die Regelung
 nicht. Antwortet ein Gerät nicht oder liefert es keinen einzigen Messwert, gilt
-bis zu 30 Sekunden nach dem letzten gültigen Abruf dieser Abruf weiter. In dieser
-Zeit erhält das Gerät keinen neuen Befehl; der zuletzt bestätigte Ladestrom bzw.
+bis zu 30 Sekunden (Wallbox: 120 Sekunden) nach dem letzten gültigen Abruf dieser
+Abruf weiter. In dieser Zeit erhält das Gerät keinen neuen Befehl; der zuletzt bestätigte Ladestrom bzw.
 Speicherbefehl bleibt bestehen. Eine laufende Ladung wird also nicht gestoppt, und
 EOS-Ladeziel und Plan bleiben erhalten. Die Steuerung wird in dieser Zeit weder
 übernommen noch ausgeschaltet. Dauert der Ausfall länger, gilt das bisherige
@@ -104,13 +104,26 @@ Während einer Notstrompause gilt keine Überbrückung. Ebenso erscheint ein
 abgebrochene Verbindung, HTTP 408/409/423/429/500/502/503/504) erst als Hinweis
 und Warnung im Log, wenn er 30 Sekunden anhält. Andere Lesefehler, etwa HTTP 404
 oder ungültige Antworten, erscheinen sofort; die Regelung überbrückt sie trotzdem
-höchstens 30 Sekunden.
+höchstens 30 Sekunden (Wallbox: 120 Sekunden). Überschreitet der frische Netzbezug
+während einer überbrückten Wallbox-Ablesung die Netzbezugsgrenze, stoppt die Regelung
+die Wallbox trotzdem (`grid_limit_during_wallbox_hold`).
 
-Dasselbe gilt, wenn eine Wallbox „lädt“ meldet, aber keine Ladeleistung liefert und
-sich sonst nichts geändert hat: Die letzte gültige Ablesung gilt bis zu 30 Sekunden
-weiter, und `plugin_measurements_incomplete` für `car` erscheint erst, wenn die
-Leistung 30 Sekunden fehlt. Ändern sich dabei Status, Grenzen oder Phasen, oder
-fehlt die Leistung einer nicht ladenden Wallbox, wirkt das wie bisher sofort.
+Dasselbe gilt, wenn eine zum Laden freigegebene Wallbox mit angestecktem Fahrzeug
+(„verbunden“ oder „lädt“) keine Ladeleistung liefert und sich sonst nichts geändert hat; ein Wechsel nur zwischen
+„verbunden“ und „lädt“ zählt nicht als Änderung. Die letzte gültige Ablesung gilt bis
+zu 120 Sekunden weiter, und `plugin_measurements_incomplete` für `car` erscheint erst,
+wenn die Leistung 30 Sekunden fehlt. Ändern sich dabei Freigabe, Grenzen oder Phasen,
+ist kein Fahrzeug angesteckt oder war die Wallbox nicht freigegeben, wirkt das wie
+bisher sofort. Kann ein Plugin die
+Wallbox unmittelbar vor einem Ladebefehl nicht lesen (`DeviceReadError`), sendet es
+nichts; die Regelung behandelt das wie einen fehlgeschlagenen Abruf und behält den
+zuletzt bestätigten Befehl.
+
+Das go-e-Plugin `goe_http_v2` fragt einen schnell fehlgeschlagenen oder unvollständigen
+Status einmal sofort erneut ab; eine Zeitüberschreitung nicht. Eine leicht negative
+Gesamtleistung (bis −50 W, Messrauschen) gilt als 0 W. Fehlt die Leistung trotzdem,
+nennt `plugin_measurements_incomplete` die Ursache `not_reported`, `invalid_value` oder
+`out_of_range` mit Stufe `nrg`, ohne den Wert.
 
 Auch ein Speicherbefehl, der kurz keine Bestätigung erhält, beendet die Steuerung
 nicht sofort. Gemeint sind eine Zeitüberschreitung, eine abgebrochene Verbindung
@@ -229,7 +242,8 @@ Pausiert die Regelung eine Wallbox, steht der Grund einmal je Ursachenwechsel im
 charging=<true|false>`. Fehlende oder unbrauchbare Geräte- und Messdaten sind eine
 Warnung: `wallbox_power_missing`, `wallbox_phases_missing`, `wallbox_current_missing`,
 `wallbox_limits_missing`, `grid_missing`, `battery_discharge_missing`, `solar_missing`,
-`measurement_feedback_timeout` und `wallbox_error`. Reguläre Pausen sind INFO:
+`measurement_feedback_timeout`, `wallbox_error` und `grid_limit_during_wallbox_hold`.
+Reguläre Pausen sind INFO:
 `no_charge_demand`, `below_minimum_power`, `vehicle_unplugged`, `battery_support_floor`
 und `battery_support_ended`. Gibt die Regelung danach wieder frei, folgt INFO
 `Vehicle charging released by control after pause: reason=<grund>`. Messwerte werden
@@ -340,7 +354,8 @@ A single failed read of a storage device that reports the power supply raises
 
 Brief communication problems with the storage or the wallbox do not affect
 control. If a device does not answer or returns no value at all, its last valid
-read stands in for up to 30 seconds. Meanwhile the device receives no new command
+read stands in for up to 30 seconds (a wallbox: 120 seconds). Meanwhile the device
+receives no new command
 and keeps the last confirmed charging current or storage command, so a running
 charge is not stopped and the EOS goal and plan remain. Control is neither taken
 over nor switched off during that time. A longer outage acts as before: the
@@ -349,13 +364,25 @@ during a backup pause. A `plugin_read_failed` with a short-lived cause (timeout,
 refused or dropped connection, HTTP 408/409/423/429/500/502/503/504) also becomes
 a notice and log warning only once it lasts 30 seconds. Other read failures, such
 as HTTP 404 or invalid answers, appear at once; control still bridges them for at
-most 30 seconds.
+most 30 seconds (a wallbox: 120 seconds). If the fresh grid import exceeds the grid
+limit while a wallbox reading is bridged, control still stops the wallbox
+(`grid_limit_during_wallbox_hold`).
 
-The same applies when a wallbox reports charging but returns no charging power
-and nothing else changed: its last valid read stands in for up to 30 seconds, and
-`plugin_measurements_incomplete` for `car` appears only once the power has been
-missing for 30 seconds. A changed status, limit or phase count, or missing power
-of a wallbox that is not charging, still acts at once.
+The same applies when a wallbox released for charging with a plugged vehicle
+("connected" or "charging") returns no charging power and nothing else changed; a change only between
+"connected" and "charging" does not count. Its last valid read stands in for up to
+120 seconds, and `plugin_measurements_incomplete` for `car` appears only once the
+power has been missing for 30 seconds. A changed permission, limit or phase count,
+an unplugged vehicle or a wallbox that was not released still acts at once. If a
+plugin cannot read the wallbox right before a charge command (`DeviceReadError`), it
+sends nothing; control treats this like a failed poll and keeps the last confirmed
+command.
+
+The go-e plugin `goe_http_v2` repeats a status read that failed fast or was
+incomplete once at once, but not a timeout. A slightly negative total power (down to
+-50 W, measurement noise) counts as 0 W. If the power is still missing,
+`plugin_measurements_incomplete` names the cause `not_reported`, `invalid_value` or
+`out_of_range` with stage `nrg`, without the value.
 
 A storage command that briefly lacks its confirmation does not end control at once
 either: a timeout, a dropped connection or a device that does not report a written
@@ -416,7 +443,8 @@ When control pauses a wallbox, the cause is logged once per change:
 charging=<true|false>`. Missing or unusable device data is a warning
 (`wallbox_power_missing`, `wallbox_phases_missing`, `wallbox_current_missing`,
 `wallbox_limits_missing`, `grid_missing`, `battery_discharge_missing`, `solar_missing`,
-`measurement_feedback_timeout`, `wallbox_error`); regular pauses are INFO
+`measurement_feedback_timeout`, `wallbox_error`, `grid_limit_during_wallbox_hold`);
+regular pauses are INFO
 (`no_charge_demand`, `below_minimum_power`, `vehicle_unplugged`,
 `battery_support_floor`, `battery_support_ended`). A later release logs INFO
 `Vehicle charging released by control after pause: reason=<cause>`. No measurements

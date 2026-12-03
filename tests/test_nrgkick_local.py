@@ -310,9 +310,10 @@ def test_two_native_devices_share_grid_headroom_without_ha_wallbox_entities(alre
             # A brief outage is bridged with the last valid reading and sends no stop.
             assert app.armed and app.live['car'] is not None
             assert 'wallbox_stop' not in app.vehicle_snapshots[0]['errors']
-            later=(NOW+timedelta(seconds=60)).isoformat()
+            # Beyond the wallbox hold (120 s after the last valid reading) control stops.
+            later=(NOW+timedelta(seconds=146)).isoformat()
             for row in ha.rows.values(): row.update(last_reported=later,last_updated=later)
-            app.tick(NOW+timedelta(seconds=60),60)
+            app.tick(NOW+timedelta(seconds=146),146)
             assert app.armed and second.control['charge_pause']==0
             assert app.live['car'] is None
             assert app.vehicle_snapshots[0]['live']['car_connected'] is False

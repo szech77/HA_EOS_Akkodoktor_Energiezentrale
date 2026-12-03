@@ -7,7 +7,7 @@ import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import (
     BatteryReading, PluginInfo, WallboxDriver, WallboxFeatures, WallboxReading)
-from custom_components.eos_energiezentrale.energy.controller import READ_HOLD_S
+from custom_components.eos_energiezentrale.energy.controller import READ_HOLD_S, WALLBOX_READ_HOLD_S
 from custom_components.eos_energiezentrale.energy.status import DEVICE_READ_GRACE_S
 from test_energy import NOW
 from test_vehicle_power_gap import case, plan_charging, reading, tick  # noqa: F401 (fixture)
@@ -30,7 +30,7 @@ def fail(case, seconds, error=None):
 def test_a_brief_wallbox_outage_keeps_charging_and_the_eos_goal(case, error):
     charging = plan_charging(case)
     case.box.pause.reset_mock()
-    for seconds in (145, 150, 140 + READ_HOLD_S):
+    for seconds in (145, 150, 140 + WALLBOX_READ_HOLD_S):
         fail(case, seconds, error)
     # The last valid reading stands in: no stop, no new command, goal and plan stay.
     case.box.pause.assert_not_called()
@@ -40,7 +40,7 @@ def test_a_brief_wallbox_outage_keeps_charging_and_the_eos_goal(case, error):
     assert 'wallbox_stop' not in case.app.errors and 'runtime' not in case.app.errors
     assert case.app.live['car'] == charging.watts
     case.box.read.side_effect = None
-    tick(case, 141 + READ_HOLD_S, charging)
+    tick(case, 141 + WALLBOX_READ_HOLD_S, charging)
     assert 'wallbox_read' not in case.app.read_hold
     case.box.pause.assert_not_called()
 
@@ -50,7 +50,7 @@ def test_a_lasting_wallbox_outage_still_stops_charging(case):
     case.box.pause.reset_mock()
     fail(case, 145)
     case.box.pause.assert_not_called()
-    fail(case, 141 + READ_HOLD_S)
+    fail(case, 141 + WALLBOX_READ_HOLD_S)
     case.box.pause.assert_called()
     assert case.app.live['car'] is None
 
@@ -180,7 +180,7 @@ def test_a_wallbox_briefly_answering_without_power_keeps_charging(case):
     charging = plan_charging(case)
     case.box.pause.reset_mock()
     no_power = replace(charging, watts=None, sample=None)
-    for seconds in (145, 140 + READ_HOLD_S):
+    for seconds in (145, 140 + WALLBOX_READ_HOLD_S):
         now = NOW + timedelta(seconds=seconds)
         case.ha.states.return_value = case.states(when=now)
         case.box.read.return_value = no_power
@@ -189,9 +189,9 @@ def test_a_wallbox_briefly_answering_without_power_keeps_charging(case):
     case.box.charge.assert_not_called()
     assert 'wallbox_read' in case.app.read_hold and case.app.live['car'] == charging.watts
     # Lasting without power, control stops as before.
-    now = NOW + timedelta(seconds=141 + READ_HOLD_S)
+    now = NOW + timedelta(seconds=141 + WALLBOX_READ_HOLD_S)
     case.ha.states.return_value = case.states(when=now)
-    case.app.tick(now, 141 + READ_HOLD_S)
+    case.app.tick(now, 141 + WALLBOX_READ_HOLD_S)
     case.box.pause.assert_called()
 
 
@@ -225,3 +225,53 @@ def test_missing_power_of_an_idle_wallbox_is_shown_at_once():
     driver.watts = None
     driver.read({}, NOW)
     assert codes(driver) == ['plugin_measurements_incomplete']
+
+
+@pytest.mark.parametrize('status', ['connected', 'charging'])
+def test_a_plugged_wallbox_answering_without_power_keeps_its_command_also_on_a_status_change(case, status):
+    # A charger whose vehicle reports "complete" or starts again may drop its power value.
+    charging = plan_charging(case)
+    case.box.pause.reset_mock()
+    for seconds in (145, 150, 140 + WALLBOX_READ_HOLD_S):
+        tick(case, seconds, replace(charging, watts=None, status=status))
+    case.box.pause.assert_not_called()
+    case.box.charge.assert_not_called()
+    assert 'wallbox_read' in case.app.read_hold and case.app.live['car'] == charging.watts
+    # Other changes are never hidden: a changed permission is no brief gap.
+    tick(case, 141 + WALLBOX_READ_HOLD_S - 30, replace(charging, watts=None, status=status, enabled=False))
+    assert 'wallbox_read' not in case.app.read_hold
+
+
+def test_a_failed_read_before_a_charge_command_keeps_the_last_command(case):
+    from custom_components.eos_energiezentrale.energy.failures import DeviceReadError
+    charging = plan_charging(case)
+    case.box.pause.reset_mock()
+    case.box.charge.side_effect = DeviceReadError('charger state unreadable')
+    # A new target makes control send a command; the charger cannot be read for it.
+    case.eos.plan.return_value = case.plan(NOW + timedelta(seconds=170), factor=1.)
+    tick(case, 170, charging)
+    case.box.charge.assert_called()
+    case.box.pause.assert_not_called()
+    assert 'wallbox_read' in case.app.read_hold and 'wallbox' not in case.app.errors
+    # Without a valid reading for longer than the hold, control pauses as before.
+    fail(case, 171 + WALLBOX_READ_HOLD_S)
+    case.box.pause.assert_called()
+
+
+def test_the_grid_limit_still_stops_a_held_wallbox(case, caplog):
+    charging = plan_charging(case)
+    case.box.pause.reset_mock()
+    limit = case.config.options['grid_limit_w']
+    now = NOW + timedelta(seconds=150)
+    case.ha.states.return_value = case.states(grid=limit + 500, when=now)
+    case.box.read.return_value = replace(charging, watts=None)
+    with caplog.at_level(logging.WARNING):
+        case.app.tick(now, 150)
+    assert 'wallbox_read' in case.app.read_hold
+    case.box.pause.assert_called_once()
+    case.box.charge.assert_not_called()
+    assert 'reason=grid_limit_during_wallbox_hold' in caplog.text
+    # Within the limit, a held wallbox is left alone.
+    case.box.pause.reset_mock()
+    fail(case, 155)
+    case.box.pause.assert_not_called()

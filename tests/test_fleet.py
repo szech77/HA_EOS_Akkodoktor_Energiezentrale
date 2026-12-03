@@ -164,7 +164,15 @@ class FleetRequirements(unittest.TestCase):
         self.assertEqual(app.live['grid'],-6000)
         self.assertEqual(app.snapshot(NOW)['source_configuration']['sources']['grid']['source']['type'],'plugin')
         ha.rows['sensor.second_power']['state']='unavailable'
+        held=dict(app.targets)
+        # A released charger briefly without power keeps its command and reservation.
         app.tick(NOW+timedelta(seconds=35),35)
+        self.assertEqual(app.targets['second'],held['second'])
+        self.assertTrue(all(ha.rows[proxy.ids['enable']]['state']=='on' for _,_,proxy in app.controllers))
+        # Lasting beyond the wallbox hold, all chargers stop as before.
+        for row in ha.rows.values():
+            row.update(last_reported=(NOW+timedelta(seconds=146)).isoformat(),last_updated=(NOW+timedelta(seconds=146)).isoformat())
+        app.tick(NOW+timedelta(seconds=146),146)
         self.assertTrue(all(target==0 for target in app.targets.values()))
         self.assertTrue(all(ha.rows[proxy.ids['enable']]['state']=='off' for _,_,proxy in app.controllers))
         self.assertTrue(app.snapshot(NOW)['source_configuration']['sources']['grid']['available'])
