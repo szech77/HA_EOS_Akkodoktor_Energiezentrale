@@ -122,7 +122,12 @@ schreibt ihn dann nicht erneut). Gelingt das 30 Sekunden lang nicht,
 gilt wie bisher `runtime` bzw. `control_resume`. Ebenso erscheint
 `plugin_operation_failed` für einen solchen Fehler eines Plugin-Befehls, auch eines
 Wallbox-Befehls, erst nach 30 Sekunden; ein abgewiesener Befehl (Modbus-Ausnahme)
-oder eine ungültige Antwort sofort.
+oder eine ungültige Antwort sofort. Als anhaltend zählt ein solcher Lese- oder
+Befehlsfehler nur, solange er sich wiederholt: Liegt der vorige Fehlschlag desselben
+Abrufs bzw. Befehls mehr als 150 Sekunden (30 Sekunden plus längstes Regelintervall)
+zurück, beginnt die 30-Sekunden-Frist neu. Ein einzelner Timeout eines Befehls, der
+nach einem früheren Ausfall länger nicht gesendet wurde (z. B. `release` oder `apply`
+nach einem Planwechsel), erscheint so nicht mehr sofort als Fehler.
 
 Ist ein Gerät während der Steuerung nicht erreichbar (auch Modbus-Ausnahme 10 oder 11
 eines Gateways wie des Victron GX), erscheint statt `runtime`
@@ -366,7 +371,12 @@ not write it again). If that does not succeed within 30
 seconds, `runtime` or `control_resume` applies as before. Likewise,
 `plugin_operation_failed` for such a failure of a plugin command, including a
 wallbox command, appears only after 30 seconds; a refused command (Modbus
-exception) or an invalid answer appears at once.
+exception) or an invalid answer appears at once. Such a read or command failure
+counts as lasting only while it recurs: if the previous failure of the same read or
+command lies more than 150 seconds (30 seconds plus the longest control interval)
+back, the 30-second period starts again. A single timeout of a command not sent for
+a while after an earlier outage (e.g. `release` or `apply` after a plan change) thus
+no longer appears as an error at once.
 
 Plugin reads are monitored independently of the selected HA measurement sources.
 Exceptions, suppressed partial failures, incomplete/invalid telemetry and missing

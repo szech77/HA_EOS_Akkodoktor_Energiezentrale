@@ -26,6 +26,10 @@ EOS_ISSUE_GRACE_S = 120
 # A device read failing on a short communication problem is bridged by control and
 # shown only once it lasts this long (controller.READ_HOLD_S, plugin_diagnostics).
 DEVICE_READ_GRACE_S = 30
+# A device failure counts as lasting only while it recurs: control reads and commands
+# a device at least once per regulation interval (at most 120 s). A failure after a
+# longer quiet spell, e.g. of a command not sent in the meantime, starts a new grace.
+DEVICE_FAILURE_GAP_S = DEVICE_READ_GRACE_S + 120
 TRANSIENT_HTTP_STATUSES = frozenset({408, 409, 423, 429, 500, 502, 503, 504})
 TRANSIENT_EXCEPTIONS = frozenset({'TimeoutError', 'URLError', 'ConnectionError', 'ConnectionRefusedError',
     'ConnectionResetError', 'ConnectionAbortedError', 'BrokenPipeError', 'RemoteDisconnected', 'IncompleteRead'})
@@ -73,16 +77,24 @@ class TransientGrace:
     """Hold back a short communication failure until it lasts ``seconds``.
 
     Any other failure is visible at once. A visible failure stays visible until it
-    ends, also when its cause becomes transient, so a notice does not flap.
+    ends, also when its cause becomes transient, so a notice does not flap. With
+    ``gap``, a failure reported again only after more than ``gap`` seconds counts as
+    a new one, so an earlier isolated failure does not make a single one visible.
     """
 
-    def __init__(self, seconds=EOS_ISSUE_GRACE_S):
+    def __init__(self, seconds=EOS_ISSUE_GRACE_S, gap=None):
         self.seconds = seconds
+        self.gap = gap
         self.since = {}
         self.shown = set()
+        self.last = {}
 
     def visible(self, key, details, now, brief=None):
         """``brief`` overrides whether ``details`` describe a short problem."""
+        last, self.last[key] = self.last.get(key), now
+        if self.gap is not None and last is not None and not 0 <= (now - last).total_seconds() <= self.gap:
+            self.since.pop(key, None)
+            self.shown.discard(key)
         if key in self.shown:
             return True
         if not (transient_failure(details) if brief is None else brief):
@@ -101,10 +113,11 @@ class TransientGrace:
     def clear(self, key):
         self.since.pop(key, None)
         self.shown.discard(key)
+        self.last.pop(key, None)
 
     def retain(self, keys):
         """Forget every failure that is no longer present."""
-        for key in (set(self.since) | self.shown) - set(keys):
+        for key in (set(self.since) | self.shown | set(self.last)) - set(keys):
             self.clear(key)
 
 

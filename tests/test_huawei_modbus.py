@@ -95,6 +95,17 @@ def test_offline_or_faulted_storage_is_not_reported_while_generation_stays(statu
         assert driver._source_problems['battery_soc']['address']==37762
 
 
+@pytest.mark.parametrize('ac,house',[(-1300,0),(-1400,0),(-1401,None)])
+def test_house_total_tolerates_skew_between_inverter_and_meter_reads(ac,house):
+    with huawei() as (driver,server,_):
+        put32(server,32080,ac)  # Grid import 1200 W.
+        value=driver.read({},NOW)
+        assert value.measurements['house_total'].value==house
+        assert value.measurements['inverter_ac'].value==ac and value.measurements['grid'].value==1200
+        problem=driver._source_problems.get('house_total')
+        assert (problem is None) if house is not None else problem['reason']=='out_of_range'
+
+
 def test_offline_meter_hides_grid_and_house_but_keeps_battery():
     with huawei() as (driver,server,_):
         server.registers[37100]=0

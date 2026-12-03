@@ -524,7 +524,10 @@ HA-Sensor hat weiterhin Vorrang.
 Akkustatus 37762, die PV-Strings ab 32016 (Spannung × Strom je String), die
 AC-Leistung 32080 sowie Status 37100 und Wirkleistung 37113 des Netzzählers. Der
 Zähler meldet Einspeisung positiv; die Energiezentrale dreht das auf Bezug positiv.
-Der Hausverbrauch ist AC-Leistung plus Netzbezug. Ein Akku im Status „offline“ oder
+Der Hausverbrauch ist AC-Leistung plus Netzbezug. Da beide Werte nacheinander gelesen
+werden, kann die Summe bei schwankender Leistung (etwa beim Laden aus dem Netz) leicht
+negativ werden; bis −200 W gilt sie als 0 W. Eine stärker negative Summe wird nicht
+ausgegeben und mit dem Grund `out_of_range` (Stufe `house_total`) protokolliert. Ein Akku im Status „offline“ oder
 „Fehler“ liefert keinen SoC und keine Leistung. Ein offline gemeldeter oder nicht
 lesbarer Zähler blendet nur Netz und Haus aus. Fehlende Werte werden nie als 0
 ausgegeben. Vor dem ersten Abruf prüft das Plugin Modellname (`SUN2000…`),

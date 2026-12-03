@@ -11,7 +11,8 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- Mehrere Hausspeicher: Lade- und Entladeleistung des zusammengefassten Speichers sind jetzt die Summe der je Gerät eingetragenen Leistungen, wie bereits die Kapazität. Bisher erhielten EOS, Regelung und Anzeige die Werte aus „Technische Grenzen“ (Vorgabe 4760 W), sodass EOS z. B. bei zwei Speichern mit zusammen 18 kWh nur mit der Leistung eines Speichers plante. Bei einem einzelnen Speicher gelten weiterhin die Werte aus „Technische Grenzen“.
+- Geräte-Plugins: Die 30-Sekunden-Frist für kurze Lese- und Befehlsfehler (Timeout, Verbindungsabbruch, verspätete Rückmeldung) beginnt neu, wenn der vorige Fehlschlag desselben Abrufs oder Befehls mehr als 150 Sekunden zurückliegt. Bisher galt der Beginn des ersten Fehlschlags weiter, bis derselbe Befehl wieder gelang; ein einzelner Timeout z. B. von `apply` oder `release`, Stunden nach einem früheren, erschien deshalb sofort als `plugin_operation_failed`.
+- Huawei SUN2000: Der aus AC-Leistung und Netzzähler berechnete Hausverbrauch gilt bei einer leicht negativen Summe bis −200 W (Leistungsänderung zwischen den beiden Abrufen) als 0 W statt als ungültig. Eine stärker negative Summe wird mit dem Grund `out_of_range` statt `invalid_value` gemeldet.
 
 ### Breaking Changes
 
