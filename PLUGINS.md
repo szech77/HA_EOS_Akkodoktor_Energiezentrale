@@ -1,5 +1,30 @@
 # Hardware-Plugins
 
+## Teststand der Plugins
+
+Alle Plugins sind mit automatischen Tests gegen lokale Geräteemulatoren oder
+simulierte HA-Entitäten geprüft. Die Tabelle zeigt, welche zusätzlich an echter
+Hardware laufen. Rückmeldungen aus dem eigenen Betrieb bitte als Issue melden; danach
+wird die Tabelle angepasst.
+
+| Plugin | ID | Teststand | Getestete Hardware / Rückmeldung |
+|---|---|---|---|
+| Victron GX direct Modbus TCP | `victron_modbus` | ✅ An echter Hardware bestätigt | Victron GX mit ESS-Steuerung, stabil im Dauerbetrieb ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
+| Huawei SUN2000 with LUNA2000 / Modbus TCP | `huawei_modbus` | 🧪 Im Praxistest | SUN2000 mit LUNA2000 über SDongle; Steuerung stabil, vereinzelte Timeouts des SDongle ([#98](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/98)) |
+| go-e Charger – lokale HTTP-API v2 | `goe_http_v2` | 🧪 Im Praxistest | Lesefehler und Ladeabbrüche aus dem Praxistest in v0.36.0 behoben, Bestätigung ausstehend ([#33](https://github.com/szech77/HA_EOS_Akkodoktor_Energiezentrale/issues/33)) |
+| Fronius GEN24 direct Modbus TCP | `fronius_modbus` | Emulator | Hardwaretest steht aus |
+| Deye SUN-12K-SG04LP3-EU / Modbus TCP gateway | `deye_modbus` | Emulator | Hardwaretest steht aus |
+| NRGkick Gen2 local JSON API | `nrgkick_local` | Emulator | Hardwaretest steht aus |
+| OCPP 1.6J – direct connection | `ocpp` | Emulator | Kein Hardwaretest dokumentiert |
+| Victron GX (Home Assistant official) | `victron_gx` | Simulierte Entitäten | Hardwaretest steht aus |
+| Victron Venus MQTT / HACS | `victron_ha` | Simulierte Entitäten | Hardwaretest steht aus |
+| Fronius GEN24 / BYD | `fronius` | Simulierte Entitäten | Kein Hardwaretest dokumentiert |
+| NRGkick | `nrgkick` | Simulierte Entitäten | Kein Hardwaretest dokumentiert |
+| Generischer HA-Speicher / -Wechselrichter / -Wallbox | `generic` | Simulierte Entitäten | Verhalten hängt von den zugeordneten HA-Entitäten ab |
+
+Die PV-Varianten (nur lesend) von Fronius, Deye und Huawei teilen Verbindung und
+Messwerte mit dem jeweiligen Speicher-Plugin und haben denselben Teststand.
+
 ## Notstrombetrieb erkennen
 
 Die Energiezentrale zeigt bestätigten Notstrombetrieb im Panel an. Im
