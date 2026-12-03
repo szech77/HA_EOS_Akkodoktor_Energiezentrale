@@ -275,7 +275,9 @@ Lücken, fehlende Preise und abgelaufene Intervalle bleiben unbewertet:
 Mit einem Reichweitensensor bildet das Backend aus Reichweite und gemessenem SoC
 das Verhältnis Kilometer je Prozent. Es wird nur bei einem gemessenen, nicht
 geschätzten SoC ab 10 % neu bestimmt und bleibt bis zur nächsten passenden Meldung
-erhalten. Die Auto-Ansicht zeigt die aktuelle Reichweite; liefert das Fahrzeug
+erhalten, je Fahrzeug auch über einen Neustart hinweg (`range_factors.json` im
+Speicherordner der Integration). So zeigt der Regler die Reichweite auch dann, wenn das
+Auto nach einem Neustart unter 10 % steht. Die Auto-Ansicht zeigt die aktuelle Reichweite; liefert das Fahrzeug
 gerade keine, wird sie aus dem SoC geschätzt (≈). Unter den SoC-Feldern für
 PV-Ladeziel, Schnellladeziel und die Ladeziele steht ein SoC-Schieberegler mit dem
 eingestellten SoC und der dazu erwarteten Reichweite (z. B. „70 % · ≈ 294 km“).
