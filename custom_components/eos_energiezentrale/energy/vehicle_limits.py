@@ -44,6 +44,21 @@ def vehicle_box(box, driver, options):
                    max_phases=1 if box.max_phases is not None else None)
 
 
+def reported_box(box, reading, driver, options):
+    """The reading a command to the wallbox is checked against.
+
+    ``vehicle_box`` narrows a wallbox that cannot switch to the one phase a
+    single-phase vehicle draws on, and the regulation calculates with it. The
+    plugin compares a command with the phases the wallbox itself reports, so it
+    gets ``reading`` back only when ``box`` is exactly its narrowed view. Any
+    other reading is passed unchanged, so the plugin still refuses a command
+    after a real phase change of the wallbox.
+    """
+    if reading is not None and box != reading and box == vehicle_box(reading, driver, options):
+        return reading
+    return box
+
+
 def charging_profile(box, driver, options, daily, connected):
     if box.max_phases is None or box.maximum is None or box.nominal_voltage is None:
         return (None, None, (0.,), False)

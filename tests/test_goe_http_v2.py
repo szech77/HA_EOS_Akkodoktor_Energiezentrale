@@ -12,7 +12,7 @@ import pytest
 from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.contracts import PluginContractError,UnsupportedFeature
 from custom_components.eos_energiezentrale.energy.plugins.goe_http_v2 import GoEAPIError
-from custom_components.eos_energiezentrale.energy.vehicle_limits import charging_profile
+from custom_components.eos_energiezentrale.energy.vehicle_limits import charging_profile,reported_box,vehicle_box
 from test_energy import NOW
 
 
@@ -264,6 +264,32 @@ def test_single_phase_vehicle_can_charge_in_three_phase_station_mode():
         assert sample.phases==3
         driver.charge(6,sample)
         assert server.writes==[{'frc':2}]
+
+
+def test_single_phase_vehicle_is_released_on_a_three_phase_charger_without_switching():
+    """The controller narrows the reading to one phase for a single-phase vehicle and
+    hands the charger's own reading back with the command (regression #33)."""
+    with api() as (driver,server):
+        server.data.update(car=4,pnp=3,psm=2)
+        raw=driver.read({},NOW)
+        narrowed=vehicle_box(raw,driver,{'max_phases':1})
+        assert (raw.phases,narrowed.phases)==(3,1)
+        with pytest.raises(GoEAPIError,match='not ready'): driver.charge(6,narrowed)
+        server.writes.clear()
+        driver.charge(6,reported_box(narrowed,raw,driver,{'max_phases':1}))
+        assert server.writes==[{'frc':2}]
+
+
+def test_a_real_phase_change_before_the_command_is_still_refused():
+    with api() as (driver,server):
+        server.data.update(pnp=1,psm=0)
+        raw=driver.read({},NOW)
+        assert raw.phases==1
+        server.data.update(pnp=3)
+        with pytest.raises(GoEAPIError,match='not ready'):
+            single={'max_phases':1}
+            driver.charge(6,reported_box(vehicle_box(raw,driver,single),raw,driver,single))
+        assert {'frc':2} not in server.writes
 
 
 def test_unconfirmed_phase_switch_times_out_without_enabling_the_vehicle():

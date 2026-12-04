@@ -18,7 +18,8 @@ from .presentation import daily_pv_forecast, heat_utilization, power_references,
 from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
 from .measurement_sources import CAR_SOC_MAX_AGE_S, resolve_sources
-from .vehicle_limits import charging_profile, fixed_phases, optional_charger, vehicle_box, vehicle_phases
+from .vehicle_limits import (charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box,
+                             vehicle_phases)
 from .eos_measurements import MeasurementSync, device_samples
 from .failures import BackendError, DeviceReadError, brief_device_failure, connection_lost
 from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
@@ -184,6 +185,8 @@ class Controller:
         self.vehicle_profile_confirmed = None
         self.vehicle_profile_at = None
         self.vehicle_power_gap_since = None
+        # The wallbox reading of this cycle as the plugin reported it (see reported_box).
+        self.wallbox_reading = None
         # Last logged cause of a control-initiated wallbox pause (see note_car_pause).
         self.car_pause_reason = None
         self.vehicle_idle = IdleReleaseWatch()
@@ -1234,6 +1237,7 @@ class Controller:
         box = self.read_control_input(self.config.wallbox, states, now, 'wallbox_read')
         self.update_assignment(box, states, now)
         opts = self.config.options
+        self.wallbox_reading = box
         box = vehicle_box(box, self.config.wallbox, opts)
         self.update_vehicle(box, now, clock)
         opts, states, self.source_configuration = resolve_sources(opts, states,
@@ -1580,13 +1584,13 @@ class Controller:
                 return
             self.phase_target = None
         if not box.enabled or abs(box.amps - amps) >= 0.05:
-            driver.charge(amps, box)
+            driver.charge(amps, reported_box(box, self.wallbox_reading, driver, self.config.options))
             self.note_car_release()
             self.commanded_car_w = amps*phase*voltage
             self.last_write = now
         elif callable(getattr(driver, "hold", None)):
             # The release stays unchanged; a driver may restart a vehicle that stopped by itself.
-            driver.hold(amps, box)
+            driver.hold(amps, reported_box(box, self.wallbox_reading, driver, self.config.options))
             self.note_car_release()
         self.pv_session = solar_only
         live["car_control"] = 'pv_battery' if supported else "pv_only" if solar_only else "eos_pv" if pv else "grid_charge"

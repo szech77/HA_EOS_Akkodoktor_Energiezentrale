@@ -9,7 +9,7 @@ import pytest
 from custom_components.eos_energiezentrale.energy.contracts import WallboxReading
 from custom_components.eos_energiezentrale.energy.fleet import vehicle_options
 from custom_components.eos_energiezentrale.energy.settings import daily_settings
-from custom_components.eos_energiezentrale.energy.vehicle_limits import charging_profile, vehicle_box
+from custom_components.eos_energiezentrale.energy.vehicle_limits import charging_profile, reported_box, vehicle_box
 from custom_components.eos_energiezentrale.validation import validate_options
 from sample_options import DEFAULTS
 from test_energy import NOW
@@ -98,3 +98,40 @@ def test_the_option_accepts_one_or_three_phases_for_single_vehicles_and_vehicle_
     vehicles = dict(vehicle_options({**DEFAULTS, 'vehicles': json.dumps(rows)}))
     assert vehicles['first']['max_phases'] == 1
     assert vehicles['second'].get('max_phases', 3) == 3
+
+
+def test_a_wallbox_without_phase_switching_gets_its_own_reading_with_the_command(case):
+    """A single-phase vehicle on a wallbox that cannot switch: the regulation calculates
+    for one phase, the plugin checks the command against the three phases it reported."""
+    case.box.features = SimpleNamespace(phase_switching=False, optional_connection=False)
+    departure = NOW + timedelta(hours=4)
+    case.config.daily = daily_settings({'schedule': 'once', 'departure': departure.isoformat(),
+                                        'target_soc': 70}, 20)
+    case.app.set_armed(True)
+    for offset in (0, 134):
+        now = NOW + timedelta(seconds=offset)
+        reading = replace(requirements.wallbox(), sample=now)
+        case.box.read.return_value = reading
+        case.eos.plan.return_value = case.plan(now)
+        case.ha.states.return_value = case.states(when=now)
+        case.app.tick(now, offset)
+    amps, state = case.box.charge.call_args.args
+    assert state == reading and state.phases == 3
+    # Calculated for the one phase the vehicle uses: 16 A on one phase.
+    assert amps == 16 and case.app.commanded_car_w == 16 * 230
+    case.box.phase.assert_not_called()
+
+
+def test_only_the_narrowed_view_of_the_same_reading_gets_its_phases_back():
+    fixed, single = SimpleNamespace(features=FIXED), {'max_phases': 1}
+    raw = box()
+    narrowed = vehicle_box(raw, fixed, single)
+    assert narrowed.phases == 1 and reported_box(narrowed, raw, fixed, single) is raw
+    assert reported_box(raw, raw, fixed, single) is raw
+    assert reported_box(narrowed, None, fixed, single) is narrowed
+    # Without a single-phase vehicle or with phase switching nothing is narrowed or restored.
+    one_phase = box(phases=1)
+    assert reported_box(one_phase, raw, fixed, {}) is one_phase
+    assert reported_box(one_phase, raw, SimpleNamespace(features=SWITCHING), single) is one_phase
+    # A different reading, e.g. after a real phase change of the wallbox, is never mixed in.
+    assert reported_box(replace(narrowed, watts=100), raw, fixed, single).phases == 1
