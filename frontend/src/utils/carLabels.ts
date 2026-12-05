@@ -5,7 +5,7 @@ import type { StateLabels } from '@/utils/modes'
 import type { ChargeCost, ChargeGoal, ChargePlan, ChargeSegment, ChargeState, SegmentKind, VehicleData, VehicleLive } from '@/types/car'
 
 /** Colour token per segment kind (CSS variables of the panel). */
-export const SEGMENT_COLORS: Readonly<Record<SegmentKind, string>> = { pv: 'solar', grid: 'grid', pause: 'edge', ready: 'car' }
+export const SEGMENT_COLORS: Readonly<Record<SegmentKind, string>> = { pv: 'solar', battery: 'battery', grid: 'grid', pause: 'edge', ready: 'car' }
 
 /** Plan states that replace the normal plan tag with a notice: tone and severity label. */
 const ALERTS: Partial<Record<ChargeState, readonly [string, string]>> = {
@@ -105,6 +105,7 @@ export function createLabels(host: Host, format: Format, states: StateLabels) {
       if (!plan.segments?.length) return t('car.summary_no_plan')
       const parts: string[] = []
       if (plan.pv_kwh >= 0.05) parts.push(t('car.summary_pv', { kwh: format.kwh(plan.pv_kwh), time: format.whenDated(plan.pv_until) }))
+      if ((plan.battery_kwh ?? 0) >= 0.05) parts.push(t('car.summary_battery', { kwh: format.kwh(plan.battery_kwh ?? 0) }))
       if (plan.grid_kwh >= 0.05)
         parts.push(t('car.summary_grid', { kwh: format.kwh(plan.grid_kwh), time: format.whenDated(plan.grid_from), price: format.price(plan.grid_price_ct) }))
       const text = [
@@ -164,7 +165,7 @@ export function createLabels(host: Host, format: Format, states: StateLabels) {
       if (segment.kwh >= 0.05) {
         parts.push(chargePower(segment))
         parts.push(t('car.seg_energy', { kwh: format.kwh(segment.kwh), from: soc(segment.soc_start), to: soc(segment.soc_end) }))
-        parts.push(segment.kind === 'pv' && isNumber(segment.value_ct) ? t('car.seg_valued', { price: format.price(segment.value_ct) }) : format.price(segment.price_ct))
+        parts.push((segment.kind === 'pv' || segment.kind === 'battery') && isNumber(segment.value_ct) ? t('car.seg_valued', { price: format.price(segment.value_ct) }) : format.price(segment.price_ct))
       } else if (segment.kind === 'pause' && isNumber(segment.price_ct)) parts.push(t('car.row_pause_price', { price: format.price(segment.price_ct) }))
       return parts.filter(Boolean).join(' · ')
     },
@@ -173,8 +174,8 @@ export function createLabels(host: Host, format: Format, states: StateLabels) {
       const charge = () => t('car.row_charge', { kwh: format.kwh(segment.kwh), soc: soc(segment.soc_end) })
       const euro = isNumber(segment.cost_eur) ? format.euro(segment.cost_eur) : ''
       let title: string, detail: string[], stamp = format.whenDated(segment.start)
-      if (segment.kind === 'pv') {
-        title = t('car.row_pv')
+      if (segment.kind === 'pv' || segment.kind === 'battery') {
+        title = t(`car.row_${segment.kind}`)
         stamp = t('car.row_until', { time: format.whenDated(segment.end) })
         detail = [charge(), euro]
       } else if (segment.kind === 'grid') {

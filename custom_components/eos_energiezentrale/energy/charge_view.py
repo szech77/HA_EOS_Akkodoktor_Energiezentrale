@@ -51,7 +51,7 @@ def _absorb_short(segments):
         before, item, after = merged[index - 1], merged[index], merged[index + 1]
         if before['kind'] == after['kind'] and (item['end'] - item['start']).total_seconds() < MIN_SEGMENT_S:
             for part in (item, after):
-                for key in ('kwh', 'grid_kwh', 'pv_kwh', 'cost_eur', 'energy_h', 'price_sum', 'price_h'):
+                for key in ('kwh', 'grid_kwh', 'pv_kwh', 'battery_kwh', 'cost_eur', 'energy_h', 'price_sum', 'price_h'):
                     before[key] += part[key]
                 before['priced'] = before['priced'] and part['priced']
             before['end'], before['soc_end'] = after['end'], after['soc_end']
@@ -75,6 +75,33 @@ def _state(data, connected, soc, target, has_plan):
     return 'active' if has_plan else 'no_plan'
 
 
+def _surplus_kwh(row, hours):
+    """Forecast PV surplus over the house load in a row; None when the row has no PV forecast."""
+    solar = number(row.get('solar'))
+    if solar is None:
+        return None
+    return max(0., solar - max(0., number(row.get('house_total')) or 0.)) * hours / 1000
+
+
+def _sources(row, kwh, hours):
+    """Split a planned charge into grid, PV surplus and house battery and name its kind.
+
+    The grid share comes from the forecast grid exchange and PV only covers the forecast
+    surplus over the house load. What neither covers is drawn from the house battery, e.g. an
+    evening charge planned without PV. A row without a PV forecast keeps the remainder as PV.
+    """
+    from_grid = min(kwh, max(0., number(row.get('grid')) or 0.) * hours / 1000)
+    rest = kwh - from_grid
+    surplus = _surplus_kwh(row, hours)
+    from_pv = rest if surplus is None else min(rest, surplus)
+    from_battery = rest - from_pv
+    if from_grid > kwh * GRID_SHARE:
+        kind = 'grid'
+    else:
+        kind = 'battery' if from_battery > from_pv else 'pv'
+    return from_grid, from_pv, from_battery, kind
+
+
 def _immediate(rows, now, need_kwh, maximum_w, pv_price, efficiency):
     """Estimated cost of charging the remaining energy at full power from now on."""
     if need_kwh is None or not maximum_w or need_kwh <= 0:
@@ -84,7 +111,7 @@ def _immediate(rows, now, need_kwh, maximum_w, pv_price, efficiency):
     for begin, end, hours, row in rows:
         price = number(row.get('price'))
         energy = min(left, maximum_w * hours / 1000)
-        surplus = max(0., (number(row.get('solar')) or 0.) - max(0., number(row.get('house_total')) or 0.)) * hours / 1000
+        surplus = _surplus_kwh(row, hours) or 0.
         from_pv = min(energy, surplus)
         from_grid = energy - from_pv
         if price is None:
@@ -113,7 +140,8 @@ def charge_plan(data, now, pv_price_ct=None):
     maximum_w = number(limits.get('maximum_w'))
     source = data.get('vehicle_forecast_source')
     rows = _rows(data.get('forecast'), now, end)
-    # Own PV is valued with the lost feed-in tariff; without a tariff it counts as free.
+    # Own PV, also stored in the house battery, is valued with the lost feed-in tariff;
+    # without a tariff it counts as free.
     pv_price = pv_price_ct if pv_price_ct is not None else 0.
     has_plan = source == 'eos' and any(number(row.get('car')) is not None for *_, row in rows)
     connected = live.get('car_connected')
@@ -122,7 +150,7 @@ def charge_plan(data, now, pv_price_ct=None):
               'end':end.isoformat(), 'generated_at':data.get('plan_generated_at'),
               'remaining_kwh':max(0., (target - soc) * capacity / 100000) if None not in (soc, target, capacity) else None,
               'segments':[], 'curve':[], 'reached_at':None, 'buffer_s':None,
-              'pv_kwh':0., 'grid_kwh':0., 'pv_until':None, 'grid_from':None, 'grid_price_ct':None,
+              'pv_kwh':0., 'grid_kwh':0., 'battery_kwh':0., 'pv_until':None, 'grid_from':None, 'grid_price_ct':None,
               'pv_price_ct':pv_price_ct, 'plan_cost':None, 'immediate_cost':None}
     if soc is not None:
         result['curve'].append({'time':now.isoformat(), 'soc':soc})
@@ -145,19 +173,18 @@ def charge_plan(data, now, pv_price_ct=None):
         row_soc = number(row.get('car_soc'))
         level = row_soc if row_soc is not None else level
         if power >= CHARGING_W:
-            from_grid = min(kwh, max(0., number(row.get('grid')) or 0.) * hours / 1000)
-            kind = 'grid' if from_grid > kwh * GRID_SHARE else 'pv'
+            from_grid, from_pv, from_battery, kind = _sources(row, kwh, hours)
         else:
-            kwh = from_grid = 0.
+            kwh = from_grid = from_pv = from_battery = 0.
             kind = 'ready' if level is not None and target is not None and level >= target - SOC_TOLERANCE else 'pause'
         price = number(row.get('price'))
-        from_pv = kwh - from_grid
+        own = from_pv + from_battery
         row_cost = None
         if kwh:
             if price is None and from_grid:
                 priced = False
             else:
-                row_cost = from_grid * (price or 0) / 100 + from_pv * pv_price / 100
+                row_cost = from_grid * (price or 0) / 100 + own * pv_price / 100
                 cost += row_cost
             if from_grid and price is not None:
                 grid_cost += from_grid * price / 100
@@ -165,7 +192,7 @@ def charge_plan(data, now, pv_price_ct=None):
         if segments and segments[-1]['kind'] == kind:
             segment = segments[-1]
         else:
-            segment = {'start':begin, 'kind':kind, 'kwh':0., 'grid_kwh':0., 'pv_kwh':0., 'cost_eur':0.,
+            segment = {'start':begin, 'kind':kind, 'kwh':0., 'grid_kwh':0., 'pv_kwh':0., 'battery_kwh':0., 'cost_eur':0.,
                        'priced':True, 'energy_h':0., 'soc_start':segments[-1]['soc_end'] if segments else soc if soc is not None else level,
                        'price_sum':0., 'price_h':0.}
             segments.append(segment)
@@ -173,6 +200,7 @@ def charge_plan(data, now, pv_price_ct=None):
         segment['kwh'] += kwh
         segment['grid_kwh'] += from_grid
         segment['pv_kwh'] += from_pv
+        segment['battery_kwh'] += from_battery
         if kwh:
             segment['energy_h'] += hours
             if row_cost is None:
@@ -189,7 +217,7 @@ def charge_plan(data, now, pv_price_ct=None):
         segment['power_w'] = segment['kwh'] * 1000 / segment['energy_h'] if segment['energy_h'] else 0.
         segment['phases'] = _phases(segment['power_w'], limits) if segment['kwh'] else None
         segment['price_ct'] = segment['price_sum'] / segment['price_h'] if segment['price_h'] else None
-        if segment['kind'] == 'pv' and pv_price_ct is not None:
+        if segment['kind'] in ('pv', 'battery') and pv_price_ct is not None:
             segment['value_ct'] = pv_price_ct
         if not segment['priced'] or not segment['kwh']:
             segment['cost_eur'] = None
@@ -197,15 +225,16 @@ def charge_plan(data, now, pv_price_ct=None):
             del segment[key]
         segment['start'], segment['end'] = segment['start'].isoformat(), segment['end'].isoformat()
     result['segments'] = segments
-    charging = [item for item in segments if item['kind'] in ('pv', 'grid')]
     result['pv_kwh'] = sum(item['pv_kwh'] for item in segments)
     result['grid_kwh'] = sum(item['grid_kwh'] for item in segments)
+    result['battery_kwh'] = sum(item['battery_kwh'] for item in segments)
+    charging = [item for item in segments if item['kind'] in ('pv', 'grid')]
     pv = [item for item in charging if item['kind'] == 'pv']
     grid = [item for item in charging if item['kind'] == 'grid']
     result['pv_until'] = pv[-1]['end'] if pv else None
     result['grid_from'] = grid[0]['start'] if grid else None
     result['grid_price_ct'] = grid_cost / grid_priced * 100 if grid_priced else None
-    kwh = result['pv_kwh'] + result['grid_kwh']
+    kwh = result['pv_kwh'] + result['grid_kwh'] + result['battery_kwh']
     if kwh and priced:
         result['plan_cost'] = {'eur':cost, 'kwh':kwh, 'price_ct':cost / kwh * 100, 'reached_at':result['reached_at']}
     need = result['remaining_kwh']

@@ -3,7 +3,7 @@ import type { BackendRequest, PanelSnapshot } from '@/types/host'
 import { flush, testContext, type TestContext } from '@/test/host'
 import { mountDevice } from '@/test/mount'
 import type { VehicleData } from '@/types/car'
-import { chargePlan, fleet, NOW, vehicle } from '@/test/fixtures/car'
+import { batteryForecast, chargePlan, fleet, NOW, vehicle } from '@/test/fixtures/car'
 
 let root: HTMLElement
 
@@ -115,6 +115,19 @@ describe('a vehicle page', () => {
     expect(boxes).toEqual([[true, 'EOS-Plan', '4,29 €'], [false, 'Sofort laden', '≈ 5,55 €']])
     expect(text('#car-plan .footnote')).toContain('Einspeisevergütung von 8 ct/kWh')
     expect($('#car-plan')?.classList.contains('overridden')).toBe(false)
+  })
+
+  it('shows a planned charge from the house battery without PV as house battery, not as PV surplus', async () => {
+    const { text } = open('car/id4', fleet({ charge_plan: chargePlan({ forecast: batteryForecast, charge_target_soc: 54 }) }))
+    await flush()
+    const segments = [...root.querySelectorAll<HTMLButtonElement>('.charge-track .mode-segment')]
+    expect(segments[0]?.style.getPropertyValue('--mode')).toBe('var(--battery)')
+    expect(text('#car-plan .list')).toContain('Lädt aus dem Hausspeicher')
+    expect(text('#car-plan')).not.toContain('PV-Überschuss')
+    expect(text('#car-goal')).toContain('7,4 kWh aus dem Hausspeicher')
+    segments[0]?.click()
+    await flush()
+    expect(text('#car-plan .mode-detail')).toMatch(/^15:00–17:00 · Hausspeicher · /)
   })
 
   it('explains a tapped segment of the plan', async () => {

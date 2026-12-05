@@ -105,3 +105,36 @@ def test_short_segment_between_two_pauses_joins_them_without_losing_energy():
     assert pause['start'] == (NOW + timedelta(hours=1)).isoformat() and pause['end'] == (NOW + timedelta(hours=4)).isoformat()
     assert pause['pv_kwh'] == pytest.approx(3.7 / 30)
     assert plan['pv_kwh'] == pytest.approx(3.7 + 3.7 / 30) and plan['pv_until'] == (NOW + timedelta(hours=1)).isoformat()
+
+
+def test_an_evening_charge_from_the_house_battery_is_not_shown_as_pv_surplus():
+    # No PV and no grid draw: EOS plans to charge the car from the house battery.
+    rows = [row(0, 3700, 40, solar=0), row(1, 3700, 47.4, solar=300, house=500),
+            row(2, 0, 54.8, length=6)]
+    plan = charge_plan(data(rows), NOW, pv_price_ct=8.)
+    assert [item['kind'] for item in plan['segments']] == ['battery', 'pause']
+    battery = plan['segments'][0]
+    assert battery['battery_kwh'] == pytest.approx(7.4) and battery['pv_kwh'] == 0 and battery['grid_kwh'] == 0
+    assert plan['pv_kwh'] == 0 and plan['pv_until'] is None and plan['battery_kwh'] == pytest.approx(7.4)
+    # Stored energy is valued like own PV, so the plan cost does not change.
+    assert battery['value_ct'] == 8. and plan['plan_cost']['eur'] == pytest.approx(7.4 * .08)
+
+
+def test_a_charge_names_the_source_that_covers_most_of_it():
+    # 3.7 kWh: 1 kWh from the grid, 1.5 kWh PV surplus, 1.2 kWh from the house battery.
+    mostly_pv = row(0, 3700, 40, grid=1000, solar=2000, house=500)
+    mostly_battery = row(1, 3700, 47.4, grid=1000, solar=1500, house=500)
+    plan = charge_plan(data([mostly_pv, mostly_battery, row(2, 0, 54.8, length=6)]), NOW, pv_price_ct=8.)
+    assert [item['kind'] for item in plan['segments']] == ['pv', 'battery', 'pause']
+    pv, battery, _ = plan['segments']
+    assert (pv['grid_kwh'], pv['pv_kwh'], pv['battery_kwh']) == pytest.approx((1, 1.5, 1.2))
+    assert (battery['grid_kwh'], battery['pv_kwh'], battery['battery_kwh']) == pytest.approx((1, 1, 1.7))
+    assert plan['plan_cost']['eur'] == pytest.approx(2 * .30 + 5.4 * .08)
+
+
+def test_a_forecast_without_pv_values_keeps_the_rest_of_a_charge_as_pv():
+    rows = [row(0, 3700, 40), row(1, 0, 47.4, length=7)]
+    del rows[0]['solar']
+    plan = charge_plan(data(rows), NOW, pv_price_ct=8.)
+    assert [item['kind'] for item in plan['segments']] == ['pv', 'pause']
+    assert plan['pv_kwh'] == pytest.approx(3.7) and plan['battery_kwh'] == 0

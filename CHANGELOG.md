@@ -11,8 +11,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- Einphasiges Fahrzeug (`Ladephasen des Fahrzeugs` = 1) an einer Wallbox ohne Phasenumschaltung: Meldete die Wallbox selbst drei Phasen, etwa ein go-e Charger, während das Auto nach einer Pause keinen Strom zog, lehnte das Plugin jeden Ladebefehl als „nicht bereit“ ab. Der go-e wurde dabei sogar gestoppt, und die Ladung startete nach einer Pause nicht wieder. Die Regelung rechnet weiterhin mit der einen genutzten Phase, prüft den Ladebefehl im Plugin aber gegen die von der Wallbox gemeldeten Phasen. Eine echte Phasenänderung der Wallbox zwischen Messung und Befehl wird weiterhin abgelehnt. Betrifft auch NRGkick ohne Phasenumschaltung.
-- Dokumentation: PLUGINS.md zeigt den Teststand aller Plugins in einer Übersicht (Emulator, Praxistest, an echter Hardware bestätigt). Fronius GEN24 direct Modbus TCP, NRGkick Gen2 local JSON API und Victron GX direct Modbus TCP sind als an echter Hardware bestätigt vermerkt. Laufende Praxistests, auch einer Anlage mit mehreren Speichern, Wallboxen und Fahrzeugen, sind aufgeführt.
+- Fahrzeug-Ladeplan: Ein geplanter Ladeabschnitt ohne nennenswerten Netzbezug wurde immer als „PV-Überschuss“ angezeigt, auch wenn EOS das Auto ohne PV, etwa am Abend, aus dem Hausspeicher laden wollte. Das Backend teilt jeden Abschnitt jetzt in Netz, prognostizierten PV-Überschuss über dem Hausverbrauch und Hausspeicher auf. Abschnitte mit überwiegendem Speicheranteil heißen im Zeitstrahl, in der Liste und in der Zusammenfassung „Hausspeicher“. Auch die PV-Seite meldet „lädt mit PV-Überschuss“ nur noch für den prognostizierten PV-Anteil. Die Kostenbewertung bleibt unverändert: Speicherstrom wird wie PV-Strom mit der Einspeisevergütung bewertet. Nur die Anzeige ändert sich, die Regelung nicht.
 
 ### Breaking Changes
 
