@@ -62,12 +62,17 @@ die eingeklappten Ladegrenzen wirken sofort und melden „Gespeichert“.
 
 Der **EOS-Ladeplan** bis zur Abfahrt (ohne Abfahrt: 24 Stunden) zeigt die
 Ladestandskurve mit Zielzeitpunkt, einen antippbaren Zeitstrahl mit den Abschnitten
-PV-Überschuss, Pause, Netzladen und Ziel erreicht sowie eine Liste mit Leistung,
+PV-Überschuss, Hausspeicher, Pause, Netzladen und Ziel erreicht sowie eine Liste mit Leistung,
 Phasen, Energie, Preis und Kosten je Abschnitt. Darunter vergleicht er die Kosten
 des Plans mit sofortigem Laden bei voller Leistung (≈, mit dem PV-Anteil aus der
-Prognose). Netzstrom wird mit dem Preis des jeweiligen Intervalls, PV-Strom mit der
-Einspeisevergütung bewertet. Das Backend leitet die Abschnitte aus der EOS-Prognose
-ab; ein Intervall gilt als Netzladen, wenn mehr als die Hälfte aus dem Netz kommt.
+Prognose). Netzstrom wird mit dem Preis des jeweiligen Intervalls, PV-Strom und
+Strom aus dem Hausspeicher mit der Einspeisevergütung bewertet. Das Backend leitet
+die Abschnitte aus der EOS-Prognose ab; ein Intervall gilt als Netzladen, wenn mehr
+als die Hälfte aus dem Netz kommt. Den Rest deckt der prognostizierte PV-Überschuss
+über dem Hausverbrauch, was darüber hinausgeht, kommt aus dem Hausspeicher. Das
+Intervall heißt nach der größeren dieser beiden Quellen. Plant EOS etwa am Abend
+ohne PV, das Auto aus dem Hausspeicher zu laden, erscheint der Abschnitt als
+Hausspeicher und nicht als PV-Überschuss.
 Ist Schnellladen an, ist der Plan „überstimmt“; meldet die Wallbox einen Fehler,
 ist er „ausgesetzt“; im Lesemodus dient er „nur zur Anzeige“. Ohne EOS-Kurve für
 das Fahrzeug gibt es keine Abschnitte und keinen Kostenvergleich.

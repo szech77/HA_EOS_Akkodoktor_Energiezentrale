@@ -5,7 +5,7 @@
 import type { PanelSnapshot } from '@/types/host'
 
 export type ChargeState = 'disconnected' | 'read_only' | 'suspended' | 'overridden' | 'reached' | 'active' | 'no_plan'
-export type SegmentKind = 'pv' | 'grid' | 'pause' | 'ready'
+export type SegmentKind = 'pv' | 'battery' | 'grid' | 'pause' | 'ready'
 
 export interface ChargeSegment {
   readonly start: string
@@ -15,7 +15,7 @@ export interface ChargeSegment {
   readonly power_w: number
   readonly phases?: number | null
   readonly price_ct?: number | null
-  /** Feed-in tariff a PV segment is valued with. */
+  /** Feed-in tariff a PV or house-battery segment is valued with. */
   readonly value_ct?: number | null
   readonly cost_eur?: number | null
   readonly soc_start?: number | null
@@ -42,6 +42,8 @@ export interface ChargePlan {
   readonly buffer_s?: number | null
   readonly pv_kwh: number
   readonly grid_kwh: number
+  /** Energy EOS plans to draw from the house battery. */
+  readonly battery_kwh?: number
   readonly pv_until?: string | null
   readonly grid_from?: string | null
   readonly grid_price_ct?: number | null
