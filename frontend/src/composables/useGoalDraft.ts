@@ -12,6 +12,7 @@ export interface GoalDraft {
   departure_time: string
   weekdays: number[]
   holidays: boolean
+  late: boolean
   open: boolean
 }
 
@@ -27,6 +28,7 @@ const draftOf = (goal: ChargeGoal, open = false): GoalDraft => ({
   departure_time: goal.departure_time ?? '07:30',
   weekdays: [...(goal.weekdays ?? [])],
   holidays: Boolean(goal.holidays),
+  late: Boolean(goal.late),
   open,
 })
 
@@ -39,6 +41,7 @@ export const goalValues = (draft: GoalDraft) => ({
   departure_local: draft.departure_local,
   departure_time: draft.departure_time,
   holidays: draft.holidays,
+  late: draft.late,
   weekdays: [...draft.weekdays].sort((a, b) => a - b),
 })
 
@@ -91,6 +94,7 @@ export function useGoalDraft(host: Host, vehicle: ComputedRef<VehicleData | null
         departure_time: '07:30',
         weekdays: [0, 1, 2, 3, 4],
         holidays: false,
+        late: false,
         open: true,
       })
     },

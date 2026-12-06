@@ -64,6 +64,8 @@ export interface ChargeGoal {
   readonly departure_time?: string | null
   readonly weekdays?: readonly number[]
   readonly holidays?: boolean
+  /** Charge as late as possible before the departure. */
+  readonly late?: boolean
   /** Undefined for a goal the backend has not seen yet. */
   readonly next_departure?: string | null | undefined
   readonly selected?: boolean
@@ -82,6 +84,8 @@ export interface VehicleLive {
   readonly car_range_source?: string | null
   readonly car_range_per_soc?: number | null
   readonly departure?: string | null
+  /** Charging as late as possible for a goal marked "late": held back until the latest start. */
+  readonly late_charging?: { readonly state: 'off' | 'hold' | 'charge'; readonly latest_start?: string | null } | null
 }
 
 export interface VehicleSettings {

@@ -29,16 +29,17 @@ def validate_plans(rows):
     if not isinstance(rows, list) or len(rows) > 32:
         raise invalid()
     result, identities = [], set()
-    allowed = {'id', 'active', 'schedule', 'target_soc', 'departure', 'departure_time', 'weekdays', 'holidays'}
+    allowed = {'id', 'active', 'schedule', 'target_soc', 'departure', 'departure_time', 'weekdays', 'holidays', 'late'}
     for row in rows:
         if not isinstance(row, dict) or row.keys() - allowed:
             raise invalid()
         value = {'active': True, 'schedule': 'once', 'target_soc': 80, 'departure': '',
-                 'departure_time': '07:30', 'weekdays': [], 'holidays': False, **row}
+                 'departure_time': '07:30', 'weekdays': [], 'holidays': False, 'late': False, **row}
         identity = value.get('id')
         if (not isinstance(identity, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', identity)
                 or identity in identities or type(value['active']) is not bool
-                or type(value['holidays']) is not bool or value['schedule'] not in ('once', 'weekly')
+                or type(value['holidays']) is not bool or type(value['late']) is not bool
+                or value['schedule'] not in ('once', 'weekly')
                 or type(value['target_soc']) is not int or not 1 <= value['target_soc'] <= 100
                 or not isinstance(value['departure_time'], str)
                 or not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', value['departure_time'])
@@ -97,13 +98,24 @@ def occurrence(row, settings, now, zone):
     return None
 
 
-def selected_goal(settings, now, zone):
-    candidates = [(date, -row['target_soc'], row['id']) for row in plans(settings)
+def _selected_row(settings, now, zone):
+    candidates = [(date, -row['target_soc'], row['id'], row) for row in plans(settings)
                   if (date := occurrence(row, settings, now, zone)) is not None]
     if not candidates:
-        return None
-    date, negative_target, _ = min(candidates)
-    return -negative_target, date
+        return None, None
+    date, _, _, row = min(candidates, key=lambda item: item[:3])
+    return row, date
+
+
+def selected_goal(settings, now, zone):
+    row, date = _selected_row(settings, now, zone)
+    return (row['target_soc'], date) if row else None
+
+
+def selected_late(settings, now, zone):
+    """Whether the selected goal charges as late as possible."""
+    row, _ = _selected_row(settings, now, zone)
+    return bool(row and row.get('late'))
 
 
 def plan_view(settings, now, zone):
