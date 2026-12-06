@@ -1500,6 +1500,34 @@
           "name": "Vorzeichen des Netzzählers umkehren"
         }
       }
+    },
+    "plugin_wallbox_switched_socket": {
+      "fields": {
+        "switch": {
+          "name": "Schalter der Steckdose"
+        },
+        "power": {
+          "name": "Ladeleistung"
+        },
+        "current": {
+          "name": "Fester Ladestrom am Ladegerät (A)"
+        },
+        "phases": {
+          "name": "Vom Ladegerät genutzte Phasen"
+        },
+        "plugged": {
+          "name": "Stecker verbunden (optional)"
+        },
+        "soc": {
+          "name": "Fahrzeug-SoC (%) (optional)"
+        }
+      }
+    },
+    "plugin_wallbox_switched_socket_phases": {
+      "options": {
+        "1": "Einphasig",
+        "3": "Dreiphasig"
+      }
     }
   },
   "exceptions": {

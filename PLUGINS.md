@@ -21,6 +21,7 @@ wird die Tabelle angepasst.
 | Fronius GEN24 / BYD | `fronius` | Simulierte Entitäten | Kein Hardwaretest dokumentiert |
 | NRGkick | `nrgkick` | Simulierte Entitäten | Kein Hardwaretest dokumentiert |
 | Generischer HA-Speicher / -Wechselrichter / -Wallbox | `generic` | Simulierte Entitäten | Verhalten hängt von den zugeordneten HA-Entitäten ab |
+| Schaltbare Steckdose (Ein/Aus, fester Ladestrom) | `switched_socket` | Simulierte Entitäten | Vorgesehen für ein mobiles Ladegerät an einer schaltbaren Steckdose, etwa Juice Booster an Sonoff POWR320D; Hardwaretest steht aus |
 
 Die PV-Varianten (nur lesend) von Fronius, Deye und Huawei teilen Verbindung und
 Messwerte mit dem jeweiligen Speicher-Plugin und haben denselben Teststand.
@@ -1016,6 +1017,37 @@ Beispiel für eine Wallbox mit fester Phasenanzahl:
   "phase_switching": false
 }
 ```
+
+## Schaltbare Steckdose (Ein/Aus, fester Ladestrom)
+
+Für ein mobiles Ladegerät an einer schaltbaren Steckdose, etwa einen Juice Booster an
+einer CEE-Steckdose hinter einem schaltbaren Hutschienenmodul (z. B. Sonoff POWR320D).
+Das Ladegerät lädt immer mit dem am Gerät eingestellten Strom; die Energiezentrale
+schaltet nur die Steckdose ein oder aus.
+
+| Feld | Bedeutung |
+| --- | --- |
+| Schalter der Steckdose | `switch` oder `input_boolean`; jeder Schaltbefehl wird bestätigt. |
+| Ladeleistung | Leistungssensor der Steckdose (`W` oder `kW`). |
+| Fester Ladestrom am Ladegerät | Am Ladegerät eingestellter Strom, 6 bis 32 A. |
+| Vom Ladegerät genutzte Phasen | Einphasig oder dreiphasig; keine Phasenumschaltung. |
+| Stecker verbunden (optional) | `binary_sensor` oder `input_boolean`, z. B. aus der Fahrzeugintegration. |
+| Fahrzeug-SoC (optional) | SoC in `%`, z. B. aus der Fahrzeugintegration; nur bei verbundenem Fahrzeug verwendet. |
+
+Regelung: Die Steckdose wird nur eingeschaltet, wenn die volle Leistung (Strom × Phasen ×
+230 V) gewünscht und möglich ist, sonst ausgeschaltet. PV-Überschussladen startet erst,
+wenn der Überschuss die volle Leistung deckt, nach der üblichen PV-Wartezeit; geplantes
+Netzladen aus dem EOS-Plan schaltet ab der Hälfte der vollen Leistung ein. Die
+Netzbezugsgrenze muss die volle Leistung zulassen. Ist der Maximalstrom der Einrichtung
+kleiner als der feste Ladestrom, bleibt die Steckdose aus, weil das Ladegerät die Grenze
+nicht einhalten kann.
+
+Ohne Stecker-Sensor kann eine ausgeschaltete Steckdose nicht erkennen, ob ein Fahrzeug
+angeschlossen ist; das Plugin meldet das Fahrzeug dann als verbunden. Fließt nach dem
+Einschalten keine Leistung (Fahrzeug voll oder nicht angeschlossen), erkennt das die
+Leerlauferkennung der Regelung. Für Ladeziele und „Spät laden“ wird ein Fahrzeug-SoC
+benötigt, etwa aus der Fahrzeugintegration. In der EOS-Konfiguration sollte die maximale
+Ladeleistung des Fahrzeugs der festen Leistung entsprechen.
 
 ## Generischer HA-Speicher / Wechselrichter
 

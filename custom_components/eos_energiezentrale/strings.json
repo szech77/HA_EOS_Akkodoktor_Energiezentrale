@@ -1500,6 +1500,34 @@
           "name": "Invert grid meter sign"
         }
       }
+    },
+    "plugin_wallbox_switched_socket": {
+      "fields": {
+        "switch": {
+          "name": "Socket switch"
+        },
+        "power": {
+          "name": "Charging power"
+        },
+        "current": {
+          "name": "Fixed charging current set on the charger (A)"
+        },
+        "phases": {
+          "name": "Phases the charger uses"
+        },
+        "plugged": {
+          "name": "Plug connected (optional)"
+        },
+        "soc": {
+          "name": "Vehicle SoC (%) (optional)"
+        }
+      }
+    },
+    "plugin_wallbox_switched_socket_phases": {
+      "options": {
+        "1": "Single phase",
+        "3": "Three phases"
+      }
     }
   },
   "exceptions": {

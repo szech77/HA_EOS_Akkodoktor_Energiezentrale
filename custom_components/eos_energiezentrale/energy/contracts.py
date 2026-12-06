@@ -40,6 +40,8 @@ class BatteryFeatures:
 class WallboxFeatures:
     phase_switching: bool = True
     optional_connection: bool = False
+    # Only on or off at the charger's own current (e.g. a switched socket); see controller.
+    fixed_current: bool = False
 
 
 @dataclass(frozen=True)
