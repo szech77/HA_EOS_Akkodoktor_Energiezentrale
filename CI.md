@@ -6,11 +6,11 @@
 Verpflichtender Sammelstatus: **Required checks**. Er hängt ab von:
 
 - Job „Tests Home Assistant 2026.12“: fachliche Tests und HA-Schnittstellentests mit
-  Python 3.14 / HA 2026.12.0, parallel über pytest-xdist (`-n auto`), mit pip-Cache,
-  sowie die Tests der authentifizierten Panel-Kommunikation (`node --test`), die das
-  Python-Backend aufrufen.
-- Job „Panel and frontend“, parallel zu den Python-Tests: JavaScript-Syntax und das
-  Frontend unter `frontend/`:
+  Python 3.14 / HA 2026.12.0, parallel über pytest-xdist (`-n auto`), mit pip-Cache.
+- Job „Panel and frontend“, parallel zu den Python-Tests: JavaScript-Syntax, Tests der
+  authentifizierten Panel-Kommunikation und das Frontend unter `frontend/`. Panel- und
+  Komponententests nutzen den echten Python-Backend-Vertrag (`tests/backend.cjs`); der
+  Job installiert dafür `requirements-test.txt` mit pip-Cache. Frontend:
   `npm ci --ignore-scripts`, Typprüfung (`vue-tsc`), Komponententests (Vitest) und
   Build des Vue-Bundles; `npm audit --audit-level=moderate` im Sicherheitsjob.
 - Bandit, Semgrep CE für Python/JavaScript (Regeltests und Scan), pip-audit für
