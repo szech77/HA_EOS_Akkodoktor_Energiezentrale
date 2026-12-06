@@ -27,8 +27,9 @@ def states(switch='off', watts=0, plugged=None, soc=None, when=NOW):
 
 
 def socket(**params):
+    # Through the registry factory, so the wallbox contract (entity mapping, features) is checked.
     ha = Mock()
-    return SwitchedSocket(ha, {**PARAMS, **params}), ha
+    return WALLBOX_DRIVERS['switched_socket'](ha, {**PARAMS, **params}), ha
 
 
 def test_the_plugin_is_offered_and_checks_its_fixed_current():
