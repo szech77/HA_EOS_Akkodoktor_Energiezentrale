@@ -162,7 +162,8 @@ def test_cleanup_workflow_checks_new_head_without_approving_a_release():
     workflow = yaml.safe_load((Path(__file__).resolve().parents[1]/'.github/workflows/ci.yml').read_text())
     jobs = workflow['jobs']
     cleanup = jobs['clean_changelog']
-    assert set(cleanup['needs']) == {'tests', 'security', 'integration'}
+    assert set(cleanup['needs']) == {'tests', 'frontend', 'security', 'integration'}
+    assert all(f"needs.{key}.result == 'success'" in cleanup['if'] for key in cleanup['needs'])
     assert cleanup['permissions'] == {'contents':'write', 'actions':'write'}
     assert "github.event_name == 'push'" in cleanup['if']
     assert "github.repository == 'szech77/HA_EOS_Akkodoktor_Energiezentrale'" in cleanup['if']

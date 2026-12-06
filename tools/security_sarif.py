@@ -1,5 +1,7 @@
 """Convert scanner JSON to location-aware SARIF without source/secret snippets."""
 import argparse
+from copy import deepcopy
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -44,10 +46,20 @@ def report(tool, category, findings, *, rule_details=None, version=None):
 
 
 def semgrep_catalog():
-    """Only repository-owned rule descriptions may reach uploaded reports."""
+    """Only repository-owned rule descriptions may reach uploaded reports.
+
+    The scanner validates every per-file run against the catalog; parsing the rule YAML once
+    per unchanged rule set keeps that linear. Callers get their own copy."""
+    paths = sorted(path for path in (ROOT/'.semgrep/rules').iterdir() if path.suffix in ('.yml','.yaml'))
+    signature = tuple((str(path), path.stat().st_mtime_ns, path.stat().st_size) for path in paths)
+    return deepcopy(_semgrep_catalog(signature))
+
+
+@lru_cache(maxsize=4)
+def _semgrep_catalog(signature):
     result = {}
-    for path in sorted(path for path in (ROOT/'.semgrep/rules').iterdir() if path.suffix in ('.yml','.yaml')):
-        for rule in yaml.safe_load(path.read_text(encoding='utf-8'))['rules']:
+    for name, _, _ in signature:
+        for rule in yaml.safe_load(Path(name).read_text(encoding='utf-8'))['rules']:
             key = identifier(rule['id'])
             meta = rule['metadata']
             score = str(meta['security-severity'])

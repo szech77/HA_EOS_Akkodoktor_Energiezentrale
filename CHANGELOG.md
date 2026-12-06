@@ -11,6 +11,24 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
+- Tests und CI: Einige Tests sprachen bisher über die Standard-EOS-Adresse `homeassistant.local:8503` einen im lokalen Netz erreichbaren EOS-Server an. Die Testumgebung lässt jetzt jede Namensauflösung außer `localhost` und Loopback scheitern. Die Python-Tests laufen in der CI parallel (`pytest-xdist` 3.8.0, neu in `requirements-dev.txt`) und mit pip-Cache. Panel- und Frontendprüfungen laufen in einem eigenen Job „Panel and frontend“ parallel dazu. Der Folgelauf nach der Changelog-Bereinigung übernimmt auch dessen Ergebnis. Lange Bestätigungswartezeiten in den Tests sind über Modulkonstanten verkürzt. Dafür nutzen go-e (HTTP-Timeout 3 s) und OCPP (Befehlstimeout 10 s) benannte Konstanten; die Werte bleiben gleich. Neue Tests decken die Ablehnungen der Plugin-Schnittstelle, ungültige Einstellungen und Abfahrtszeiten, beschädigte gespeicherte Einstellungen, ungültige Fahrzeuglisten, nicht bestätigte OCPP-Befehle, das Semgrep-Regelwerk und die Schutzprüfungen der Release-Pipeline ab. Ein doppelter NRGkick-Test ist zusammengeführt. Der Semgrep-Regelkatalog wird nur noch bei Änderung neu eingelesen.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 0.38.2 - 2026-12-06
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
 - Changelog: Der Quellbranch enthält wieder die vollständige nummerierte Release-Historie. Bisher stand sie nur im Changelog der Release-Tags; auf `main` endete sie bei 0.19.0. Die Bereinigung des Entwurfs (`tools/release.py clean-draft` lokal und der Bot-Commit der CI auf Arbeitsbranches) übernimmt jetzt zusätzlich die Historie aus dem letzten stabilen Release-Tag. Mit jedem Merge gelangt sie nach `main`. Der Folgelauf übernimmt die Prüfergebnisse des Elterncommits auch dann, wenn nur veröffentlichte Abschnitte vor der unveränderten Historie ergänzt wurden. Versionsplanung und Release-Notes sind unverändert.
 
 ### Breaking Changes

@@ -5,11 +5,12 @@
 
 Verpflichtender Sammelstatus: **Required checks**. Er hängt ab von:
 
-- Fachlichen Tests und HA-Schnittstellentests mit Python 3.14 / HA 2026.12.0.
-- JavaScript-Syntax und Tests der authentifizierten Panel-Kommunikation.
-- Frontend unter `frontend/`: `npm ci --ignore-scripts`, Typprüfung (`vue-tsc`),
-  Komponententests (Vitest) und Build des Vue-Bundles; `npm audit --audit-level=moderate`
-  im Sicherheitsjob.
+- Job „Tests Home Assistant 2026.12“: fachliche Tests und HA-Schnittstellentests mit
+  Python 3.14 / HA 2026.12.0, parallel über pytest-xdist (`-n auto`), mit pip-Cache.
+- Job „Panel and frontend“, parallel zu den Python-Tests: JavaScript-Syntax und Tests
+  der authentifizierten Panel-Kommunikation sowie das Frontend unter `frontend/`:
+  `npm ci --ignore-scripts`, Typprüfung (`vue-tsc`), Komponententests (Vitest) und
+  Build des Vue-Bundles; `npm audit --audit-level=moderate` im Sicherheitsjob.
 - Bandit, Semgrep CE für Python/JavaScript (Regeltests und Scan), pip-audit für
   Entwicklungs-/HA-Testabhängigkeiten und Trivy-Geheimnisscan.
 - Home-Assistant-hassfest und HACS-Validierung. Der Brands-Katalog ist für dieses
@@ -123,8 +124,9 @@ Commit genau einen Elterncommit hat, nur `CHANGELOG.md` ändert, darin ausschlie
 Stichpunkte unter `New Version` entfernt, den Kopf unverändert lässt und die bisherige
 Historie höchstens um davor eingefügte veröffentlichte Abschnitte ergänzt,
 und dass ein `push`- oder `workflow_dispatch`-Lauf dieses Workflows für den
-Elterncommit die Jobs „Tests Home Assistant 2026.12“ und „Home Assistant and HACS
-metadata“ erfolgreich abgeschlossen hat. Nur dann werden diese beiden Jobs
+Elterncommit die Jobs „Tests Home Assistant 2026.12“, „Panel and frontend“ und
+„Home Assistant and HACS metadata“ erfolgreich abgeschlossen hat. Nur dann werden
+diese drei Jobs
 übersprungen; die Sammelprüfung verlangt dann genau dieses Überspringen. Security
 (mit SARIF-Upload für den neuen HEAD) und Release-Metadaten laufen immer. Bei jeder
 Abweichung oder einem API-Fehler laufen alle Prüfungen vollständig.

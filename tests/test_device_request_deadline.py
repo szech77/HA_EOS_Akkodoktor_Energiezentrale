@@ -73,8 +73,12 @@ def charging_state():
     ('goe_http_v2', GoEAPIError, ('goe_http_v2.REQUEST_GRACE_S', .2),
      lambda driver: driver._status(timeout=.2), '/api/set?frc=1'),
 ])
-def test_trickled_response_is_bounded_and_a_stop_is_still_sent(plugin, error, setting, poll, stop_path):
+def test_trickled_response_is_bounded_and_a_stop_is_still_sent(plugin, error, setting, poll, stop_path, monkeypatch):
     name, value = setting
+    # The unconfirmed stop must fail; the real lengths of go-e's socket timeout (3 s) and
+    # confirmation period (4 s) do not matter.
+    monkeypatch.setattr('custom_components.eos_energiezentrale.energy.plugins.goe_http_v2.CONFIRM_S', .3)
+    monkeypatch.setattr('custom_components.eos_energiezentrale.energy.plugins.goe_http_v2.REQUEST_TIMEOUT_S', .2)
     with trickling_device() as (url, stop, paths), patch(
             f'custom_components.eos_energiezentrale.energy.plugins.{name}', value):
         driver = WALLBOX_DRIVERS[plugin](None, {'url': url})

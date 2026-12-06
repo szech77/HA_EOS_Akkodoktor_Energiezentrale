@@ -163,7 +163,7 @@ Bei Code-, Dependency- und Workflow-Änderungen die relevanten Prüfungen aus
 
 ```sh
 python -m pip install -r requirements-dev.txt -r requirements-test.txt
-python -m pytest -q --cov=custom_components.eos_energiezentrale --cov-branch --cov-report=term-missing
+python -m pytest -q -n auto --cov=custom_components.eos_energiezentrale --cov-branch --cov-report=term-missing
 node --check custom_components/eos_energiezentrale/energy/web/loader.js
 node --check custom_components/eos_energiezentrale/energy/web/panel.js
 node --test tests/*.test.cjs

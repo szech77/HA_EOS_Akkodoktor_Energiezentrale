@@ -46,7 +46,7 @@ jobs:
           COMMIT: ${{ github.sha }}
         run: >-
           python tools/release.py reuse-checks --repository "$REPOSITORY" --commit "$COMMIT"
-          --job "Tests Home Assistant 2026.12" --job "Home Assistant and HACS metadata"
+          --job "Tests Home Assistant 2026.12" --job "Panel and frontend" --job "Home Assistant and HACS metadata"
 
   tests:
     name: Tests Home Assistant 2026.12
@@ -61,15 +61,32 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
+          # Only downloaded wheels are cached; the pinned requirements are installed as before.
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-test.txt
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt -r requirements-test.txt
+      # Independent tests run on all runner cores; coverage is combined across the workers.
+      - name: Behavioral and native Home Assistant tests
+        run: python -m pytest -q -n auto --cov=custom_components.eos_energiezentrale --cov-branch --cov-report=term-missing
+
+  frontend:
+    name: Panel and frontend
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install test dependencies
-        run: python -m pip install -r requirements-dev.txt -r requirements-test.txt
-      - name: Behavioral and native Home Assistant tests
-        run: python -m pytest -q --cov=custom_components.eos_energiezentrale --cov-branch --cov-report=term-missing
       - name: Browser syntax and authenticated panel bridge
         run: |
           node --check custom_components/eos_energiezentrale/energy/web/loader.js
@@ -237,11 +254,12 @@ jobs:
 
   clean_changelog:
     name: Remove released entries from branch draft
-    needs: [tests, security, integration]
+    needs: [tests, frontend, security, integration]
     # The skipped reuse job is an ancestor; without a status function GitHub would skip
     # this job, so the results of its direct needs are checked explicitly.
     if: >-
-      !cancelled() && needs.tests.result == 'success' && needs.security.result == 'success' &&
+      !cancelled() && needs.tests.result == 'success' && needs.frontend.result == 'success' &&
+      needs.security.result == 'success' &&
       needs.integration.result == 'success' &&
       github.event_name == 'push' &&
       github.repository == 'szech77/HA_EOS_Akkodoktor_Energiezentrale' &&
@@ -271,7 +289,7 @@ jobs:
 
   required:
     name: Required checks
-    needs: [reuse, tests, security, integration, release_metadata, clean_changelog]
+    needs: [reuse, tests, frontend, security, integration, release_metadata, clean_changelog]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -279,6 +297,7 @@ jobs:
       - name: Require successful tests and validation
         env:
           TESTS: ${{ needs.tests.result }}
+          FRONTEND: ${{ needs.frontend.result }}
           SECURITY: ${{ needs.security.result }}
           INTEGRATION: ${{ needs.integration.result }}
           RELEASE: ${{ needs.release_metadata.result }}
@@ -300,9 +319,11 @@ jobs:
           if [ "$REUSED" = true ]; then
             # Verified draft-only cleanup: the parent's tests and integration checks apply.
             test "$TESTS" = skipped
+            test "$FRONTEND" = skipped
             test "$INTEGRATION" = skipped
           else
             test "$TESTS" = success
+            test "$FRONTEND" = success
             test "$INTEGRATION" = success
           fi
           test "$SECURITY" = success

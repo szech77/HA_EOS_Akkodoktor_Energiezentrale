@@ -9,7 +9,7 @@ from tools import release
 from test_release_builds import DRAFT, EMPTY, NOTES, Repository, plan, project
 from test_release_cleanup import branch_after_stable
 
-JOBS = ['Tests Home Assistant 2026.12', 'Home Assistant and HACS metadata']
+JOBS = ['Tests Home Assistant 2026.12', 'Panel and frontend', 'Home Assistant and HACS metadata']
 
 
 def cleaned(project):
@@ -136,7 +136,7 @@ def test_the_local_cleanup_needs_the_stable_source_in_the_branch(project):
     assert (project / 'CHANGELOG.md').read_bytes().decode('utf-8').replace('\r\n', '\n') == text
 
 
-def test_the_dispatch_run_skips_only_tests_and_integration_after_a_verified_reuse():
+def test_the_dispatch_run_skips_only_tests_frontend_and_integration_after_a_verified_reuse():
     workflow = yaml.safe_load((Path(__file__).resolve().parents[1] / '.github/workflows/ci.yml').read_text())
     jobs = workflow['jobs']
     reuse = jobs['reuse']
@@ -144,8 +144,8 @@ def test_the_dispatch_run_skips_only_tests_and_integration_after_a_verified_reus
     assert reuse['permissions'] == {'contents': 'read', 'actions': 'read'}
     command = reuse['steps'][-1]['run']
     assert 'reuse-checks' in command and all(f'--job "{name}"' in command for name in JOBS)
-    assert {jobs['tests']['name'], jobs['integration']['name']} == set(JOBS)
-    for key in ('tests', 'integration'):
+    assert {jobs['tests']['name'], jobs['frontend']['name'], jobs['integration']['name']} == set(JOBS)
+    for key in ('tests', 'frontend', 'integration'):
         assert jobs[key]['needs'] == 'reuse'
         assert "needs.reuse.outputs.reuse != 'true'" in jobs[key]['if']
         assert "needs.reuse.result != 'failure'" in jobs[key]['if']
@@ -154,7 +154,9 @@ def test_the_dispatch_run_skips_only_tests_and_integration_after_a_verified_reus
     assert 'needs' not in jobs['release_metadata']
     enforce = jobs['required']['steps'][0]['run']
     assert 'reuse' in jobs['required']['needs']
-    assert 'test "$TESTS" = skipped' in enforce and 'test "$TESTS" = success' in enforce
+    for name in ('TESTS', 'FRONTEND', 'INTEGRATION'):
+        assert f'test "${name}" = skipped' in enforce and f'test "${name}" = success' in enforce
+    assert {'tests', 'frontend', 'integration'} <= set(jobs['required']['needs'])
     assert 'test "$SECURITY" = success' in enforce and 'test "$REUSE" = success' in enforce
 
 
