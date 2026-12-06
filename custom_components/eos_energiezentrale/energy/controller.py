@@ -20,6 +20,7 @@ from .alignment import ChargeTransitionDisplay, report_times
 from .measurement_sources import CAR_SOC_MAX_AGE_S, resolve_sources
 from .vehicle_limits import (charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box,
                              vehicle_phases)
+from .late_charging import LateCharging, charge_power, latest_start
 from .eos_measurements import MeasurementSync, device_samples
 from .failures import BackendError, DeviceReadError, brief_device_failure, connection_lost
 from .status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
@@ -185,6 +186,8 @@ class Controller:
         self.vehicle_profile_confirmed = None
         self.vehicle_profile_at = None
         self.vehicle_power_gap_since = None
+        # Charging as late as possible for goals marked "late" (see late_charging).
+        self.late_charging = LateCharging()
         # The wallbox reading of this cycle as the plugin reported it (see reported_box).
         self.wallbox_reading = None
         # Last logged cause of a control-initiated wallbox pause (see note_car_pause).
@@ -1007,6 +1010,24 @@ class Controller:
         goal = selected_goal(self.config.daily, now, self.config.zone)
         return goal[0] if goal else self.config.daily['target_soc']
 
+    def late_decision(self, now, departure):
+        """'off', 'hold' or 'charge' for the selected goal, and its latest start."""
+        from .charge_plans import selected_late
+        options, daily = self.config.options, self.config.daily
+        phases = self.live.get('phases') if isinstance(getattr(self, 'live', None), dict) else None
+        if vehicle_phases(options) == 1:
+            phases = 1
+        elif phases not in (1, 3):
+            phases = vehicle_phases(options)
+        power = charge_power(self.vehicle_profile[0] if self.vehicle_profile else None,
+                             options.get('max_current_a'), phases)
+        target = self.goal_target(now)
+        start = latest_start(self.soc, target, options.get('capacity_wh'), options.get('charging_efficiency'),
+                             power, departure)
+        late = (selected_late(daily, now, self.config.zone) and not daily['fast']
+                and self.vehicle_connected is not False and self.soc_mode != 'none')
+        return self.late_charging.decide(late, target, departure, self.soc, start, now), start
+
     def goal_active(self, now):
         """Whether an active charge goal with a coming departure applies."""
         from .charge_plans import selected_goal
@@ -1354,7 +1375,16 @@ class Controller:
                    and car_order and car_order.mode == "NON_EXPORT" and self.soc < self.goal_target(now))
         pv = (not daily["fast"] and ((daily["pv"] and (no_soc or self.soc is not None and self.soc < daily["pv_target_soc"]))
                                      or bool(plan_pv)))
-        planned, pv = self.hold_plan_decision(car_enabled and plan_ready, planned, bool(plan_pv), pv, box, now, clock)
+        late, late_start = self.late_decision(now, departure) if car_enabled else ('off', None)
+        if late == 'charge':
+            # The latest start has passed: full power until the goal, with or without an EOS plan.
+            planned, plan_pv = maximum_power, False
+        elif late == 'hold' and planned > 0:
+            # Before the latest start the grid charge waits; PV surplus may still charge.
+            planned, plan_pv, pv = 0, True, True
+        live['late_charging'] = {'state': late, 'latest_start': late_start.isoformat() if late_start else None}
+        planned, pv = self.hold_plan_decision(car_enabled and (plan_ready or late == 'charge'), planned, bool(plan_pv),
+                                              pv, box, now, clock)
         if not (pv and planned == 0):
             self.pv_session = False
         self.control_step = "wallbox_control"

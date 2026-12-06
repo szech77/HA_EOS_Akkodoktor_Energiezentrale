@@ -332,9 +332,31 @@ describe('charging goals', () => {
     root.querySelector<HTMLFormElement>('#vehicle-goals')?.requestSubmit()
     await flush()
     expect(sent(request)).toEqual(['settings', { vehicle_id: 'id4', charge_plans: [{
-      id: 'id4_goal', active: true, schedule: 'once', target_soc: 77, departure_local: '2027-04-01T07:30', departure_time: '07:45', holidays: true, weekdays: [0, 2],
+      id: 'id4_goal', active: true, schedule: 'once', target_soc: 77, departure_local: '2027-04-01T07:30', departure_time: '07:45', holidays: true, late: false, weekdays: [0, 2],
     }] }])
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks a goal for late charging and shows when the held grid charge starts', async () => {
+    const { request } = open('car/id4')
+    await flush()
+    const [first] = goals()
+    const late = first?.querySelector<HTMLInputElement>('input[name=late]')
+    expect(late?.checked).toBe(false)
+    if (late) { late.checked = true; late.dispatchEvent(new Event('change')) }
+    await flush()
+    expect(first?.querySelector('.goal-tags')?.textContent).toContain('spät laden')
+    root.querySelector<HTMLFormElement>('#vehicle-goals')?.requestSubmit()
+    await flush()
+    expect((sent(request)?.[1] as { charge_plans: { late: boolean }[] }).charge_plans[0]?.late).toBe(true)
+    freshRoot()
+    const waiting = open('car/id4', fleet({ live: { ...vehicle('id4', 'VW ID.4').live, late_charging: { state: 'hold', latest_start: '2026-11-19T02:40:00Z' } } }))
+    await flush()
+    expect(waiting.text('#car-goal .goal-tags')).toMatch(/Spät laden ab .*03:40/)
+    freshRoot()
+    const charging = open('car/id4', fleet({ live: { ...vehicle('id4', 'VW ID.4').live, late_charging: { state: 'charge', latest_start: null } } }))
+    await flush()
+    expect(charging.text('#car-goal .goal-tags')).toContain('Spät laden · lädt bis zum Ziel')
   })
 
   it('keep unsaved edits during a refresh and follow the backend without edits', async () => {

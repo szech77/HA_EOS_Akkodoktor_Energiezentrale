@@ -40,6 +40,7 @@ function remove() {
         <span v-if="saved?.selected && !changed" class="tag accent">{{ host.t('car.goal_next') }}</span>
         <span v-if="!goal.active" class="tag">{{ host.t('car.goal_inactive') }}</span>
         <span v-if="goal.schedule === 'weekly' && goal.holidays" class="tag">{{ host.t('car.goal_holidays') }}</span>
+        <span v-if="goal.late" class="tag">{{ host.t('car.goal_late') }}</span>
         <button type="button" class="btn goal-edit" :aria-expanded="goal.open" @click="goal.open = !goal.open">
           {{ host.t(goal.open ? 'car.goal_close' : 'car.goal_edit') }}
         </button>
@@ -71,6 +72,8 @@ function remove() {
         </label>
         <label><input v-model="goal.holidays" name="holidays" type="checkbox">{{ host.t('plans.holidays') }}</label>
       </div>
+      <label class="check"><input v-model="goal.late" name="late" type="checkbox">{{ host.t('plans.late') }}</label>
+      <p class="footnote">{{ host.t('plans.late_info') }}</p>
     </div>
   </fieldset>
 </template>
