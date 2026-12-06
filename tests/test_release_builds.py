@@ -20,7 +20,7 @@ DRAFT = '# Changelog\n\n## New Version\n\n'+release.render_notes(NOTES)+'\n## 0.
 class Repository:
     def __init__(self):
         self.files = {(SOURCE,'CHANGELOG.md'):DRAFT, (SOURCE,release.MANIFEST):'{"version":"0.0.0","requirements":["example==1"]}',
-                      (BASE,'CHANGELOG.md'):'# Changelog\n\n## 0.19.0\n\n'+release.render_notes(EMPTY)}
+                      (BASE,'CHANGELOG.md'):'# Changelog\n\n## 0.19.0 - 2026-11-16\n\n'+release.render_notes(EMPTY)}
         self.commits = {value:{'sha':value,'tree':{'sha':'1'*40},'parents':[]} for value in (SOURCE,BASE)}
         self.tags = {'v0.19.0':BASE}
         self.releases = [{'tag_name':'v0.19.0','draft':False,'prerelease':False,'body':'old notes'}]

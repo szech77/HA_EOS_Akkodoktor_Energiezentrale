@@ -85,6 +85,11 @@ def test_only_removed_draft_bullets_count_as_a_draft_only_change():
     assert not release.draft_only_removed(DRAFT, two)
     assert not release.draft_only_removed(DRAFT, DRAFT.replace('# Changelog', '# Changes'))
     assert not release.draft_only_removed(DRAFT, '# Changelog\n')
+    # Released sections placed before the unchanged history are part of a cleanup.
+    released = DRAFT.replace('## 0.19.0', '## 0.20.0 - 2026-11-17\n\n'+release.render_notes(NOTES)+'\n## 0.19.0', 1)
+    assert release.draft_only_removed(DRAFT, released)
+    assert not release.draft_only_removed(released, DRAFT)
+    assert not release.draft_only_removed(DRAFT, DRAFT.replace('## 0.19.0 - 2026-11-16', '## 0.19.0 - 2026-11-15'))
 
 
 class Local:
@@ -117,7 +122,8 @@ def test_the_local_cleanup_removes_released_bullets_like_the_ci(project):
     assert '\r\n' in raw and '\n' not in raw.replace('\r\n', '')
     result = raw.replace('\r\n', '\n')
     assert release.draft_sections(result) == {**EMPTY, 'Bugfixes': ['- A new fix.']}
-    assert release.version_history(result) == release.version_history(text)
+    assert release.version_history(result) == release.stable_baseline(github)['history']
+    assert release.version_history(result).endswith(release.version_history(text))
     assert calls[0][:2] == ('merge-base', '--is-ancestor') and calls[0][3] == 'HEAD'
     # A second run finds nothing left to remove.
     assert not release.clean_local_changelog(project, github, lambda *args: 0)

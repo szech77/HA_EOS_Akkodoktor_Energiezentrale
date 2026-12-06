@@ -272,26 +272,31 @@ def includes_stable_source(github, latest_source, source):
 
 
 def cleaned_changelog(text, baseline):
-    """The changelog without draft bullets of the latest stable release, or None if unchanged."""
+    """The changelog without draft bullets of the latest stable release and with the complete
+    numbered history of its release tag, or None if unchanged.
+
+    The tag's history is authoritative: it is what every release shipped. Numbered sections
+    are never written by hand (see AGENTS.md), so the source history is only an older copy."""
     current = draft_sections(text or '')
     if current is None:
         raise ValueError('Changelog cleanup requires New Version')
     remaining = added_notes(current, baseline['notes'])
-    if remaining == current:
-        return None
+    history = (baseline.get('history') or '').strip() or version_history(text)
     headings = list(re.finditer(r'^## (.+)$', text, re.MULTILINE))
-    history = text[headings[1].start():] if len(headings) > 1 else ''
-    return text[:headings[0].end()]+'\n\n'+render_notes(remaining)+'\n'+history
+    result = text[:headings[0].end()]+'\n\n'+render_notes(remaining)+('\n'+history+'\n' if history else '')
+    return None if result == text else result
 
 
 def draft_only_removed(old, new):
-    """True when ``new`` differs from ``old`` only by draft bullets removed from New Version."""
+    """True when ``new`` differs from ``old`` only by draft bullets removed from New Version
+    and by released sections placed before the otherwise unchanged numbered history."""
     before, after = draft_sections(old or ''), draft_sections(new or '')
     if before is None or after is None:
         return False
     head = lambda text: text[:re.search(r'^## ', text, re.MULTILINE).start()]
-    return (head(old) == head(new) and version_history(old) == version_history(new)
-            and not any(added_notes(after, before).values()))
+    old_history, new_history = version_history(old), version_history(new)
+    extended = new_history == old_history or bool(old_history) and new_history.endswith('\n'+old_history)
+    return head(old) == head(new) and extended and not any(added_notes(after, before).values())
 
 
 def reusable_checks(github, commit, jobs):
@@ -381,7 +386,7 @@ def clean_branch_changelog(github, source, branch):
         tree = github.request('/git/trees', 'POST', {'base_tree':original['tree']['sha'], 'tree':[
             {'path':'CHANGELOG.md', 'mode':'100644', 'type':'blob', 'content':cleaned}]})
         commit = github.request('/git/commits', 'POST', {
-            'message':'Remove released changelog entries', 'tree':tree['sha'], 'parents':[source]})
+            'message':'Sync changelog with the released history', 'tree':tree['sha'], 'parents':[source]})
         target = commit['sha']
         # GitHub rejects a concurrent, diverging branch update. Never force-push.
         github.request('/git/refs/'+ref, 'PATCH', {'sha':target, 'force':False})

@@ -102,12 +102,15 @@ Bei npm-Alias-Updates steht der Aliasname mit der Zielversion im Eintrag;
 Versionsbereiche und Tags bleiben von der automatischen Erkennung ausgeschlossen.
 
 Bei einem Push auf `feature/**`, `bug/**` oder `bugfix/**` entfernt die CI im
-Originalrepository bereits stabil veröffentlichte Stichpunkte aus `New Version`.
-Dafür müssen Tests, Sicherheits- und Integrationsprüfungen erfolgreich sein.
-Ein Bot-Commit ändert ausschließlich diesen Entwurfsabschnitt; neue/geänderte
-Einträge, alle vier Kategorien und die vorhandene nummerierte Historie bleiben
-erhalten. Leere Kategorien enthalten `- Keine.`. Mit `git pull --ff-only` wird
-der Bot-Commit anschließend auch lokal übernommen.
+Originalrepository bereits stabil veröffentlichte Stichpunkte aus `New Version`
+und übernimmt die vollständige nummerierte Historie aus dem Changelog des letzten
+stabilen Release-Tags. Dafür müssen Tests, Sicherheits- und Integrationsprüfungen
+erfolgreich sein. Ein Bot-Commit ändert ausschließlich `CHANGELOG.md`: den
+Entwurfsabschnitt und die Historie. Kopf, neue/geänderte Einträge und alle vier
+Kategorien bleiben erhalten. Leere Kategorien enthalten `- Keine.`. Die Historie
+des Tags ist maßgeblich, weil sie genau das enthält, was veröffentlicht wurde;
+nummerierte Abschnitte werden im Quellbranch nie von Hand geschrieben. Mit
+`git pull --ff-only` wird der Bot-Commit anschließend auch lokal übernommen.
 
 Da ein Push mit `GITHUB_TOKEN` keinen weiteren Push-Lauf startet, löst die CI
 ausdrücklich einen `workflow_dispatch` für den bereinigten Branch aus. Dieser
@@ -117,7 +120,8 @@ kein Release und fordert auch keine Release-Freigabe an.
 Der Code des Bereinigungscommits ist der seines Elterncommits. Der Job `reuse`
 (`tools/release.py reuse-checks`, nur Leserechte) prüft im Folgelauf, dass der
 Commit genau einen Elterncommit hat, nur `CHANGELOG.md` ändert, darin ausschließlich
-Stichpunkte unter `New Version` entfernt und Kopf sowie Historie unverändert lässt,
+Stichpunkte unter `New Version` entfernt, den Kopf unverändert lässt und die bisherige
+Historie höchstens um davor eingefügte veröffentlichte Abschnitte ergänzt,
 und dass ein `push`- oder `workflow_dispatch`-Lauf dieses Workflows für den
 Elterncommit die Jobs „Tests Home Assistant 2026.12“ und „Home Assistant and HACS
 metadata“ erfolgreich abgeschlossen hat. Nur dann werden diese beiden Jobs
@@ -128,7 +132,8 @@ Abweichung oder einem API-Fehler laufen alle Prüfungen vollständig.
 Der Bereinigungscommit lässt sich ganz vermeiden: Nach dem Anlegen eines
 Arbeitsbranches von einem aktuellen `main` entfernt
 `python tools/release.py clean-draft` die Stichpunkte des letzten stabilen
-Releases lokal mit derselben Logik (öffentliche GitHub-API, kein Token nötig).
+Releases und übernimmt dessen Historie lokal mit derselben Logik (öffentliche
+GitHub-API, kein Token nötig).
 Der Branch muss den stabilen Quellcommit enthalten, sonst bricht der Befehl ab.
 Die Sammelprüfung des Push-Laufs verlangt zusätzlich eine
 erfolgreiche Bereinigung beziehungsweise einen bestätigten unveränderten Entwurf.
@@ -235,8 +240,12 @@ Branchschutz-Bypass und kein persönliches Token. Der Bereinigungsjob für
 Arbeitsbranches hat `contents: write` und für die Folgeprüfung `actions: write`;
 der Publish-Job hat ausschließlich `contents: write`. Versionsplanung und
 PR-Prüfungen bleiben lesend. Die nummerierte Historie wird aus dem letzten stabilen Release übernommen
-und steht vollständig im Changelog der Release-Tags, nicht automatisch im
-Quellbranch. Dort bleibt `## New Version` als Eingabebereich für die nächste
+und steht vollständig im Changelog der Release-Tags. In den Quellbranch gelangt sie
+über die Bereinigung der Arbeitsbranches: Diese übernimmt die Historie des letzten
+stabilen Tags, und der nächste Merge bringt sie nach `main`. Weil `main` keine
+Bot-Commits erhält, fehlt dort nach einem stabilen Release bis zum nächsten Merge
+nur dessen Abschnitt; seine Stichpunkte stehen bis dahin noch unter `New Version`.
+Im Quellbranch bleibt `## New Version` als Eingabebereich für die nächste
 Version stehen; auf Arbeitsbranches bereinigt die CI dessen alte Einträge beim
 nächsten erfolgreichen Push-Lauf. Im veröffentlichten Code unter
 **Releases → Tag → CHANGELOG.md** wird diese Überschrift durch Version und Datum
