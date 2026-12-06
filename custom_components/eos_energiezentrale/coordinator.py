@@ -254,6 +254,34 @@ class EnergyCoordinator(DataUpdateCoordinator):
         return (app.goal_target(now), departure) if departure else None
 
     @staticmethod
+    def _goal_reason(app, desired, retry):
+        """Fixed reason why the vehicle goal is sent to EOS (no target or time values)."""
+        if retry:
+            return 'retry'
+        if app.goal_at is None:
+            return 'unconfirmed'
+        if desired is None:
+            if app.vehicle_connected is False:
+                return 'cleared:vehicle_disconnected'
+            if getattr(app, 'soc_mode', None) == 'none':
+                return 'cleared:soc_unavailable'
+            if app.vehicle_profile is not None and not app.vehicle_profile[-1]:
+                return 'cleared:profile_inactive'
+            return 'cleared:no_departure'
+        if app.goal is None:
+            return 'set'
+        changed = [name for name, old, new in (('target', app.goal[0], desired[0]), ('departure', app.goal[1], desired[1]))
+                   if old != new]
+        return 'changed:' + ','.join(changed) if changed else 'unchanged'
+
+    @staticmethod
+    def _profile_changes(confirmed, desired):
+        """Names of the vehicle charging limits that differ from the confirmed ones."""
+        if confirmed is None:
+            return ['unconfirmed']
+        return [name for name, old, new in zip(('maximum', 'minimum', 'rates', 'active'), confirmed, desired) if old != new]
+
+    @staticmethod
     def _sync_failure(app, area, error):
         app.errors[area] = type(error).__name__
         if isinstance(app, Controller):
@@ -275,6 +303,11 @@ class EnergyCoordinator(DataUpdateCoordinator):
             if previous and previous[0] == desired and monotonic() - previous[1] < interval:
                 continue
             self.vehicle_sync_last[resource] = (desired, monotonic())
+            changes = self._profile_changes(app.vehicle_profile_confirmed, desired)
+            # A changed profile makes EOS replan the vehicle; an unchanged refresh does not.
+            _LOGGER.log(logging.INFO if changes else logging.DEBUG,
+                        'Vehicle charging limits sent to EOS: changed=%s active=%s resource=%s',
+                        ','.join(changes) or 'none', bool(desired[-1]), resource)
             self.vehicle_sync_tasks[resource] = self.hass.async_create_background_task(
                 self._async_sync_vehicle(app, resource, desired), 'EOS vehicle limits sync')
 
@@ -323,6 +356,10 @@ class EnergyCoordinator(DataUpdateCoordinator):
                     and monotonic() - previous[2] < 30):
                 continue
             revision = app.goal_sync_revision
+            # Each sent goal makes EOS replan the vehicle; log why (fixed reasons only).
+            _LOGGER.info('Vehicle goal sent to EOS: reason=%s resource=%s',
+                         self._goal_reason(app, desired, bool(previous and previous[:2] == (desired, revision))),
+                         resource)
             self.goal_sync_last[resource] = (desired, revision, monotonic())
             self.goal_sync_tasks[resource] = self.hass.async_create_background_task(
                 self._async_sync_goal(app, resource, desired, revision), "EOS vehicle goal sync")
