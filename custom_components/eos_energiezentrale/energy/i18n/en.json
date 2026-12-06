@@ -172,6 +172,7 @@
     "notice.eos_measurements": "The measurements (state of charge and power of battery and vehicle) could not be sent to EOS. Without a current state of charge EOS plans with 0 %; sending is retried.",
     "vehicle.disconnected": "No vehicle connected",
     "plugin.feature.optional_connection": "Portable charger",
+    "plugin.feature.fixed_current": "Fixed charging current (on/off only)",
     "app.title": "EOS Energy Dashboard",
     "app.name": "Energy Dashboard",
     "nav.main": "Main navigation",

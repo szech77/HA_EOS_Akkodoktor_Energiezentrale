@@ -386,6 +386,13 @@ lokale API-Adresse eintragen. Das bestehende HA-Plugin `nrgkick` bleibt verfügb
 Einrichtung, optionale Anmeldung und Phasenumschaltung sind unter
 [NRGkick lokal](PLUGINS.md#nrgkick-gen2-direkt-über-die-lokale-json-api) beschrieben.
 
+Ein **mobiles Ladegerät an einer schaltbaren Steckdose** (etwa ein Juice Booster hinter
+einem schaltbaren Hutschienenmodul) steuert das Plugin **Schaltbare Steckdose (Ein/Aus,
+fester Ladestrom)** (`switched_socket`). Es braucht nur Schalter und Leistungssensor sowie
+den am Ladegerät eingestellten Strom und die Phasenzahl als feste Werte; die Regelung
+schaltet nur ein, wenn die volle Leistung gewünscht und möglich ist. Details unter
+[Schaltbare Steckdose](PLUGINS.md#schaltbare-steckdose-einaus-fester-ladestrom).
+
 **OCPP-1.6J-Wallboxen** können sich direkt mit dem Plugin **OCPP 1.6J – direct
 connection** (`ocpp`) verbinden. Das Plugin betreibt einen eigenen WebSocket-Port;
 eine zusätzliche OCPP-Integration ist nicht erforderlich. Einrichtung, Anmeldung,

@@ -172,6 +172,7 @@
     "notice.eos_measurements": "Die Messwerte (Ladestand und Leistung von Speicher und Fahrzeug) konnten nicht an EOS übertragen werden. Ohne aktuellen Ladestand plant EOS mit 0 %; die Übertragung wird wiederholt.",
     "vehicle.disconnected": "Kein Fahrzeug angeschlossen",
     "plugin.feature.optional_connection": "Absteckbares Ladegerät",
+    "plugin.feature.fixed_current": "Fester Ladestrom (nur Ein/Aus)",
     "app.title": "EOS Energiezentrale",
     "app.name": "Energiezentrale",
     "nav.main": "Hauptnavigation",

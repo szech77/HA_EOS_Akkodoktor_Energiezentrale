@@ -1587,7 +1587,15 @@ class Controller:
         if vehicle_phases(opts) == 1:
             # A single-phase vehicle never gains from three phases; keep the wallbox on one.
             phase = 1
-        amps = current_for_power(desired, phase, box.step, maximum, nearest and phase == box.phases, hard, voltage)
+        if getattr(getattr(driver, "features", None), "fixed_current", False) is True:
+            # On/off charger (e.g. a switched socket): only its full power or nothing. Surplus
+            # charging needs the whole power; a planned grid charge at least half of it. The
+            # charger ignores any lower limit, so a configured maximum below it keeps it off.
+            full = box.maximum * phase * voltage
+            wanted = desired >= full if solar_only else max(planned, desired) >= full / 2
+            amps = box.maximum if wanted and hard >= full and opts["max_current_a"] >= box.maximum else None
+        else:
+            amps = current_for_power(desired, phase, box.step, maximum, nearest and phase == box.phases, hard, voltage)
         transition = (phase, amps is not None)
         if (not supported and not box.enabled and pv and planned == 0 and desired < (minimum_power * phase + 150)
                 and self.phase_target is None):
