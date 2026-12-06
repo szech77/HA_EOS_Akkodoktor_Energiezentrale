@@ -124,6 +124,8 @@ export function createLabels(host: Host, format: Format, states: StateLabels) {
         states.mode(live.car_mode),
         live.soc_source ? t('car.soc_source', { source: states.state('source', live.soc_source) }) : '',
         range ? t('car.range_now', { range }) : '',
+        live.late_charging?.state === 'charge' ? t('car.late_charging')
+          : live.late_charging?.state === 'hold' && live.late_charging.latest_start ? t('car.late_waiting', { time: format.whenDated(live.late_charging.latest_start) }) : '',
       ].filter(Boolean)
     },
     ring(value: number | null | undefined, target: number | null | undefined) {

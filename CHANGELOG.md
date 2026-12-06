@@ -7,6 +7,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
+- Spät laden: Ladeziele lassen sich mit „Spät laden“ markieren. Das Backend berechnet den spätesten Ladebeginn aus fehlender Energie, Ladeleistung, 15 % Reserve und 30 Minuten Puffer vor der Abfahrt und hält vorher von EOS geplantes Netzladen zurück; PV-Überschuss lädt weiterhin jederzeit. Ab dem spätesten Beginn lädt das Auto mit voller Leistung bis zum Ziel, auch ohne aktuellen EOS-Plan. Die Fahrzeugansicht zeigt den spätesten Ladebeginn. Schont den Fahrzeugakku, vor allem ohne dynamischen Strompreis.
 - Neues Wallbox-Plugin „Schaltbare Steckdose (Ein/Aus, fester Ladestrom)“ (`switched_socket`) für mobile Ladegeräte an einer schaltbaren Steckdose, etwa einen Juice Booster hinter einem Sonoff POWR320D: Schalter, Leistungssensor, fester Ladestrom und Phasenzahl, optional Stecker-Sensor und Fahrzeug-SoC. Die Regelung kennt dafür Ladegeräte mit festem Strom und schaltet nur ein, wenn die volle Leistung gewünscht und möglich ist (PV-Überschuss mit der ganzen Leistung, EOS-Netzladen ab der Hälfte), sonst aus; ein kleinerer Maximalstrom hält die Steckdose aus.
 
 ### Bugfixes

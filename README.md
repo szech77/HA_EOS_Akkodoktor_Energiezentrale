@@ -594,7 +594,7 @@ an Mindest- und Maximal-SoC, wenn der Mindestwert nicht kleiner ist). Die
 | Überschusswartezeit | Standard 60 s, einstellbar 10–600 s. Unterbrechungen, fehlende Messwerte oder zu niedriger SoC starten die Wartezeit neu. |
 | PV-Überschuss- und Defizitschwelle | Standard 150 W, einstellbar 1–5.000 W. Mindestens dieser Überschuss wird zum Start benötigt. Nach dem Start beendet ein durchgängiges PV-Defizit ab dieser Schwelle über 60 s die Unterstützung. |
 | Einphasiges Fahrzeug | Unter **Konfigurieren → Grenzen** bzw. je Fahrzeug in der Fahrzeugliste **Ladephasen des Fahrzeugs** auf `1` setzen. Eine Wallbox mit Phasenumschaltung wird dann fest einphasig geregelt; bei einer Wallbox ohne Umschaltung rechnet die Energiezentrale Leistung und Strom für die eine genutzte Phase. Meldet diese Wallbox selbst drei Phasen, gibt sie die Ladung trotzdem frei; eine tatsächliche Phasenänderung zwischen Messung und Ladebefehl lehnt das Plugin weiterhin ab. Das Ladeprofil für EOS enthält nur einphasige Leistungen, sodass EOS mit der tatsächlich möglichen Ladeleistung plant. |
-| Ladeziele unter Auto | Bis zu 32 aktivierbare Ziele mit eigenem SoC, einmaliger Abfahrt oder wiederkehrend mit Wochentagen und zusätzlichen Feiertagen. |
+| Ladeziele unter Auto | Bis zu 32 aktivierbare Ziele mit eigenem SoC, einmaliger Abfahrt oder wiederkehrend mit Wochentagen und zusätzlichen Feiertagen, wahlweise mit **Spät laden**. |
 
 Beispiel: Bei 500 W PV-Überschuss und einphasiger Mindestladung von 1.380 W
 kann der Speicher die fehlenden 880 W bereitstellen. Bei einer Untergrenze von
@@ -1231,6 +1231,21 @@ EOS muss nach einer Änderung zunächst einen neuen Plan erstellen. Alle Uhrzeit
 verwenden die konfigurierte Anlagenzeitzone. Wiederkehrende Termine in der
 Zeitumstellungslücke werden auf die nächste existierende Uhrzeit verschoben;
 nicht existierende einmalige Uhrzeiten werden zurückgewiesen.
+
+**Spät laden** (je Ladeziel): Das Auto wird aus dem Netz so spät wie möglich geladen,
+damit es nicht stundenlang mit hohem Ladestand steht. Das schont den Fahrzeugakku und
+ist vor allem ohne dynamischen Strompreis sinnvoll, weil EOS dann keinen Grund hat, spät
+zu laden. Das Backend berechnet den spätesten Ladebeginn: noch fehlende Energie (Ziel-SoC
+minus aktueller SoC, Kapazität, Ladewirkungsgrad) geteilt durch die Ladeleistung, mit
+15 % Reserve und 30 Minuten Puffer vor der Abfahrt. Als Ladeleistung dient das bestätigte
+Fahrzeugprofil, sonst der maximale Ladestrom auf den Phasen, mit denen das Fahrzeug lädt
+(bei unbekannter Phasenzahl eine Phase, damit der Beginn eher zu früh liegt). Vor diesem
+Zeitpunkt hält die Regelung von EOS geplantes Netzladen zurück; PV-Überschuss lädt
+weiterhin jederzeit. Ab dem spätesten Beginn lädt das Auto mit voller Leistung bis zum
+Ziel, auch ohne aktuellen EOS-Plan, und bleibt dabei, bis das Ziel erreicht ist. Die
+Fahrzeugansicht zeigt „Spät laden ab …“ bzw. „Spät laden · lädt bis zum Ziel“. Ohne
+Fahrzeug-SoC, ohne bekannte Ladeleistung oder Kapazität und bei Schnellladen wird nichts
+zurückgehalten.
 
 Unter **Einstellungen → Kalender** Bundesland und gegebenenfalls
 Augsburg als örtliche Sonderregelung auswählen. Für betroffene Gemeinden Bayerns,
