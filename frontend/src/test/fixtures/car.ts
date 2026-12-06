@@ -7,6 +7,8 @@ const HOUR = 3_600_000
 const iso = (ms: number) => new Date(ms).toISOString()
 const row = (hours: number, car: number, soc: number, { grid = 0, price = 30, solar = 0, length = 1 } = {}) =>
   ({ time: iso(NOW + hours * HOUR), end: iso(NOW + (hours + length) * HOUR), car, car_soc: soc, grid, price, solar, house_total: 500 })
+/** An evening plan without PV: EOS charges the car from the house battery, then holds the target. */
+export const batteryForecast = [row(0, 3700, 40), row(1, 3700, 47.4), row(2, 0, 54.8, { length: 6 })]
 const forecast = [row(0, 3700, 40, { solar: 5000 }), row(1, 0, 47.4, { price: 36 }), row(2, 0, 47.4, { price: 36 }), row(3, 0, 47.4, { price: 36 }),
   row(4, 7400, 47.4, { grid: 7900, price: 24 }), row(5, 7400, 62.2, { grid: 7900, price: 24 }), row(6, 3700, 77, { grid: 4200, price: 24, length: 0.5 }),
   row(6.5, 0, 80.7, { price: 25, length: 1.5 })]
