@@ -217,7 +217,9 @@ def test_rejected_profile_never_starts_a_transaction_and_logs_without_private_fr
     assert PASSWORD not in caplog.text and 'sampledValue' not in caplog.text
 
 
-def test_accepting_remote_start_without_transaction_is_not_a_confirmed_start():
+def test_accepting_remote_start_without_transaction_is_not_a_confirmed_start(monkeypatch):
+    # Only the outcome after the confirmation period matters, not its real length (8 s).
+    monkeypatch.setattr('custom_components.eos_energiezentrale.energy.plugins.ocpp.START_CONFIRM_S', .3)
     async def scenario():
         async with station() as (box,cp,_,_):
             cp.confirm_start=False
@@ -598,3 +600,62 @@ def test_wss_uses_a_verified_server_certificate():
                 read(box)
         finally:
             box.close()
+
+
+class Answering:
+    """A connected session whose answer to every command is given by the test."""
+    def __init__(self, answer):
+        self.answer = answer
+
+    async def call(self, message, suppress=True):
+        if isinstance(self.answer, BaseException):
+            raise self.answer
+        if self.answer == 'hang':
+            await asyncio.sleep(1)
+        return SimpleNamespace(status=self.answer)
+
+
+@pytest.fixture
+def listener():
+    from threading import Thread
+    server = _ocpp_server.Server({'connector': 1, 'phases': 3, 'max_current': 16})
+    server.loop = asyncio.new_event_loop()
+    thread = Thread(target=server.loop.run_forever, daemon=True)
+    thread.start()
+    yield server
+    server.loop.call_soon_threadsafe(server.loop.stop)
+    thread.join(timeout=2)
+    server.loop.close()
+
+
+def test_a_command_without_listener_or_connection_is_refused_before_sending():
+    server = _ocpp_server.Server({'connector': 1, 'phases': 3, 'max_current': 16})
+    with pytest.raises(OCPPError, match='listener is unavailable'):
+        server.request(call.ClearChargingProfile())
+    server.closed = True
+    with pytest.raises(OCPPError, match='listener is closed'):
+        server.start('secret')
+
+
+@pytest.mark.parametrize('answer,reason', [
+    (None, 'ocpp_not_connected'),
+    ('Rejected', 'ocpp_command_rejected'),
+    (_ocpp_server.ProtocolError('refused'), 'ocpp_command_rejected'),
+    (RuntimeError('broken socket'), 'device_api_error'),
+    ('hang', 'ocpp_command_timeout'),
+], ids=['not_connected', 'rejected', 'protocol_error', 'transport_error', 'timeout'])
+def test_every_unconfirmed_command_becomes_a_typed_failure(listener, monkeypatch, answer, reason):
+    monkeypatch.setattr(_ocpp_server, 'COMMAND_TIMEOUT_S', .1)
+    listener.session = None if answer is None else Answering(answer)
+    with pytest.raises(OCPPError) as error:
+        listener.request(call.ClearChargingProfile())
+    assert error.value.reason == reason
+
+
+def test_a_positive_command_needs_a_healthy_charge_point(listener):
+    listener.session = Answering('Accepted')
+    # An accepted clear command is confirmed, but starting needs fresh measurements.
+    assert listener.request(call.ClearChargingProfile()).status == 'Accepted'
+    with pytest.raises(OCPPError) as error:
+        listener.request(call.RemoteStartTransaction(id_tag='eos', connector_id=1))
+    assert error.value.reason == 'ocpp_unsafe_state'

@@ -17,6 +17,7 @@ from ..plugin_parameters import parameters
 from ..sanitiser import bounded
 from ..failures import DeviceReadError, HardwareAPIError
 
+REQUEST_TIMEOUT_S=3  # Socket inactivity timeout of one HTTP exchange.
 REQUEST_GRACE_S=2  # Total exchange deadline beyond the socket inactivity timeout.
 # A status read that fails fast (refused or reset connection, malformed or incomplete
 # answer) is repeated once after this pause; a timeout is not, it already took long.
@@ -132,7 +133,8 @@ class GoEHTTPv2(WallboxDriver):
         self.charger_status=None
         self._source_problems={}
 
-    def _request(self,path,timeout=3):
+    def _request(self,path,timeout=None):
+        timeout=REQUEST_TIMEOUT_S if timeout is None else timeout
         def exchange():
             if self.opener is None:
                 self.opener=build_opener(ProxyHandler({}),NoRedirect())
@@ -147,7 +149,7 @@ class GoEHTTPv2(WallboxDriver):
         except (OSError,HTTPException,ValueError,TypeError):
             raise GoEAPIError('go-e local HTTP API v2 request failed') from None
 
-    def _status(self,keys=STATUS_KEYS,timeout=3):
+    def _status(self,keys=STATUS_KEYS,timeout=None):
         return self._request('/api/status?'+urlencode({'filter':','.join(keys)}),timeout)
 
     def _telemetry(self):
@@ -185,7 +187,7 @@ class GoEHTTPv2(WallboxDriver):
         while True:
             remaining=deadline-monotonic()
             if remaining<=0: raise GoEAPIError('go-e did not confirm requested setting')
-            try: actual=self._status(keys,min(3,remaining))
+            try: actual=self._status(keys,min(REQUEST_TIMEOUT_S,remaining))
             except GoEAPIError:
                 # A slow answer during the charger's own transition is retried within the deadline.
                 if deadline-monotonic()<=.25: raise

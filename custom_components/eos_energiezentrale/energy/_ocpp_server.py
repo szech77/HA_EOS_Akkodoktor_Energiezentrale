@@ -34,6 +34,7 @@ SAMPLE_INTERVAL_S = 10   # meter value interval written during automatic setup
 BOOT_WAIT_S = 5          # wait for a spontaneous BootNotification before running setup
 PROFILE_FALLBACK_S = 180 # an unrenewed charging profile drops to 0 A after this
 CLOCK_SLACK_S = 60       # absolute profiles start this early; tolerates a charger clock running behind
+COMMAND_TIMEOUT_S = 10   # a command without an answer in this time counts as unconfirmed
 MEASURANDS = 'Power.Active.Import,Current.Offered'
 BOUNDARY_CONTEXTS = ('Transaction.Begin', 'Transaction.End')
 ACTIVE = ('Charging', 'SuspendedEV', 'SuspendedEVSE')
@@ -505,7 +506,7 @@ class Server:
             raise OCPPError('OCPP listener is unavailable')
         pending = asyncio.run_coroutine_threadsafe(send(), self.loop)
         try:
-            return pending.result(timeout=10)
+            return pending.result(timeout=COMMAND_TIMEOUT_S)
         except OCPPError:
             pending.cancel()
             raise

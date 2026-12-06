@@ -52,7 +52,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 # Linux/macOS stattdessen: source .venv/bin/activate
 python -m pip install -r requirements-dev.txt -r requirements-test.txt
-python -m pytest -q --cov=custom_components.eos_energiezentrale --cov-branch
+python -m pytest -q -n auto --cov=custom_components.eos_energiezentrale --cov-branch
 node --test tests/*.test.cjs
 python -m bandit -r custom_components tools -ll
 python -m pip_audit -r requirements-dev.txt -r requirements-test.txt --strict
@@ -187,8 +187,16 @@ Testabhängigkeiten in genau dieser Umgebung. Ohne Aktivierung eindeutig install
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-test.txt
 .\.venv\Scripts\python.exe -m pytest --collect-only -q
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q -n auto
 ```
+
+`-n auto` (pytest-xdist) verteilt die Tests auf alle CPU-Kerne; für einzelne Tests
+oder beim Debuggen ohne `-n` starten. Die Tests dürfen keine Netzwerkziele außer
+`localhost` und Loopback-Adressen auflösen: `tests/conftest.py` lässt jede andere
+Namensauflösung fehlschlagen, damit kein Test ein echtes Home Assistant, EOS oder
+Gerät erreicht. Wartezeiten von Gerätebestätigungen über die Modulkonstanten des
+Plugins (z. B. `CONFIRM_S`, `REQUEST_TIMEOUT_S`) per `monkeypatch` verkürzen statt
+echte Sekunden zu warten.
 
 Alternativ installiert die VS-Code-Aufgabe **Tests: Abhängigkeiten installieren**
 die beiden Requirements-Dateien über die Projektumgebung.

@@ -3,6 +3,8 @@ from copy import deepcopy
 from datetime import timedelta
 import json
 import unittest
+
+import pytest
 from dataclasses import replace
 from unittest.mock import Mock
 
@@ -439,3 +441,31 @@ def test_fleet_vehicle_area_release_pauses_every_wallbox_and_keeps_the_storage()
         assert all(child.control_domains() == {'battery'} for _, child, _ in restored.controllers)
     finally:
         case.doCleanups()
+
+
+def _fleet(rows):
+    return {**DEFAULTS, "vehicles": json.dumps(rows)}
+
+
+@pytest.mark.parametrize("rows,message", [
+    ("{}", "Up to eight vehicles"),
+    ([{"id": "v%d" % i} for i in range(9)], "Up to eight vehicles"),
+    (["first"], "Invalid vehicle definition"),
+    ([{"id": "first", "colour": "red"}], "Invalid vehicle definition"),
+    ([{"id": "first car"}], "Vehicle IDs must be unique"),
+    ([{"id": "first"}, {"id": "first"}], "Vehicle IDs must be unique"),
+    ([{"id": "first", "connected_entity": "switch.plug"}], "connection sensor"),
+    ([{"id": "first", "wallbox_type": "unknown"}], "supported wallbox"),
+], ids=["not_a_list", "nine", "row_type", "unknown_key", "id_format", "duplicate_id", "connection", "wallbox"])
+def test_an_invalid_vehicle_list_is_refused_completely(rows, message):
+    options = {**DEFAULTS, "vehicles": rows} if isinstance(rows, str) else _fleet(rows)
+    with pytest.raises(ValueError, match=message):
+        vehicle_options(options)
+
+
+def test_vehicles_cannot_share_an_eos_resource_or_a_wallbox_control():
+    first, second = definitions()
+    with pytest.raises(ValueError, match="own EOS resource"):
+        vehicle_options(_fleet([first, {**second, "resource": first["resource"]}]))
+    with pytest.raises(ValueError, match="cannot be shared"):
+        vehicle_options(_fleet([first, {**second, "wallbox_parameters": first["wallbox_parameters"]}]))

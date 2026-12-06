@@ -160,20 +160,17 @@ def test_fresh_device_limit_is_checked_before_a_command():
         assert not server.writes
 
 
-def test_a_concurrent_phase_change_cannot_enable_three_times_the_reserved_load():
+@pytest.mark.parametrize('change,before,after', [
+    # Three times the reserved load after a switch from one to three phases.
+    (lambda server, value: server.control.update(phase_count=value), 1, 3),
+    # A higher load after a voltage change.
+    (lambda server, value: server.info['grid'].update(voltage=value), 120, 230),
+], ids=['phases', 'voltage'])
+def test_a_concurrent_change_cannot_increase_the_reserved_load(change, before, after):
     with api() as (driver,server):
-        server.control['phase_count']=1
+        change(server, before)
         old=driver.read({},NOW)
-        server.control['phase_count']=3
-        with pytest.raises(NRGkickAPIError): driver.charge(6,old)
-        assert not server.writes
-
-
-def test_a_concurrent_voltage_change_cannot_increase_the_reserved_load():
-    with api() as (driver,server):
-        server.info['grid']['voltage']=120
-        old=driver.read({},NOW)
-        server.info['grid']['voltage']=230
+        change(server, after)
         with pytest.raises(NRGkickAPIError): driver.charge(6,old)
         assert not server.writes
 
