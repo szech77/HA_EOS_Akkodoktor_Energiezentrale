@@ -1155,6 +1155,23 @@ class Controller:
         _LOGGER.log(level, 'Vehicle charging paused by control: reason=%s mode=%s scope=%s charging=%s',
                     reason, mode, scope, bool(box.charging))
 
+    def note_vehicle_plan(self, plan_ready, order, now):
+        """Log the EOS plan decision for the vehicle whenever it changes.
+
+        Shows whether the plan is ready or what it waits for, the planned mode and factor, when
+        the current instruction began and when EOS computed the plan; no measurements.
+        """
+        resource = self.config.options.get('vehicle_resource')
+        plan = self.plan_for(resource, now) if resource else None
+        generated = plan.get('generated_at') if isinstance(plan, dict) else None
+        state = 'ready' if plan_ready else (self.vehicle_planning_state(now) or 'not_planned')
+        decision = (state, order.mode if order else None, round(order.factor, 3) if order else None,
+                    order.when.isoformat() if order else None, generated if isinstance(generated, str) else None)
+        if decision == getattr(self, 'vehicle_plan_logged', None):
+            return
+        self.vehicle_plan_logged = decision
+        _LOGGER.info('Vehicle plan decision: state=%s order=%s factor=%s since=%s plan=%s', *decision)
+
     def note_car_release(self):
         if self.car_pause_reason is not None:
             _LOGGER.info('Vehicle charging released by control after pause: reason=%s', self.car_pause_reason)
@@ -1357,6 +1374,8 @@ class Controller:
             self.last_soc_publish = published
         synchronized = self.sync_goal(now, clock, departure) if car_enabled else False
         plan_ready = synchronized and self.vehicle_plan_ready(now)
+        if car_enabled:
+            self.note_vehicle_plan(plan_ready, car_order, now)
         planned = 0
         maximum_power = min(11000, opts["max_current_a"] * 690)
         if optional_charger(self.config.wallbox):

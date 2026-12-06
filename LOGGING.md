@@ -31,6 +31,23 @@ protokolliert. Ein Smartphone-Ortungsfehler bleibt ausschließlich im Browser.
 Die Plansperre nach einer Änderung wird als `setup_plan_pending` im bestehenden
 EOS-Planfehler erfasst und mit einem neuen gültigen Plan behoben.
 
+Für die Fahrzeugplanung protokolliert die Integration als Information, warum sie EOS
+neu rechnen lässt und welcher Plan das Laden steuert. Jede Meldung erscheint nur bei
+einer Änderung; Messwerte, Ziel-SoC und Abfahrtszeit werden nicht protokolliert:
+
+- `Vehicle goal sent to EOS: reason=…` mit `unconfirmed`, `set`, `retry`,
+  `changed:target`/`changed:departure` oder `cleared:<Ursache>`
+  (`vehicle_disconnected`, `soc_unavailable`, `profile_inactive`, `no_departure`).
+  `profile_inactive` entsteht, wenn die Wallbox keinen gültigen Leistungswert oder
+  Status liefert, etwa nach einer Zeitüberschreitung.
+- `Vehicle charging limits sent to EOS: changed=…` mit den geänderten Teilen des
+  Ladeprofils (`maximum`, `minimum`, `rates`, `active`). Unveränderte, regelmäßig
+  wiederholte Übertragungen erscheinen nur im Debug-Log.
+- `Vehicle plan decision: state=… order=… factor=… since=… plan=…`: ob der Plan
+  gilt oder worauf die Regelung wartet (`goal_pending`, `limits_pending`,
+  `plan_pending`), die geplante EOS-Betriebsart mit Faktor, der Beginn der aktuellen
+  Planvorgabe und der Berechnungszeitpunkt des Plans.
+
 Die Anordnung der Übersicht verwendet die Kennung `api/overview` für Anfragen,
 `overview_layout` für eine unlesbare oder ungültige gespeicherte Anordnung
 (`overview_layout_invalid`; die Standardanordnung wird angezeigt, bis eine neue

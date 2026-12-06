@@ -12,7 +12,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Bugfixes
 
-- Keine.
+- Diagnose der Fahrzeugplanung: Das Log nennt jetzt, warum das Ladeziel oder das Ladeprofil an EOS geschickt wird (z. B. Ziel gelöscht, weil die Wallbox nach einer Zeitüberschreitung keinen Leistungswert lieferte) und welche EOS-Planvorgabe das Laden gerade freigibt oder beendet. Damit lassen sich kurze Ladefenster durch häufige Neuplanung nachvollziehen. Jede Meldung erscheint nur bei einer Änderung und enthält keine Messwerte, Ziel-SoC oder Abfahrtszeiten; das Regelverhalten ist unverändert.
 
 ### Breaking Changes
 
