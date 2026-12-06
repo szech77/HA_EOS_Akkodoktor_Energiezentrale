@@ -12,6 +12,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 ### Bugfixes
 
 - Fahrzeug-Ladeplan: Ein geplanter Ladeabschnitt ohne nennenswerten Netzbezug wurde immer als „PV-Überschuss“ angezeigt, auch wenn EOS das Auto ohne PV, etwa am Abend, aus dem Hausspeicher laden wollte. Das Backend teilt jeden Abschnitt jetzt in Netz, prognostizierten PV-Überschuss über dem Hausverbrauch und Hausspeicher auf. Abschnitte mit überwiegendem Speicheranteil heißen im Zeitstrahl, in der Liste und in der Zusammenfassung „Hausspeicher“. Auch die PV-Seite meldet „lädt mit PV-Überschuss“ nur noch für den prognostizierten PV-Anteil. Die Kostenbewertung bleibt unverändert: Speicherstrom wird wie PV-Strom mit der Einspeisevergütung bewertet. Nur die Anzeige ändert sich, die Regelung nicht.
+- Abhängigkeit `homeassistant` der Testumgebung (`requirements-test.txt`) von 2026.11.3 auf 2026.12.0 aktualisiert. Tests, CI-Job (jetzt „Tests Home Assistant 2026.12“) und Entwicklungsdoku laufen gegen Home Assistant 2026.12.0. Die Integration nutzt keine der in 2026.12 geänderten oder entfernten Schnittstellen: Die Konfigurationsdialoge verwenden keine Neuladen-Methoden neben dem Update-Listener, alle Formulare setzen `step_id`, `DeviceInfo` wird nicht als Dictionary verwendet, und das Panel nutzt keine der entfernten `ha-list`-Elemente. Python-Mindestversion (3.14.2) und `PyYAML` (6.0.3) bleiben unverändert. Die Mindestversion für Installationen bleibt Home Assistant 2026.11.0.
 
 ### Breaking Changes
 

@@ -1000,7 +1000,7 @@ die Berechnung benötigt keinen externen Kalenderdienst.
 
 ## Entwicklung
 
-Python 3.14.2 oder neuer; Tests gegen Home Assistant 2026.11.0:
+Python 3.14.2 oder neuer; Tests gegen Home Assistant 2026.12.0:
 
 ```sh
 python -m venv .venv
