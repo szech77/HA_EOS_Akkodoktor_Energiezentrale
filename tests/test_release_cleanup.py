@@ -25,13 +25,21 @@ def branch_after_stable(project, notes=None):
     return github, source, text
 
 
-def test_cleanup_removes_only_released_bullets_and_preserves_history_and_manifest(project):
+def released_history(github):
+    return release.stable_baseline(github)['history']
+
+
+def test_cleanup_removes_released_bullets_takes_the_released_history_and_keeps_the_manifest(project):
     github, source, text = branch_after_stable(project)
     releases, tags = deepcopy(github.releases), dict(github.tags)
     target = release.clean_branch_changelog(github, source, 'feature/releases')
     cleaned = github.files[target, 'CHANGELOG.md']
     assert release.draft_sections(cleaned) == {**EMPTY, 'Bugfixes':['- Fix the next problem.']}
-    assert release.version_history(cleaned) == release.version_history(text)
+    # The complete numbered history of the stable tag, including the new release section.
+    history = release.version_history(cleaned)
+    assert history == released_history(github) and history.startswith('## 0.20.0 - ')
+    assert history.endswith(release.version_history(text))
+    assert cleaned.startswith(text[:text.index('## New Version')])
     assert github.files[target, release.MANIFEST] == github.files[source, release.MANIFEST]
     assert github.commits[target]['parents'] == [{'sha':source}]
     assert github.branches['feature/releases'] == target
@@ -45,13 +53,22 @@ def test_cleanup_removes_only_released_bullets_and_preserves_history_and_manifes
 
 
 def test_cleanup_keeps_new_and_reworded_notes_and_does_not_consume_beta_notes(project):
-    github, source, _ = branch_after_stable(project, {
-        **EMPTY, 'Features':['- Adds improved automatic releases.'], 'Security':['- Fix a security issue.']})
-    assert release.clean_branch_changelog(github, source, 'feature/releases') is None
-    assert not github.writes
+    notes = {**EMPTY, 'Features':['- Adds improved automatic releases.'], 'Security':['- Fix a security issue.']}
+    github, source, _ = branch_after_stable(project, notes)
+    # Only the history is synced; every draft bullet stays.
+    target = release.clean_branch_changelog(github, source, 'feature/releases')
+    assert release.draft_sections(github.files[target, 'CHANGELOG.md']) == notes
+    github.writes.clear()
+    assert release.clean_branch_changelog(github, target, 'feature/releases') is None
     github.releases.append({'tag_name':'v0.21.0b999', 'prerelease':True})
-    assert release.clean_branch_changelog(github, source, 'feature/releases') is None
+    assert release.clean_branch_changelog(github, target, 'feature/releases') is None
     assert not github.writes
+
+
+def test_a_synced_history_alone_needs_no_further_cleanup(project):
+    github, source, text = branch_after_stable(project, EMPTY)
+    synced = text[:text.index('## 0.19.0')]+released_history(github)+'\n'
+    assert release.cleaned_changelog(synced, release.stable_baseline(github)) is None
 
 
 def test_cleanup_can_leave_all_four_categories_empty(project):

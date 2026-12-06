@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # A changelog cleanup commit only removes released draft bullets; its code is that of
+  # A changelog cleanup commit only removes released draft bullets and adds released
+  # sections before the numbered history (from the latest stable tag); its code is that of
   # its parent. Its dispatch run reuses the parent's test and integration results when
   # tools/release.py verifies this and the parent's jobs succeeded; otherwise it runs all.
   reuse:

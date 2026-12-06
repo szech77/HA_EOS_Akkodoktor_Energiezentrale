@@ -31,8 +31,10 @@ Abhängigkeitsupdates, ergänzt `CHANGELOG.md`:
    Minor, sonst Bugfixes/Security Patch. Die stabile Release-Historie verhindert
    Wiederholungen auch nach der Bereinigung des Entwurfs. Bereits veröffentlichte
    Stichpunkte entfernt die CI bei erfolgreichen Push-Läufen auf Arbeitsbranches
-   durch einen Bot-Commit; diesen vor weiteren Änderungen mit `git pull --ff-only`
-   übernehmen. Ein neuer Release braucht neue Einträge. Details stehen in `CI.md`.
+   durch einen Bot-Commit und übernimmt dabei die nummerierte Historie des letzten
+   stabilen Release-Tags; diesen Commit vor weiteren Änderungen mit
+   `git pull --ff-only` übernehmen. Ein neuer Release braucht neue Einträge.
+   Details stehen in `CI.md`.
 4. Das tatsächliche Verhalten beschreiben. Bei Dependency-Updates Abhängigkeit,
    bisherige und neue Version bzw. Commit sowie den betroffenen Einsatz nennen.
    Ein normales Versionsupdate nicht ohne Beleg als behobene Sicherheitslücke
@@ -54,12 +56,15 @@ direktem Elterncommit. Zusätzlich bereinigt sie `New Version` auf Arbeitsbranch
 nach erfolgreichen Tests, Sicherheits- und Integrationsprüfungen durch einen
 Fast-Forward-Bot-Commit und startet für dessen HEAD die Prüfungen ohne weitere
 Veröffentlichung. Weist `tools/release.py reuse-checks` nach, dass der Commit nur
-veröffentlichte Stichpunkte entfernt und Tests sowie Integration des Elterncommits
+veröffentlichte Stichpunkte entfernt, die Historie höchstens um veröffentlichte
+Abschnitte davor ergänzt und Tests sowie Integration des Elterncommits
 erfolgreich waren, übernimmt der Folgelauf diese Ergebnisse; Security und
 Release-Metadaten laufen immer. `main` bleibt von Bot-Commits ausgenommen. Neue
 Arbeitsbranches vor dem ersten Push mit `python tools/release.py clean-draft`
 bereinigen; dann entsteht kein Bot-Commit.
-Die nummerierte Historie steht vollständig im Changelog des Release-Tags. Agents dürfen Tags und Releases
+Die nummerierte Historie steht vollständig im Changelog des Release-Tags und
+gelangt über die Bereinigung der Arbeitsbranches mit dem nächsten Merge nach `main`.
+Agents dürfen Tags und Releases
 nicht als Ersatz für die Pipeline manuell erzeugen oder veröffentlichte Tags
 verschieben.
 

@@ -1124,7 +1124,8 @@ Einrichtung und weitere Freigeber: [CI.md](CI.md).
 Für Betas in HACS
 **Beta-Versionen anzeigen** aktivieren; der Release-Titel nennt den Branch.
 Für Beiträge genügt der Abschnitt **New Version** im [Changelog](CHANGELOG.md).
-Die vollständige nummerierte Historie steht im Changelog des jeweiligen Release-Tags.
+Die vollständige nummerierte Historie steht im Changelog des jeweiligen Release-Tags
+und, bis auf einen gerade erst veröffentlichten Release, auch im Changelog von `main`.
 
 ## Lizenz
 
