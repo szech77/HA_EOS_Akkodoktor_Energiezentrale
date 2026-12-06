@@ -9,7 +9,7 @@ import type { BasePrice, CostSettings } from '@/types/usage'
 import { RequestError } from '@/utils/bridge'
 import { isNumber } from '@/utils/format'
 
-export type Section = 'battery' | 'car' | 'calendar' | 'costs' | 'system' | 'wizard'
+export type Section = 'battery' | 'car' | 'calendar' | 'costs' | 'overview' | 'system' | 'wizard'
 export type FieldValue = string | number | boolean
 export type Values = Record<string, FieldValue>
 
@@ -17,7 +17,7 @@ export const NUMBER_FIELDS = ['reserve_w', 'regulation_interval_s', 'battery_min
 export const SWITCH_FIELDS = ['battery_pv_support', 'battery_pv_start', 'holiday_catholic'] as const
 export const TEXT_FIELDS = ['holiday_state', 'holiday_locality'] as const
 export const DAILY_FIELDS: readonly string[] = [...NUMBER_FIELDS, ...SWITCH_FIELDS, ...TEXT_FIELDS]
-export const COST_FIELDS = ['pv_price_source', 'pv_price_ct', 'capacity_wh', 'base_price_eur_month', 'base_price_history', 'efficiency_source', 'charge_efficiency', 'discharge_efficiency', 'initial_price_ct'] as const
+export const COST_FIELDS = ['pv_price_source', 'pv_price_ct', 'capacity_wh', 'base_price_eur_month', 'base_price_history', 'efficiency_source', 'charge_efficiency', 'discharge_efficiency', 'initial_price_ct', 'co2_factor_g'] as const
 
 /** Section of each field, to show the first field the backend rejected. */
 const SECTION_OF: Readonly<Record<string, Section>> = {
@@ -174,7 +174,7 @@ export function createSettingsStore(
   }
   function costValues(): Record<string, unknown> {
     const values: Record<string, unknown> = {}
-    for (const name of ['pv_price_ct', 'charge_efficiency', 'discharge_efficiency', 'capacity_wh', 'base_price_eur_month']) values[name] = number(cost[name] ?? '')
+    for (const name of ['pv_price_ct', 'charge_efficiency', 'discharge_efficiency', 'capacity_wh', 'base_price_eur_month', 'co2_factor_g']) values[name] = number(cost[name] ?? '')
     values['base_price_history'] = (JSON.parse(String(cost['base_price_history'] ?? '[]')) as BasePrice[]).map(row => ({
       ...row, amount_eur: Number(row.amount_eur),
       ...('grid_price_ct' in row ? { grid_price_ct: row.grid_price_ct == null || String(row.grid_price_ct) === '' ? null : Number(row.grid_price_ct) } : {}),

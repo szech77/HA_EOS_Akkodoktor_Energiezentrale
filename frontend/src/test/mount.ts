@@ -77,11 +77,14 @@ export function mountOverview(context: TestContext, id: string) {
   const now = shallowRef(host.now())
   const store = createOverviewStore(host, snapshot, now, './logo.svg#mark')
   let app: App | null = null
+  // Arrangement mode follows the route (#overview/edit) in the panel.
+  const edit = shallowRef(false)
   return {
-    show() {
+    show(options: { readonly edit?: boolean } = {}) {
       snapshot.value = context.getSnapshot() as unknown as OverviewSnapshot
       now.value = host.now()
-      if (!app) (app = createApp(OverviewView).provide(OVERVIEW_STORE, store)).mount(target(id))
+      if (options.edit !== undefined) edit.value = options.edit
+      if (!app) (app = createApp({ render: () => h(OverviewView, { edit: edit.value }) }).provide(OVERVIEW_STORE, store)).mount(target(id))
     },
   }
 }

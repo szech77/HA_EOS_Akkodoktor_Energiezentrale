@@ -4,6 +4,7 @@ from copy import copy, deepcopy
 from datetime import datetime, timedelta, timezone
 from functools import partial
 import logging
+from pathlib import Path
 import sqlite3
 from time import monotonic
 
@@ -28,6 +29,9 @@ from .energy.charge_view import charge_plan
 from .energy.pv_view import pv_effects, pv_hours, pv_now, weather_days
 from .energy.power_profile import battery_origin, day_bounds, power_profile
 from .energy.pv_report import pv_forecast
+from .energy.overview_layout import (consumer_options, default_layout, live_values, load_layout, needs_period_reports,
+                                     periods, previous_date, previous_periods, save_layout, tile_key, tile_values,
+                                     validate_layout)
 from .energy.presentation import measured_pv_energy, mode_timeline, node_problems, plan_events
 from .weather_forecast import WeatherForecast
 
@@ -49,6 +53,14 @@ class EnergyCoordinator(DataUpdateCoordinator):
         self.accounting_refresh_task = None
         self.accounting_revision = 0
         self.day_historical = None
+        # Start page layout, read once in the executor; reports of its month and year tiles.
+        self.overview_layout = None
+        self.overview_reports = {}
+        # Native tile sensors that are enabled in HA, and their month/year/comparison values.
+        self.tile_entities = {}
+        self.tile_period_values = {}
+        self.tile_refresh_task = None
+        self.tile_refresh_at = float('-inf')
         self.history_for_view = {'local':[], 'vehicles':{}}
         self.eos_poll_tasks = {}
         self.eos_poll_started = {"plan": float("-inf"), "solution": float("-inf"), "prices": float("-inf")}
@@ -142,6 +154,8 @@ class EnergyCoordinator(DataUpdateCoordinator):
                 result['pv_price_ct'] = None
                 if isinstance(self.app, Controller):
                     self.app.record_failure("accounting", error)
+            # Read the start page layout here, in the executor; the presentation only uses it.
+            self._layout()
             result["errors"] = self.app.visible_errors(now) if isinstance(self.app, Controller) else dict(self.app.errors)
             if isinstance(self.app, Controller):
                 result['error_details'] = dict(self.app.error_details)
@@ -179,6 +193,8 @@ class EnergyCoordinator(DataUpdateCoordinator):
             vehicle['charge_plan'] = charge_plan({'armed':result.get('armed'), **vehicle}, now, result.get('pv_price_ct'))
         result['pv_now'] = pv_now(result, now)
         result['pv_effects'] = pv_effects(result, now)
+        result['overview'] = self._overview_view(result, {'day': result.get('accounting')})
+        result['tile_entities'] = self._tile_entity_values(result)
         self.issue_log.update('indicators', [{'id':'battery_minimum', 'code':'battery_minimum', 'severity':'info'}]
                               if result['battery_low'] else [])
         if result['control_status'] != self.control_status:
@@ -217,6 +233,7 @@ class EnergyCoordinator(DataUpdateCoordinator):
             except (OSError, ValueError) as error:
                 raise UpdateFailed("Local controller unavailable") from error
             self._schedule_accounting_refresh()
+            self._schedule_tile_refresh()
             self._schedule_battery_sync()
             self._schedule_goal_sync()
             self._schedule_vehicle_sync()
@@ -597,6 +614,137 @@ class EnergyCoordinator(DataUpdateCoordinator):
             self.report_success(area)
             self.async_set_updated_data(result)
 
+    def _overview_path(self):
+        return Path(self.app.config.directory) / 'overview.json'
+
+    def _layout(self):
+        """Stored start page layout (executor only); an unreadable file falls back to the default."""
+        if self.overview_layout is None:
+            layout, error = load_layout(self._overview_path())
+            if error is None:
+                self.report_success('overview_layout')
+            else:
+                self.report_failure('overview_layout', error, 'overview_layout_invalid')
+            self.overview_layout = layout
+        return self.overview_layout
+
+    def _overview_view(self, data, reports, layout=None, previous=None):
+        """Layout, choices and tile values; no I/O, so the event loop may call it too."""
+        if layout is None:
+            # Read in the executor by the poll or the editor; until then the default applies.
+            layout = self.overview_layout if self.overview_layout is not None else default_layout()
+        zone = self.app.config.zone
+        now = datetime.now(zone)
+        values = {**live_values(layout, data, now), **tile_values(layout, reports, previous, now)}
+        if previous is None:
+            # Comparisons need the previous period, which only the "overview" request loads.
+            values = {key: value for key, value in values.items() if not key.startswith('cost_compare:')}
+        return {'layout': layout, 'default': default_layout(),
+                'consumers': consumer_options(data.get('features'), data.get('vehicles')), 'values': values}
+
+    async def _overview_report(self, period, previous=False):
+        """Report of the current (or previous) period for the start page, reused for five minutes."""
+        today = datetime.now(self.app.config.zone).date()
+        key = (period, previous, today.isoformat(), self.accounting_revision)
+        cached = self.overview_reports.get(key)
+        if cached is not None and monotonic() - cached[0] < 300:
+            return cached[1]
+        request = {'period': period, 'date': previous_date(period, today).isoformat()} if previous else {'period': period}
+        try:
+            report = await self.async_accounting(request)
+        except (OSError, sqlite3.Error, ValueError, TypeError, KeyError) as error:
+            self.report_failure('overview', error, 'report_unavailable')
+            return None
+        self.report_success('overview')
+        self.overview_reports = {item: value for item, value in self.overview_reports.items()
+                                 if item[2:] == key[2:]}
+        self.overview_reports[key] = (monotonic(), report)
+        return report
+
+    # Native tile sensors -------------------------------------------------------------------
+    TILE_REFRESH_S = 900
+
+    def register_tile_entity(self, item):
+        """An enabled tile sensor; its month or year values are computed from now on."""
+        key = tile_key(item)
+        first = key not in self.tile_entities
+        self.tile_entities[key] = item
+        if first and needs_period_reports(item):
+            # A newly enabled sensor gets its value soon instead of after the next interval.
+            self.tile_refresh_at = float('-inf')
+
+    def unregister_tile_entity(self, item):
+        self.tile_entities.pop(tile_key(item), None)
+        self.tile_period_values.pop(tile_key(item), None)
+
+    def tile_value(self, key):
+        return (self.tile_period_values.get(key) or ((self.data or {}).get('tile_entities') or {}).get(key))
+
+    def _tile_entity_values(self, data):
+        """Live and today's values of the enabled tile sensors; no I/O."""
+        items = [item for item in self.tile_entities.values() if not needs_period_reports(item)]
+        if not items:
+            return {}
+        now = datetime.now(self.app.config.zone)
+        return {**live_values(items, data, now), **tile_values(items, {'day': data.get('accounting')}, None, now)}
+
+    def _schedule_tile_refresh(self):
+        items = [item for item in self.tile_entities.values() if needs_period_reports(item)]
+        if (not items or self.closing or monotonic() - self.tile_refresh_at < self.TILE_REFRESH_S
+                or (self.tile_refresh_task and not self.tile_refresh_task.done())):
+            return
+        self.tile_refresh_at = monotonic()
+        self.tile_refresh_task = self.hass.async_create_background_task(
+            self._async_refresh_tiles(items), "EOS tile sensor refresh")
+
+    async def _async_refresh_tiles(self, items):
+        """Month, year and comparison values of the enabled tile sensors, outside the control lock."""
+        reports, previous = {}, {}
+        for period in periods(items):
+            reports[period] = ((self.data or {}).get('accounting') if period == 'day'
+                               else await self._overview_report(period))
+        for period in previous_periods(items):
+            previous[period] = await self._overview_report(period, previous=True)
+        if self.closing:
+            return
+        self.tile_period_values = tile_values(items, reports, previous, datetime.now(self.app.config.zone))
+        self.async_update_listeners()
+
+    async def async_overview(self, values):
+        """Start page layout with the values of all its tiles.
+
+        ``layout`` saves a layout first; ``preview`` only computes the values of an edited,
+        unsaved layout for the editor and leaves the stored one unchanged.
+        """
+        if self.closing:
+            raise ValueError('Integration is stopping')
+        if values and values.keys() not in ({'layout'}, {'preview'}):
+            raise BackendError('Unknown start page fields', reason='unknown_fields')
+        save = 'layout' in values
+        if 'preview' in values:
+            layout = validate_layout(values['preview'])
+        else:
+            async with self.work_lock:
+                def run():
+                    if save:
+                        checked = validate_layout(values['layout'])
+                        save_layout(self._overview_path(), checked)
+                        self.overview_layout = checked
+                        self.report_success('overview_layout')
+                    return self._layout()
+                layout = await self.hass.async_add_executor_job(run)
+        data = self.data or {}
+        reports, previous = {}, {}
+        for period in periods(layout):
+            reports[period] = data.get('accounting') if period == 'day' else await self._overview_report(period)
+        for period in previous_periods(layout):
+            previous[period] = await self._overview_report(period, previous=True)
+        result = self._overview_view(data, reports, layout, previous)
+        if save and self.data:
+            # The next snapshot shows the saved layout at once, before the next poll.
+            self.data = {**self.data, 'overview': self._overview_view(self.data, {'day': self.data.get('accounting')})}
+        return result
+
     def _savings_context(self, result):
         """Battery limits and the single vehicle's goal for the savings comparison."""
         options, daily = self.app.config.options, getattr(self.app.config, "daily", {}) or {}
@@ -725,6 +873,8 @@ class EnergyCoordinator(DataUpdateCoordinator):
         # Mark shutdown before waiting for an in-flight tick, so a service
         # disappearing during HA shutdown does not clear the saved user intent.
         self.closing = True
+        if self.tile_refresh_task and not self.tile_refresh_task.done():
+            self.tile_refresh_task.cancel()
         if self.battery_sync_task and not self.battery_sync_task.done():
             self.battery_sync_task.cancel()
         for task in self.goal_sync_tasks.values():

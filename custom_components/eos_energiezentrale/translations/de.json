@@ -22,6 +22,7 @@
           "grid_entity": "Netzleistung (positiv = Bezug)",
           "heat_entity": "Wärmepumpe (optional; leer = nicht vorhanden)",
           "price_entity": "Bezugspreis (optional; leer = Plugin oder EOS)",
+          "co2_entity": "CO2-Intensität Netzstrom (optional, z. B. Electricity Maps; leer = fester Faktor)",
           "car_soc_entity": "E-Auto-SoC (optional)",
           "car_soc_scale": "Fahrzeug-SoC-Einheit",
           "car_range_entity": "E-Auto-Reichweite (optional)",
@@ -197,6 +198,7 @@
           "grid_entity": "Netzleistung (positiv = Bezug)",
           "heat_entity": "Wärmepumpe (optional; leer = nicht vorhanden)",
           "price_entity": "Bezugspreis (optional; leer = Plugin oder EOS)",
+          "co2_entity": "CO2-Intensität Netzstrom (optional, z. B. Electricity Maps; leer = fester Faktor)",
           "car_soc_entity": "E-Auto-SoC (optional)",
           "car_soc_scale": "Fahrzeug-SoC-Einheit",
           "car_range_entity": "E-Auto-Reichweite (optional)",
@@ -529,6 +531,288 @@
       },
       "car_status": {
         "name": "{vehicle} Ladestatus"
+      },
+      "tile_consumption_day_total": {
+        "name": "Verbrauch heute"
+      },
+      "tile_consumption_day_house": {
+        "name": "Verbrauch heute Haushalt"
+      },
+      "tile_consumption_day_heat": {
+        "name": "Verbrauch heute Wärmepumpe"
+      },
+      "tile_consumption_day_car": {
+        "name": "Verbrauch heute E-Auto"
+      },
+      "tile_consumption_day_vehicle": {
+        "name": "Verbrauch heute {vehicle}"
+      },
+      "tile_consumption_month_total": {
+        "name": "Verbrauch diesen Monat"
+      },
+      "tile_consumption_month_house": {
+        "name": "Verbrauch diesen Monat Haushalt"
+      },
+      "tile_consumption_month_heat": {
+        "name": "Verbrauch diesen Monat Wärmepumpe"
+      },
+      "tile_consumption_month_car": {
+        "name": "Verbrauch diesen Monat E-Auto"
+      },
+      "tile_consumption_month_vehicle": {
+        "name": "Verbrauch diesen Monat {vehicle}"
+      },
+      "tile_consumption_year_total": {
+        "name": "Verbrauch dieses Jahr"
+      },
+      "tile_consumption_year_house": {
+        "name": "Verbrauch dieses Jahr Haushalt"
+      },
+      "tile_consumption_year_heat": {
+        "name": "Verbrauch dieses Jahr Wärmepumpe"
+      },
+      "tile_consumption_year_car": {
+        "name": "Verbrauch dieses Jahr E-Auto"
+      },
+      "tile_consumption_year_vehicle": {
+        "name": "Verbrauch dieses Jahr {vehicle}"
+      },
+      "tile_cost_day_total": {
+        "name": "Kosten heute"
+      },
+      "tile_cost_day_house": {
+        "name": "Kosten heute Haushalt"
+      },
+      "tile_cost_day_heat": {
+        "name": "Kosten heute Wärmepumpe"
+      },
+      "tile_cost_day_car": {
+        "name": "Kosten heute E-Auto"
+      },
+      "tile_cost_day_vehicle": {
+        "name": "Kosten heute {vehicle}"
+      },
+      "tile_cost_month_total": {
+        "name": "Kosten diesen Monat"
+      },
+      "tile_cost_month_house": {
+        "name": "Kosten diesen Monat Haushalt"
+      },
+      "tile_cost_month_heat": {
+        "name": "Kosten diesen Monat Wärmepumpe"
+      },
+      "tile_cost_month_car": {
+        "name": "Kosten diesen Monat E-Auto"
+      },
+      "tile_cost_month_vehicle": {
+        "name": "Kosten diesen Monat {vehicle}"
+      },
+      "tile_cost_year_total": {
+        "name": "Kosten dieses Jahr"
+      },
+      "tile_cost_year_house": {
+        "name": "Kosten dieses Jahr Haushalt"
+      },
+      "tile_cost_year_heat": {
+        "name": "Kosten dieses Jahr Wärmepumpe"
+      },
+      "tile_cost_year_car": {
+        "name": "Kosten dieses Jahr E-Auto"
+      },
+      "tile_cost_year_vehicle": {
+        "name": "Kosten dieses Jahr {vehicle}"
+      },
+      "tile_savings_day_total": {
+        "name": "Ersparnis heute"
+      },
+      "tile_savings_day_house": {
+        "name": "Ersparnis heute Haushalt"
+      },
+      "tile_savings_day_heat": {
+        "name": "Ersparnis heute Wärmepumpe"
+      },
+      "tile_savings_day_car": {
+        "name": "Ersparnis heute E-Auto"
+      },
+      "tile_savings_day_vehicle": {
+        "name": "Ersparnis heute {vehicle}"
+      },
+      "tile_savings_month_total": {
+        "name": "Ersparnis diesen Monat"
+      },
+      "tile_savings_month_house": {
+        "name": "Ersparnis diesen Monat Haushalt"
+      },
+      "tile_savings_month_heat": {
+        "name": "Ersparnis diesen Monat Wärmepumpe"
+      },
+      "tile_savings_month_car": {
+        "name": "Ersparnis diesen Monat E-Auto"
+      },
+      "tile_savings_month_vehicle": {
+        "name": "Ersparnis diesen Monat {vehicle}"
+      },
+      "tile_savings_year_total": {
+        "name": "Ersparnis dieses Jahr"
+      },
+      "tile_savings_year_house": {
+        "name": "Ersparnis dieses Jahr Haushalt"
+      },
+      "tile_savings_year_heat": {
+        "name": "Ersparnis dieses Jahr Wärmepumpe"
+      },
+      "tile_savings_year_car": {
+        "name": "Ersparnis dieses Jahr E-Auto"
+      },
+      "tile_savings_year_vehicle": {
+        "name": "Ersparnis dieses Jahr {vehicle}"
+      },
+      "tile_pv_energy_day": {
+        "name": "PV-Erzeugung heute"
+      },
+      "tile_pv_energy_month": {
+        "name": "PV-Erzeugung diesen Monat"
+      },
+      "tile_pv_energy_year": {
+        "name": "PV-Erzeugung dieses Jahr"
+      },
+      "tile_grid_energy_day": {
+        "name": "Netzbezug heute"
+      },
+      "tile_grid_energy_month": {
+        "name": "Netzbezug diesen Monat"
+      },
+      "tile_grid_energy_year": {
+        "name": "Netzbezug dieses Jahr"
+      },
+      "tile_grid_price_day": {
+        "name": "Ø Strompreis heute"
+      },
+      "tile_grid_price_month": {
+        "name": "Ø Strompreis diesen Monat"
+      },
+      "tile_grid_price_year": {
+        "name": "Ø Strompreis dieses Jahr"
+      },
+      "tile_grid_cost_day": {
+        "name": "Kosten Netzbezug heute"
+      },
+      "tile_grid_cost_month": {
+        "name": "Kosten Netzbezug diesen Monat"
+      },
+      "tile_grid_cost_year": {
+        "name": "Kosten Netzbezug dieses Jahr"
+      },
+      "tile_battery_energy_day": {
+        "name": "Energie aus Akku heute"
+      },
+      "tile_battery_energy_month": {
+        "name": "Energie aus Akku diesen Monat"
+      },
+      "tile_battery_energy_year": {
+        "name": "Energie aus Akku dieses Jahr"
+      },
+      "tile_battery_cost_day": {
+        "name": "Kosten Speicherentladung heute"
+      },
+      "tile_battery_cost_month": {
+        "name": "Kosten Speicherentladung diesen Monat"
+      },
+      "tile_battery_cost_year": {
+        "name": "Kosten Speicherentladung dieses Jahr"
+      },
+      "tile_autarky_day": {
+        "name": "Autarkie heute"
+      },
+      "tile_autarky_month": {
+        "name": "Autarkie diesen Monat"
+      },
+      "tile_autarky_year": {
+        "name": "Autarkie dieses Jahr"
+      },
+      "tile_self_consumption_day": {
+        "name": "Eigenverbrauchsquote heute"
+      },
+      "tile_self_consumption_month": {
+        "name": "Eigenverbrauchsquote diesen Monat"
+      },
+      "tile_self_consumption_year": {
+        "name": "Eigenverbrauchsquote dieses Jahr"
+      },
+      "tile_feed_in_day": {
+        "name": "Einspeisevergütung heute"
+      },
+      "tile_feed_in_month": {
+        "name": "Einspeisevergütung diesen Monat"
+      },
+      "tile_feed_in_year": {
+        "name": "Einspeisevergütung dieses Jahr"
+      },
+      "tile_net_cost_day": {
+        "name": "Netto-Stromkosten heute"
+      },
+      "tile_net_cost_month": {
+        "name": "Netto-Stromkosten diesen Monat"
+      },
+      "tile_net_cost_year": {
+        "name": "Netto-Stromkosten dieses Jahr"
+      },
+      "tile_savings_split_day": {
+        "name": "Ersparnis ohne Auto heute"
+      },
+      "tile_savings_split_month": {
+        "name": "Ersparnis ohne Auto diesen Monat"
+      },
+      "tile_savings_split_year": {
+        "name": "Ersparnis ohne Auto dieses Jahr"
+      },
+      "tile_cost_forecast_month": {
+        "name": "Kostenprognose diesen Monat"
+      },
+      "tile_cost_forecast_year": {
+        "name": "Kostenprognose dieses Jahr"
+      },
+      "tile_cost_compare_day": {
+        "name": "Kosten gestern"
+      },
+      "tile_cost_compare_month": {
+        "name": "Kosten Vormonat"
+      },
+      "tile_cost_compare_year": {
+        "name": "Kosten Vorjahr"
+      },
+      "tile_pv_today": {
+        "name": "PV heute"
+      },
+      "tile_cheapest_window": {
+        "name": "Günstigstes Netzfenster"
+      },
+      "tile_pv_tomorrow": {
+        "name": "PV-Prognose morgen"
+      },
+      "tile_next_event": {
+        "name": "Nächstes EOS-Ereignis"
+      },
+      "tile_battery_outlook": {
+        "name": "Speicher voll oder leer um"
+      },
+      "tile_vehicle_range_km": {
+        "name": "{vehicle} Reichweite"
+      },
+      "tile_vehicle_reached_at": {
+        "name": "{vehicle} Ladeziel erreicht um"
+      },
+      "house_total": {
+        "name": "Haus gesamt"
+      },
+      "tile_co2_savings_day": {
+        "name": "CO2-Einsparung heute"
+      },
+      "tile_co2_savings_month": {
+        "name": "CO2-Einsparung diesen Monat"
+      },
+      "tile_co2_savings_year": {
+        "name": "CO2-Einsparung dieses Jahr"
       }
     },
     "switch": {

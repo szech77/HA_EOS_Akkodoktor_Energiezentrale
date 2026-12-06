@@ -1,11 +1,15 @@
-"""Native metering, SoC estimates and EOS modes."""
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+"""Native metering, SoC estimates, EOS modes and every value of the start page tiles."""
+from datetime import datetime
 
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+
+from .energy.domain import instant
+from .energy.overview_layout import DEFAULT_ENTITIES, entity_items, tile_key
 from .entity import EnergyEntity
 
 SENSORS = {
     "solar": ("kW", "power"), "house": ("kW", "power"), "heat": ("kW", "power"),
-    "grid": ("kW", "power"), "car": ("kW", "power"), "battery": ("kW", "power"),
+    "grid": ("kW", "power"), "car": ("kW", "power"), "battery": ("kW", "power"), "house_total": ("kW", "power"),
     "battery_charge": ("kW", "power"), "battery_discharge": ("kW", "power"),
     "battery_soc": ("%", "battery"), "car_soc": ("%", "battery"),
     "car_soc_factor": (None, None), "price": ("ct/kWh", None),
@@ -19,7 +23,105 @@ async def async_setup_entry(hass, entry, async_add_entities):
     for identity,app,_ in getattr(coordinator.app,"controllers",[]):
         entities.extend(VehicleSensor(coordinator,identity,app.config.options["vehicle_name"],key)
                         for key in ("car","car_soc","car_soc_factor","car_mode","car_status"))
+    data = coordinator.data or {}
+    for item in entity_items(data.get("features"), data.get("vehicles")):
+        fields = ("range_km", "reached_at") if item["id"] == "vehicle" else (None,)
+        entities.extend(TileSensor(coordinator, item, field) for field in fields)
     async_add_entities(entities)
+
+
+# Main value, unit, device class and state class of each tile kind; other fields become attributes.
+ENERGY = ("kwh", "kWh", SensorDeviceClass.ENERGY, SensorStateClass.TOTAL)
+MONEY = ("eur", "EUR", SensorDeviceClass.MONETARY, SensorStateClass.TOTAL)
+PERCENT = ("percent", "%", None, SensorStateClass.MEASUREMENT)
+TILE_SENSORS = {
+    "consumption": ENERGY, "pv_energy": ENERGY, "grid_energy": ENERGY, "battery_energy": ENERGY,
+    "cost": MONEY, "grid_cost": MONEY, "battery_cost": MONEY, "net_cost": MONEY, "feed_in": MONEY, "savings": MONEY,
+    # Savings of everything except vehicle charging; the vehicle part is the savings sensor of the car.
+    "savings_split": ("other_eur", "EUR", SensorDeviceClass.MONETARY, SensorStateClass.TOTAL),
+    # The whole previous period and a projection are no running totals.
+    "cost_compare": ("previous_eur", "EUR", SensorDeviceClass.MONETARY, None),
+    "cost_forecast": ("eur", "EUR", SensorDeviceClass.MONETARY, None),
+    "grid_price": ("price_ct", "ct/kWh", None, SensorStateClass.MEASUREMENT),
+    "autarky": PERCENT, "self_consumption": PERCENT,
+    "co2_savings": ("kg", "kg", SensorDeviceClass.WEIGHT, SensorStateClass.TOTAL),
+    "pv_today": ENERGY, "pv_tomorrow": ("kwh", "kWh", SensorDeviceClass.ENERGY, None),
+    "cheapest_window": ("start", None, SensorDeviceClass.TIMESTAMP, None),
+    "battery_outlook": ("time", None, SensorDeviceClass.TIMESTAMP, None),
+    "next_event": ("time", None, SensorDeviceClass.TIMESTAMP, None),
+    "range_km": ("range_km", "km", SensorDeviceClass.DISTANCE, SensorStateClass.MEASUREMENT),
+    "reached_at": ("reached_at", None, SensorDeviceClass.TIMESTAMP, None),
+}
+FIXED_CONSUMERS = ("total", "house", "heat", "car")
+
+
+def tile_translation_key(item, field=None):
+    """Translation of a tile sensor: kind, period and consumer; vehicles by name placeholder."""
+    if item["id"] == "vehicle":
+        return f"tile_vehicle_{field}"
+    parts = ["tile", item["id"], item.get("period")]
+    consumer = item.get("consumer")
+    if consumer is not None:
+        parts.append(consumer if consumer in FIXED_CONSUMERS else "vehicle")
+    return "_".join(part for part in parts if part)
+
+
+class TileSensor(EnergyEntity, SensorEntity):
+    """One value of a start page tile; month and year values follow a slower background refresh."""
+
+    def __init__(self, coordinator, item, field=None):
+        key = tile_key(item)
+        super().__init__(coordinator, f"tile_{key}{'_' + field if field else ''}")
+        self.item, self.tile = item, key
+        self.spec = TILE_SENSORS[field or item["id"]]
+        self._attr_translation_key = tile_translation_key(item, field)
+        consumer = item.get("consumer") or ""
+        if consumer.startswith("car/") or item["id"] == "vehicle":
+            names = {option.get("id"): option.get("name") for option in (coordinator.data or {}).get("vehicles") or []}
+            self._attr_translation_placeholders = {"vehicle": str(names.get(consumer[4:]) or (coordinator.data or {}).get("vehicle_name")
+                                                                  or coordinator.app.config.options.get("vehicle_name") or "E-Auto")}
+        _, unit, device_class, state_class = self.spec
+        self._attr_native_unit_of_measurement = unit
+        self._attr_device_class = device_class
+        self._attr_state_class = state_class
+        if unit is not None:
+            self._attr_suggested_display_precision = 0 if unit == "km" else 2 if unit in ("EUR", "kWh") else 1
+        self._attr_entity_registry_enabled_default = key in DEFAULT_ENTITIES or item["id"] == "vehicle"
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.coordinator.register_tile_entity(self.item)
+
+    async def async_will_remove_from_hass(self):
+        self.coordinator.unregister_tile_entity(self.item)
+        await super().async_will_remove_from_hass()
+
+    @property
+    def value(self):
+        return self.coordinator.tile_value(self.tile) or {}
+
+    @property
+    def native_value(self):
+        field = self.spec[0]
+        raw = self.value.get(field) if self.value.get("available") else None
+        if raw is None:
+            return None
+        return instant(raw) if self.device_class == SensorDeviceClass.TIMESTAMP else raw
+
+    @property
+    def last_reset(self):
+        """Start of the running day, month or year for totals that restart each period."""
+        if self.state_class != SensorStateClass.TOTAL:
+            return None
+        now = datetime.now(self.coordinator.app.config.zone)
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        period = self.item.get("period", "day")
+        return start.replace(day=1) if period == "month" else start.replace(month=1, day=1) if period == "year" else start
+
+    @property
+    def extra_state_attributes(self):
+        field = self.spec[0]
+        return {key: value for key, value in self.value.items() if key not in ("available", field) and value is not None} or None
 
 
 class EnergySensor(EnergyEntity, SensorEntity):

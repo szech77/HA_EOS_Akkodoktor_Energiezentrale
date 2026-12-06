@@ -213,7 +213,9 @@ def reading(states, entity, now, kind, max_age=None):
             return None
     scales = {"power": {"W": 1, "kW": 1000}, "solar": {"W": 1, "kW": 1000},
               "price": {"EUR/kWh": 100, "€/kWh": 100, "ct/kWh": 1, "c/kWh": 1},
-              "range": {"km": 1, "mi": 1.609344}}
+              "range": {"km": 1, "mi": 1.609344},
+              "co2": {"gCO2eq/kWh": 1, "gCO2e/kWh": 1, "gCO2/kWh": 1, "g/kWh": 1,
+                      "kgCO2eq/kWh": 1000, "kgCO2e/kWh": 1000, "kg/kWh": 1000}}
     if kind in scales:
         scale = scales[kind].get(unit)
         return value * scale if scale is not None else None

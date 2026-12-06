@@ -26,6 +26,11 @@ elif op=='pvEffects': result=pv_effects(args['data'],now)
 elif op=='pvNow': result=pv_now(args['data'],now)
 elif op=='nodeProblems': result=node_problems(args['data'],args.get('vehicles',[]))
 elif op=='sourceDiagnostics': result=source_diagnostics(args['data'],now)
+elif op=='overviewValues':
+    from zoneinfo import ZoneInfo
+    from custom_components.eos_energiezentrale.energy.overview_layout import live_values,tile_values,validate_layout
+    layout=validate_layout(args['data']);local=now.astimezone(ZoneInfo(args.get('zone','Europe/Berlin')))
+    result={**live_values(layout,args.get('snapshot',{}),now),**tile_values(layout,args.get('reports',{}),args.get('previous'),local)}
 elif op=='balancedDiagnostics':
     from custom_components.eos_energiezentrale.energy.consumption import ConsumptionBalance,apply_balance
     data=args['data'];data['live']=apply_balance(dict(data['live']),ConsumptionBalance().update(data['live'],now))

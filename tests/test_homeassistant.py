@@ -2487,6 +2487,124 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(before.unique_id,renamed.unique_id)
 
 
+    async def test_start_page_layout_is_saved_via_the_api_and_its_tiles_get_their_values(self):
+        coordinator, app = self.controller()
+        # The snapshot of the first poll carries the default layout with the values of today's tiles.
+        snapshot = await coordinator._async_update_data()
+        self.assertEqual([item['id'] for item in snapshot['overview']['layout']],
+                         ['pv_today', 'grid', 'battery', 'savings', 'flow', 'plan'])
+        self.assertIn('savings:day:total', snapshot['overview']['values'])
+        self.assertFalse((self.directory/'overview.json').exists())
+        coordinator.data = {**snapshot, 'features': {'heat': True},
+                            'accounting': {'savings': {'saving_eur': 0.4, 'percent': 5.0, 'estimated': False}}}
+        month = {'total': {'total': {'kwh': 120.0, 'cost_eur': 30.0, 'cost_available': True}}}
+        layout = [{'id': 'flow'}, {'id': 'consumption', 'period': 'month', 'consumer': 'total'},
+                  {'id': 'savings', 'period': 'day', 'consumer': 'total'}]
+        with patch.object(coordinator, 'async_accounting', AsyncMock(return_value=month)) as accounting:
+            connection = await self.invoke({'action': 'overview', 'values': {'layout': layout}})
+            result = connection.send_result.call_args.args[1]
+            self.assertEqual(result['layout'], layout)
+            self.assertEqual(result['values']['consumption:month:total'], {'available': True, 'kwh': 120.0, 'estimated': False})
+            self.assertEqual(result['values']['savings:day:total']['eur'], 0.4)
+            self.assertEqual([item['key'] for item in result['consumers']], ['total', 'house', 'heat'])
+            self.assertEqual(json.loads((self.directory/'overview.json').read_text(encoding='utf-8')), layout)
+            # The panel sees the saved layout at once; the month report is reused.
+            self.assertEqual(coordinator.data['overview']['layout'], layout)
+            await self.invoke({'action': 'overview', 'values': {}})
+            accounting.assert_awaited_once_with({'period': 'month'})
+            # The editor previews an unsaved layout with real values; the stored layout stays.
+            preview = [{'id': 'cost', 'period': 'month', 'consumer': 'total'}]
+            connection = await self.invoke({'action': 'overview', 'values': {'preview': preview}})
+            result = connection.send_result.call_args.args[1]
+            self.assertEqual(result['layout'], preview)
+            self.assertEqual(result['values'], {'cost:month:total': {'available': True, 'eur': 30.0, 'partial': False,
+                                                                     'estimated': False, 'price_ct': None}})
+            self.assertEqual(coordinator.data['overview']['layout'], layout)
+        for values in ({'layout': [{'id': 'flow'}, {'id': 'flow'}]}, {'layout': layout, 'extra': 1},
+                       {'preview': [{'id': 'unknown'}]}, {'layout': layout, 'preview': layout}):
+            connection = await self.invoke({'action': 'overview', 'values': values})
+            connection.send_error.assert_called_once()
+        self.assertEqual(json.loads((self.directory/'overview.json').read_text(encoding='utf-8')), layout)
+
+    async def test_an_unreadable_start_page_layout_falls_back_to_the_default_and_is_logged(self):
+        coordinator, _ = self.controller()
+        (self.directory/'overview.json').write_text('{broken', encoding='utf-8')
+        with self.assertLogs('custom_components.eos_energiezentrale.coordinator', level='WARNING') as logs:
+            snapshot = await coordinator._async_update_data()
+        self.assertEqual(snapshot['overview']['layout'], snapshot['overview']['default'])
+        self.assertTrue(any('overview_layout_invalid' in line for line in logs.output))
+        # Saving a new layout replaces the unreadable file and resolves the notice.
+        with self.assertLogs('custom_components.eos_energiezentrale.coordinator', level='INFO') as logs:
+            await coordinator.async_overview({'layout': [{'id': 'grid'}]})
+        self.assertTrue(any('overview_layout' in line and 'resolved' in line for line in logs.output))
+
+
+    async def test_every_tile_value_is_a_native_sensor_with_translated_name_and_only_some_enabled(self):
+        from custom_components.eos_energiezentrale.sensor import TILE_SENSORS, TileSensor, tile_translation_key
+        from custom_components.eos_energiezentrale.energy.overview_layout import entity_items
+        coordinator, _ = self.controller()
+        coordinator.data = {'features': {'heat': True, 'car': True}, 'vehicles': [
+            {'id': 'id4', 'name': 'VW ID.4'}, {'id': 'a/b', 'name': 'Leapmotor'}]}
+        items = entity_items(coordinator.data['features'], coordinator.data['vehicles'])
+        sensors = [TileSensor(coordinator, item, field) for item in items
+                   for field in (('range_km', 'reached_at') if item['id'] == 'vehicle' else (None,))]
+        strings = {lang: json.loads((Path(__file__).parents[1]/'custom_components/eos_energiezentrale/translations'/f'{lang}.json')
+                                    .read_text(encoding='utf-8'))['entity']['sensor'] for lang in ('de', 'en')}
+        for sensor in sensors:
+            for lang in ('de', 'en'):
+                self.assertIn(sensor.translation_key, strings[lang], sensor.translation_key)
+        self.assertEqual(len({sensor.unique_id for sensor in sensors}), len(sensors))
+        enabled = sorted(sensor.translation_key for sensor in sensors if sensor.entity_registry_enabled_default)
+        self.assertEqual(enabled, sorted([
+            'tile_autarky_month', 'tile_battery_outlook', 'tile_cheapest_window', 'tile_co2_savings_month', 'tile_co2_savings_year',
+            'tile_cost_month_total', 'tile_feed_in_month',
+            'tile_net_cost_month', 'tile_pv_today', 'tile_pv_tomorrow', 'tile_savings_day_total', 'tile_savings_month_total',
+            'tile_savings_year_total', *['tile_vehicle_range_km', 'tile_vehicle_reached_at'] * 2]))
+        self.assertEqual(strings['de'][tile_translation_key({'id': 'cost', 'period': 'month', 'consumer': 'car/a/b'})]['name'],
+                         'Kosten diesen Monat {vehicle}')
+        leap = next(sensor for sensor in sensors if sensor.item == {'id': 'vehicle', 'consumer': 'car/a/b'} and sensor.spec[0] == 'range_km')
+        self.assertEqual(leap.translation_placeholders, {'vehicle': 'Leapmotor'})
+        self.assertEqual(leap.native_unit_of_measurement, 'km')
+        self.assertTrue(set(TILE_SENSORS) >= {item['id'] for item in items if item['id'] != 'vehicle'})
+
+    async def test_tile_sensors_follow_the_poll_and_a_background_refresh_for_month_values(self):
+        from custom_components.eos_energiezentrale.sensor import TileSensor
+        coordinator, _ = self.controller()
+        coordinator.async_update_listeners = Mock()
+        today = TileSensor(coordinator, {'id': 'savings', 'period': 'day', 'consumer': 'total'})
+        month = TileSensor(coordinator, {'id': 'cost', 'period': 'month', 'consumer': 'total'})
+        window = TileSensor(coordinator, {'id': 'cheapest_window'})
+        for sensor in (today, month, window):
+            coordinator.register_tile_entity(sensor.item)
+        now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        forecast = [{'time': (now + timedelta(hours=index)).isoformat(), 'end': (now + timedelta(hours=index + 1)).isoformat(),
+                     'price': price} for index, price in enumerate((30, 12, 25))]
+        coordinator.data = {'accounting': {'savings': {'saving_eur': 0.8, 'percent': 7.0, 'estimated': False}}, 'forecast': forecast}
+        coordinator.data['tile_entities'] = coordinator._tile_entity_values(coordinator.data)
+        self.assertEqual(today.native_value, 0.8)
+        self.assertEqual(today.extra_state_attributes, {'percent': 7.0, 'estimated': False})
+        self.assertEqual(today.last_reset.hour, 0)
+        self.assertEqual(window.native_value, now + timedelta(hours=1))
+        self.assertEqual(window.device_class, 'timestamp')
+        self.assertIsNone(month.native_value)
+        report = {'total': {'total': {'kwh': 300., 'cost_eur': 81.5, 'cost_available': True}}}
+        with patch.object(coordinator, 'async_accounting', AsyncMock(return_value=report)) as accounting:
+            coordinator._schedule_tile_refresh()
+            await coordinator.tile_refresh_task
+            # Within the interval no further refresh starts.
+            coordinator._schedule_tile_refresh()
+            self.assertTrue(coordinator.tile_refresh_task.done())
+        accounting.assert_awaited_once_with({'period': 'month'})
+        coordinator.async_update_listeners.assert_called_once()
+        self.assertEqual(month.native_value, 81.5)
+        self.assertEqual(month.last_reset.day, 1)
+        self.assertEqual(month.native_unit_of_measurement, 'EUR')
+        # A disabled (removed) sensor is no longer computed.
+        coordinator.unregister_tile_entity(month.item)
+        self.assertNotIn('cost:month:total', coordinator.tile_entities)
+        self.assertIsNone(month.native_value)
+
+
 class CredentialRetentionRequirements(unittest.TestCase):
     def test_only_superseded_password_is_removed_and_other_data_is_preserved(self):
         from custom_components.eos_energiezentrale import remove_superseded_password

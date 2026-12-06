@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
       <template v-else-if="ready">
         <StatusArea />
         <section v-if="page.name === 'overview'" id="overview">
-          <OverviewView />
+          <OverviewView :edit="page.edit === true" />
           <DayBalance :report="snapshot.accounting as Report | null | undefined" />
         </section>
         <section v-else-if="page.name === 'device'" id="detail">
