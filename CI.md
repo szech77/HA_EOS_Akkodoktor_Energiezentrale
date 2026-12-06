@@ -5,7 +5,7 @@
 
 Verpflichtender Sammelstatus: **Required checks**. Er hängt ab von:
 
-- Fachlichen Tests und HA-Schnittstellentests mit Python 3.14 / HA 2026.11.0.
+- Fachlichen Tests und HA-Schnittstellentests mit Python 3.14 / HA 2026.12.0.
 - JavaScript-Syntax und Tests der authentifizierten Panel-Kommunikation.
 - Frontend unter `frontend/`: `npm ci --ignore-scripts`, Typprüfung (`vue-tsc`),
   Komponententests (Vitest) und Build des Vue-Bundles; `npm audit --audit-level=moderate`
@@ -119,7 +119,7 @@ Der Code des Bereinigungscommits ist der seines Elterncommits. Der Job `reuse`
 Commit genau einen Elterncommit hat, nur `CHANGELOG.md` ändert, darin ausschließlich
 Stichpunkte unter `New Version` entfernt und Kopf sowie Historie unverändert lässt,
 und dass ein `push`- oder `workflow_dispatch`-Lauf dieses Workflows für den
-Elterncommit die Jobs „Tests Home Assistant 2026.11“ und „Home Assistant and HACS
+Elterncommit die Jobs „Tests Home Assistant 2026.12“ und „Home Assistant and HACS
 metadata“ erfolgreich abgeschlossen hat. Nur dann werden diese beiden Jobs
 übersprungen; die Sammelprüfung verlangt dann genau dieses Überspringen. Security
 (mit SARIF-Upload für den neuen HEAD) und Release-Metadaten laufen immer. Bei jeder

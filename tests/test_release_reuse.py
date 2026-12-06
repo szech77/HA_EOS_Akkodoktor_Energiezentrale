@@ -9,7 +9,7 @@ from tools import release
 from test_release_builds import DRAFT, EMPTY, NOTES, Repository, plan, project
 from test_release_cleanup import branch_after_stable
 
-JOBS = ['Tests Home Assistant 2026.11', 'Home Assistant and HACS metadata']
+JOBS = ['Tests Home Assistant 2026.12', 'Home Assistant and HACS metadata']
 
 
 def cleaned(project):

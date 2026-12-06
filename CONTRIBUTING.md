@@ -189,7 +189,7 @@ Testabhängigkeiten in genau dieser Umgebung. Ohne Aktivierung eindeutig install
 Alternativ installiert die VS-Code-Aufgabe **Tests: Abhängigkeiten installieren**
 die beiden Requirements-Dateien über die Projektumgebung.
 
-Wichtig: Home Assistant 2026.11 ben�tigt mindestens Python 3.14.2. Bei einer �lteren Projektumgebung gen�gt eine Paketnachinstallation nicht: Umgebung sichern, mit einer unterst�tzten Python-Version neu erstellen und anschlie�end beide Requirements-Dateien installieren. F�r die Pr�fung immer den eigenen Interpreter der Umgebung verwenden; ein anderer Python-Prozess mit umgebogenem Suchpfad pr�ft weder deren Interpreter noch deren Dateizugriff.
+Wichtig: Home Assistant 2026.12 ben�tigt mindestens Python 3.14.2. Bei einer �lteren Projektumgebung gen�gt eine Paketnachinstallation nicht: Umgebung sichern, mit einer unterst�tzten Python-Version neu erstellen und anschlie�end beide Requirements-Dateien installieren. F�r die Pr�fung immer den eigenen Interpreter der Umgebung verwenden; ein anderer Python-Prozess mit umgebogenem Suchpfad pr�ft weder deren Interpreter noch deren Dateizugriff.
 
 
 ### JavaScript-Tests im VS-Code-Test-Explorer

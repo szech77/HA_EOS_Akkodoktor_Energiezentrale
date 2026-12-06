@@ -45,10 +45,10 @@ jobs:
           COMMIT: ${{ github.sha }}
         run: >-
           python tools/release.py reuse-checks --repository "$REPOSITORY" --commit "$COMMIT"
-          --job "Tests Home Assistant 2026.11" --job "Home Assistant and HACS metadata"
+          --job "Tests Home Assistant 2026.12" --job "Home Assistant and HACS metadata"
 
   tests:
-    name: Tests Home Assistant 2026.11
+    name: Tests Home Assistant 2026.12
     needs: reuse
     if: ${{ !cancelled() && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-24.04
