@@ -31,6 +31,12 @@ protokolliert. Ein Smartphone-Ortungsfehler bleibt ausschließlich im Browser.
 Die Plansperre nach einer Änderung wird als `setup_plan_pending` im bestehenden
 EOS-Planfehler erfasst und mit einem neuen gültigen Plan behoben.
 
+Die Anordnung der Übersicht verwendet die Kennung `api/overview` für Anfragen,
+`overview_layout` für eine unlesbare oder ungültige gespeicherte Anordnung
+(`overview_layout_invalid`; die Standardanordnung wird angezeigt, bis eine neue
+gespeichert ist) und `overview` für nicht verfügbare Monats- oder Jahresauswertungen
+(`report_unavailable`). Inhalte der Anordnung und Messwerte werden nicht protokolliert.
+
 Bestätigter Notstrombetrieb erscheint als normale Information (`INFO`)
 `backup_power_active`, ein nicht
 bestätigter zuvor unterstützter oder konfigurierter Status als

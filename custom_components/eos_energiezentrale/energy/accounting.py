@@ -19,6 +19,7 @@ from .base_prices import checked_history, fixed_grid_price, reprice_grid
 from . import grid_inventory
 from .efficiency_curves import CurveError, checked_curves, efficiency, summary
 from . import savings
+from . import co2
 
 _LOGGER = logging.getLogger(__name__)
 # Why the accounting uses constant EOS efficiencies or the battery curve without inverter.
@@ -29,7 +30,9 @@ CURVE_REASONS = frozenset({'no_battery_profile', 'profile_api_missing', 'battery
 DEFAULTS = {"pv_price_ct": 0.0, "pv_price_source": "eos", "efficiency_source": "eos",
             "charge_efficiency": .95, "discharge_efficiency": .95,
             "capacity_wh": 11000.0, "initial_price_ct": None, "base_price_eur_month": 0.0,
-            "base_price_history": None}
+            "base_price_history": None,
+            # CO2 intensity of grid electricity (g/kWh) for hours without a measured intensity.
+            "co2_factor_g": 380.0}
 SOURCES = ("pv", "battery", "grid", "unknown")
 # Ledger rows besides consumers: grid export valued with the feed-in tariff, battery charging by origin.
 EXPORT, STORAGE = "export", "storage"
@@ -51,7 +54,7 @@ def checked_settings(values):
     for key, low, high in (("pv_price_ct", -1000, 1000),
                            ("charge_efficiency", .1, 1), ("discharge_efficiency", .1, 1),
                            ("capacity_wh", 100, 1000000), ("initial_price_ct", -1000, 1000),
-                           ("base_price_eur_month", 0, 1000)):
+                           ("base_price_eur_month", 0, 1000), ("co2_factor_g", 0, 2000)):
         value = result[key]
         if key == "initial_price_ct" and value is None:
             continue
@@ -117,6 +120,8 @@ class Accounting:
             db.execute("CREATE TABLE IF NOT EXISTS energy (hour INTEGER, day TEXT, consumer TEXT, payload TEXT NOT NULL, PRIMARY KEY(hour,day,consumer))")
             db.execute("CREATE INDEX IF NOT EXISTS energy_day ON energy(day)")
             db.execute("CREATE TABLE IF NOT EXISTS savings (hour INTEGER, day TEXT, payload TEXT NOT NULL, PRIMARY KEY(hour,day))")
+            # Hourly mean of the optional grid CO2 intensity sensor (sum and count of readings).
+            db.execute("CREATE TABLE IF NOT EXISTS co2 (hour INTEGER PRIMARY KEY, total REAL NOT NULL, samples INTEGER NOT NULL)")
             rows = dict(db.execute("SELECT key,value FROM meta"))
         raw = json.loads(rows.get("settings", "{}"))
         raw = raw if isinstance(raw, dict) else {}
@@ -150,6 +155,25 @@ class Accounting:
 
     def connect(self):
         return sqlite3.connect(self.path)
+
+    def record_co2(self, now, value):
+        """Add one reading of the grid CO2 intensity to the mean of its hour."""
+        value = co2.intensity(value)
+        if value is None or not hasattr(self, 'path'):
+            return
+        hour = int(now.timestamp()) // 3600 * 3600
+        with closing(self.connect()) as db, db:
+            db.execute("INSERT INTO co2 VALUES (?,?,1) ON CONFLICT(hour) DO UPDATE SET total=total+excluded.total, samples=samples+1",
+                       (hour, value))
+
+    def co2_report(self, own_by_hour):
+        if not own_by_hour:
+            return co2.summary({}, {}, self.settings['co2_factor_g'])
+        with closing(self.connect()) as db:
+            rows = db.execute("SELECT hour,total,samples FROM co2 WHERE hour>=? AND hour<=?",
+                              (min(own_by_hour), max(own_by_hour))).fetchall()
+        intensities = {hour: total / samples for hour, total, samples in rows if samples > 0}
+        return co2.summary(own_by_hour, intensities, self.settings['co2_factor_g'])
 
     def configure(self, values):
         if not isinstance(values, dict):
@@ -349,6 +373,7 @@ class Accounting:
             self.savings_context=context
         now=instant(live.get('time'))
         if now is None or (self.previous is not None and now<=self.previous[0]): return
+        self.record_co2(now, live.get('co2_intensity'))
         # The AC balance defines consumption and its split; raw readings are the fallback.
         balance=live.get('balance') if isinstance(live.get('balance'),dict) else {}
         fitted=balance.get('consumers') or {}
@@ -698,6 +723,8 @@ class Accounting:
         consumers = {}
         # The same repaired and repriced amounts per hour, for the real costs of the savings.
         ledger_hours = {}
+        # Self-supplied energy of the whole home per hour, for the avoided CO2.
+        own_by_hour = {}
         for hour, day, consumer, payload in rows:
             if not start.isoformat() <= day < end.isoformat():
                 continue
@@ -712,6 +739,8 @@ class Accounting:
             add(entry["total"],amount)
             add(entry["bins"].setdefault(key,empty()),amount)
             ledger_hours.setdefault((hour,day),{})[consumer] = amount
+            if consumer in ('house', 'heat', 'car'):
+                own_by_hour[hour//3600*3600] = own_by_hour.get(hour//3600*3600, 0.) + co2.own_kwh(amount)
         for entry in consumers.values():
             entry["bins"]=[{"time":key,**value} for key,value in entry["bins"].items()]
             self.estimate_unpriced_battery(entry['total'],now)
@@ -733,4 +762,5 @@ class Accounting:
                 "started":self.started,"settings":self.settings,"effective":self.effective(),
                 "efficiency_curves":summary(self.effective()),"efficiency_curves_reason":self.curves_reason_view(),
                 "eos_error":self.eos_error,"pv_tariff":self.pv_tariff,"pv_price_ct":self.pv_price(now.isoformat()),"pv_error":self.pv_error,"stock":self.stock,"method":"proportional",
-                "savings":self.savings_report(start,end,period,ledger_hours,now)}
+                "savings":self.savings_report(start,end,period,ledger_hours,now),
+                "co2":self.co2_report(own_by_hour)}

@@ -19,8 +19,8 @@ type Snapshot = SettingsSnapshot & {
 }
 
 /**
- * Settings in five sections: battery, car, holiday calendar, costs and system (control areas,
- * connections and source diagnostics). Daily and cost settings share one save bar.
+ * Settings in six sections: battery, car, holiday calendar, costs, start page layout and system
+ * (control areas, connections and source diagnostics). Daily and cost settings share one save bar.
  */
 const props = defineProps<{ snapshot: Snapshot; historyStatus: string | undefined }>()
 const store = useSettingsStore()
@@ -36,6 +36,7 @@ const sections = computed(() => [
   { key: 'car' as const, shown: car.value },
   { key: 'calendar' as const, shown: car.value },
   { key: 'costs' as const, shown: true },
+  { key: 'overview' as const, shown: true },
   { key: 'system' as const, shown: true },
 ])
 const available = (key: Section) => sections.value.some(item => item.key === key && item.shown)
@@ -178,11 +179,17 @@ const STATES = [['BW', 'Baden-Württemberg'], ['BY', 'Bayern'], ['BE', 'Berlin']
                 <SettingField name="charge_efficiency" :label="t('billing.charge_efficiency')"><input v-model="cost.charge_efficiency" name="charge_efficiency" type="number" min="0.1" max="1" step="0.001" required></SettingField>
                 <SettingField name="discharge_efficiency" :label="t('billing.discharge_efficiency')"><input v-model="cost.discharge_efficiency" name="discharge_efficiency" type="number" min="0.1" max="1" step="0.001" required></SettingField>
                 <SettingField name="initial_price_ct" :label="t('billing.initial_price')"><input v-model="cost.initial_price_ct" name="initial_price_ct" type="number" min="-1000" max="1000" step="0.01"></SettingField>
+                <SettingField name="co2_factor_g" :label="t('billing.co2_factor')"><input v-model="cost.co2_factor_g" name="co2_factor_g" type="number" min="0" max="2000" step="1" required></SettingField>
               </div>
               <p class="footnote">{{ costInfo ? costEffective : '' }}</p>
             </details>
             <p class="footnote" role="status">{{ costMessage }}</p>
           </form>
+        </section>
+        <section v-if="section === 'overview'" data-settings-section="overview">
+          <h2>{{ t('overview.layout_title') }}</h2>
+          <p class="footnote">{{ t('overview.settings_info') }}</p>
+          <p><a class="btn primary" href="#overview/edit" data-layout-action="edit">{{ t('overview.arrange_page') }}</a></p>
         </section>
         <section v-show="section === 'system'" data-settings-section="system">
           <h2>{{ t('control.title') }}</h2>

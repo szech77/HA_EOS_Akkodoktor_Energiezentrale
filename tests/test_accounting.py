@@ -36,6 +36,17 @@ class EnergyAccountingRequirements(TestCase):
             self.assertAlmostEqual(amount["cost_eur"],amount["kwh"]*.15)
             self.assertEqual(amount["cost_unknown_kwh"],0)
 
+    def test_the_report_values_the_self_supplied_energy_with_the_measured_or_fixed_co2_intensity(self):
+        # Half of the 0.06 kWh comes from PV; the minute carries a measured intensity of 300 g/kWh.
+        self.ledger.observe(sample(co2_intensity=300))
+        self.ledger.observe(sample(NOW+timedelta(minutes=1),co2_intensity=300))
+        report=self.ledger.report({"period":"day"},NOW)["co2"]
+        self.assertAlmostEqual(report["avoided_kwh"],.03)
+        self.assertAlmostEqual(report["avoided_kg"],.03*300/1000)
+        self.assertEqual(report["measured_share"],1.)
+        self.ledger.configure({"co2_factor_g":400})
+        self.assertEqual(self.ledger.report({"period":"day"},NOW)["co2"]["factor_g"],400.)
+
     def test_mixed_battery_charge_retains_weighted_price_and_losses(self):
         self.ledger.stock={"kwh":0.,"cost":0.,"unknown":0.}
         row=sample(solar=5000,grid=5000,battery_charge=10000,house_total=0,house=0,heat=0,car=0)

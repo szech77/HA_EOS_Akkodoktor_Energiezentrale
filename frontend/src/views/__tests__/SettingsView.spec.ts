@@ -23,7 +23,7 @@ const settings = {
   battery_pv_min_soc: 30, battery_pv_wait_s: 60, battery_pv_start: false, battery_pv_surplus_w: 500,
   holiday_state: 'BY', holiday_locality: 'augsburg', holiday_catholic: true,
 }
-const costs = { settings: { pv_price_source: 'eos', pv_price_ct: 7, capacity_wh: 10000, base_price_eur_month: 12, efficiency_source: 'eos', charge_efficiency: 0.95, discharge_efficiency: 0.95, initial_price_ct: null },
+const costs = { settings: { pv_price_source: 'eos', pv_price_ct: 7, capacity_wh: 10000, base_price_eur_month: 12, efficiency_source: 'eos', charge_efficiency: 0.95, discharge_efficiency: 0.95, initial_price_ct: null, co2_factor_g: 380 },
   pv_price_ct: 8.2, effective: { charge_efficiency: 0.96, discharge_efficiency: 0.94, capacity_wh: 11059 } }
 
 function open(snapshot: object = {}, options: { code?: 'de' | 'en'; request?: (action: string, values: Record<string, unknown>) => unknown } = {}) {
@@ -171,11 +171,14 @@ describe('settings', () => {
     expect(input('base_price_amount_0').value).toBe('12')
     expect(input('base_price_from_0').value).toBe('')
     await set('base_price_amount_0', '14.5')
+    // The fixed CO2 factor for hours without a measured grid intensity is a cost setting.
+    expect(input('co2_factor_g').value).toBe('380')
+    await set('co2_factor_g', '350')
     await click('#savebar .btn.primary')
     expect(calls).toContainEqual(['accounting', { settings: {
       pv_price_ct: 8.2, charge_efficiency: 0.95, discharge_efficiency: 0.95, capacity_wh: 20000, base_price_eur_month: 12,
       base_price_history: [{ valid_from: '', period: 'month', amount_eur: 14.5 }],
-      pv_price_source: 'manual', efficiency_source: 'eos', initial_price_ct: null,
+      pv_price_source: 'manual', efficiency_source: 'eos', initial_price_ct: null, co2_factor_g: 350,
     } }])
     expect(page.costsChanged.count).toBe(1)
     expect(calls.filter(([action, values]) => action === 'accounting' && values['period'] === 'day')).toHaveLength(2)
@@ -493,5 +496,15 @@ describe('source diagnostics', () => {
     expect(blob?.type).toBe('text/plain;charset=utf-8')
     expect(await blob?.text()).toMatch(/Speicher-Entladeleistung +510 W/)
     expect(text('#diagnostics-result')).toBe('Datei eos-messwerte-2026-11-18-17-50-00.txt gespeichert.')
+  })
+})
+
+describe('start page layout', () => {
+  it('leads to the arrangement mode of the overview instead of a separate list', async () => {
+    const { click, $, text } = open()
+    await flush()
+    await click('[data-section="overview"]')
+    expect(text('[data-settings-section="overview"] h2')).toBe('Übersicht anordnen')
+    expect($('[data-settings-section="overview"] [data-layout-action="edit"]')?.getAttribute('href')).toBe('#overview/edit')
   })
 })

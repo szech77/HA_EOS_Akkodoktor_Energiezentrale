@@ -7,7 +7,7 @@ import { onBeforeUnmount, shallowRef, type ShallowRef } from 'vue'
 export type DeviceKey = 'solar' | 'grid' | 'battery' | 'house' | 'heat' | 'car' | 'energy'
 
 export type Page =
-  | { readonly name: 'overview' }
+  | { readonly name: 'overview'; readonly edit?: boolean }
   | { readonly name: 'device'; readonly device: DeviceKey }
   | { readonly name: 'pv' }
   | { readonly name: 'notices' }
@@ -77,6 +77,8 @@ export function resolveRoute(hash: string, context: RouteContext): ResolvedRoute
   if (DEVICES.has(requested) && consumerEnabled(context, requested)) return route(requested, { name: 'device', device: requested as DeviceKey })
   if (knownVehicle(context, requested)) return route(requested, { name: 'device', device: 'car' })
   if (requested === 'pv' || requested === 'notices' || requested === 'settings') return route(requested, { name: requested })
+  // The start page in arrangement mode (Settings → Overview or the button on the page).
+  if (requested === 'overview/edit') return route(requested, { name: 'overview', edit: true })
   return route('overview', { name: 'overview' })
 }
 

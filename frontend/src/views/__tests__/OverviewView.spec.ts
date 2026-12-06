@@ -19,8 +19,8 @@ function reset() {
 beforeEach(reset)
 afterEach(() => root.remove())
 
-function open(data: Record<string, unknown>, code: 'de' | 'en' = 'de') {
-  const context = testContext({ code, snapshot: data as PanelSnapshot, request: (async () => ({})) as BackendRequest, now: NOW })
+function open(data: Record<string, unknown>, code: 'de' | 'en' = 'de', request: BackendRequest = (async () => ({})) as BackendRequest) {
+  const context = testContext({ code, snapshot: data as PanelSnapshot, request, now: NOW })
   const view = mountOverview(context, MOUNT_ID)
   view.show()
   const node = (id: string) => root.querySelector<HTMLAnchorElement>(`.node[data-node="${id}"]`)
@@ -31,8 +31,17 @@ function open(data: Record<string, unknown>, code: 'de' | 'en' = 'de') {
     view.show()
     await flush()
   }
-  return { node, pulse, update, messages: languagePack(code).messages, text: (selector: string) => root.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '' }
+  /** Route change between #overview and #overview/edit. */
+  const edit = async (on: boolean) => {
+    view.show({ edit: on })
+    await flush()
+  }
+  return { node, pulse, update, edit, messages: languagePack(code).messages, text: (selector: string) => root.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '' }
 }
+
+/** Tile values of the real backend (overview_layout.tile_values) for the given layout and reports. */
+const tileValues = (layout: readonly Record<string, string>[], reports: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+  ({ values: backend<Record<string, unknown>>('overviewValues', layout, { reports, now: NOW, ...extra }) })
 
 const car = (id: string, soc: number | null, watts: number | null, extra: Record<string, unknown> = {}) =>
   ({ id, name: `Auto ${id}`, live: { car_soc: soc, car: watts, car_connected: true }, power_reference: { car: (watts ?? 0) * 2 }, ...extra })
@@ -210,10 +219,153 @@ describe('overview figures and EOS plan', () => {
     [-0.3, -4, '−0,30 €', '4 % teurer als ohne Steuerung'],
     [0.5, null, '+0,50 €', 'gegenüber einem Haus ohne Steuerung'],
   ])('show the savings of today with their percentage instead of the price (%s €)', async (saving, percent, value, context) => {
-    open(base({ accounting: { savings: { saving_eur: saving, percent, estimated: false, comparison_eur: 10, actual_eur: 10 - saving } } }))
+    open(base({ overview: tileValues([{ id: 'savings', period: 'day', consumer: 'total' }], { day: { savings: { saving_eur: saving, percent, estimated: false, comparison_eur: 10, actual_eur: 10 - saving } } }) }))
     await flush()
     const card = [...root.querySelectorAll('#overview-kpis > div')].at(-1)
     expect([...(card?.children ?? [])].map(item => item.textContent?.replace(/\u00a0/g, ' '))).toEqual(['Ersparnis heute', value, context])
+  })
+
+  it('arranges tiles and full-width blocks in the configured order and loads month and year values', async () => {
+    const layout = [{ id: 'flow' }, { id: 'price_now' }, { id: 'consumption', period: 'month', consumer: 'heat' }, { id: 'cost', period: 'year', consumer: 'total' },
+      { id: 'plan' }, { id: 'savings', period: 'day', consumer: 'total' }]
+    const reports = {
+      month: { consumers: { heat: { total: { kwh: 120.5, cost_eur: 30, cost_available: true } } } },
+      year: { total: { total: { kwh: 4000, cost_eur: 1100.4, cost_available: true, average_price_ct: 27.5 } } },
+      day: { savings: { saving_eur: 0.5, percent: 3, estimated: false } },
+    }
+    const { values } = tileValues(layout, reports)
+    const request = vi.fn(async () => ({ layout, values }))
+    const today = { 'savings:day:total': values['savings:day:total'] }
+    open(base({ live: { ...base().live, price: 31.2 }, overview: { layout, consumers: [{ key: 'total' }, { key: 'house' }, { key: 'heat' }], values: today } }), 'de',
+      request as unknown as BackendRequest)
+    await flush()
+    expect(request).toHaveBeenCalledWith('overview', {})
+    const parts = [...root.querySelectorAll('.overview-kpis, .overview-grid')].map(element => element.classList.contains('overview-grid')
+      ? (element.querySelector('#plan-panel') ? 'plan' : 'flow')
+      : [...element.children].map(card => [...card.children].map(item => item.textContent?.replace(/ /g, ' '))))
+    expect(parts).toEqual([
+      'flow',
+      [['Strompreis jetzt', '31,2 ct/kWh', 'Bezug'], ['Verbrauch diesen Monat · Wärmepumpe', '120,5 kWh', 'Wärmepumpe'],
+        ['Kosten dieses Jahr', '1.100,40 €', 'Ø 27,5 ct/kWh']],
+      'plan',
+      [['Ersparnis heute', '+0,50 €', '3 % günstiger als ohne Steuerung']],
+    ])
+    // Every tile group shares the fixed-size grid; only the first keeps the historical id.
+    expect([...root.querySelectorAll('.overview-kpis')].map(element => element.id)).toEqual(['overview-kpis', ''])
+  })
+
+  it('shows grid import, the average price of the period and the energy from the battery', async () => {
+    const layout = [{ id: 'grid_energy', period: 'year' }, { id: 'grid_price', period: 'month' }, { id: 'battery_energy', period: 'year' }]
+    const year = { balance: { grid_import_kwh: 900.5, export_kwh: 1200 }, total: { total: { kwh: 4000, sources: { battery: { kwh: 850, average_price_ct: 9.5 } } } } }
+    const month = { balance: { grid_import_price_ct: 28.44, grid_import_cost_eur: 25.6, cost_partial: false } }
+    const request = vi.fn(async () => tileValues(layout, { year, month }))
+    open(base({ overview: { layout } }), 'de', request as unknown as BackendRequest)
+    await flush()
+    const cards = [...root.querySelectorAll('.overview-kpis > div')].map(card => [...card.children].map(item => item.textContent?.replace(/ /g, ' ')))
+    expect(cards).toEqual([
+      ['Netzbezug dieses Jahr', '900,5 kWh', 'Einspeisung 1.200 kWh'],
+      ['Ø Strompreis diesen Monat', '28,4 ct/kWh', 'Bezugskosten 25,60 €'],
+      ['Aus Akku dieses Jahr', '850 kWh', 'an die Verbraucher · Ø 9,5 ct/kWh'],
+    ])
+  })
+
+  it('shows the costs of grid import, battery discharge and one consumer for a period', async () => {
+    const layout = [{ id: 'grid_cost', period: 'month' }, { id: 'battery_cost', period: 'month' }, { id: 'cost', period: 'month', consumer: 'car' }]
+    const month = {
+      balance: { grid_import_cost_eur: 61.2, grid_import_price_ct: 27.1, cost_partial: false },
+      total: { total: { kwh: 400, sources: { battery: { kwh: 80, cost_eur: 7.6, average_price_ct: 9.5 } } } },
+      consumers: { car: { total: { kwh: 150, cost_eur: 21.3, cost_available: true, average_price_ct: 14.2 } } },
+    }
+    const request = vi.fn(async () => tileValues(layout, { month }))
+    open(base({ overview: { layout, consumers: [{ key: 'total' }, { key: 'car' }] } }), 'de', request as unknown as BackendRequest)
+    await flush()
+    const cards = [...root.querySelectorAll('.overview-kpis > div')].map(card => [...card.children].map(item => item.textContent?.replace(/ /g, ' ')))
+    expect(cards).toEqual([
+      ['Kosten Netzbezug diesen Monat', '61,20 €', 'Ø 27,1 ct/kWh'],
+      ['Kosten Speicher diesen Monat', '7,60 €', 'Ø 9,5 ct/kWh'],
+      ['Kosten diesen Monat · E-Auto', '21,30 €', 'Ø 14,2 ct/kWh'],
+    ])
+  })
+
+  it('shows the home ratios, feed-in, net cost, savings split, comparison and projection of a period', async () => {
+    const layout = [{ id: 'autarky', period: 'month' }, { id: 'self_consumption', period: 'month' }, { id: 'feed_in', period: 'month' },
+      { id: 'net_cost', period: 'month' }, { id: 'savings_split', period: 'month' }, { id: 'cost_compare', period: 'month' }, { id: 'cost_forecast', period: 'month' }]
+    const month = {
+      date: '2026-11-01', end: '2026-12-01', total: { total: { kwh: 300, cost_eur: 40 } },
+      balance: { autarky_percent: 71.5, self_consumption_percent: 64.2, pv_kwh: 410, export_kwh: 120, export_eur: 9.6, feed_in_price_ct: 8, net_eur: 48.3, base_eur: 12 },
+      savings: { saving_eur: 18.4, car_eur: 11.1, other_eur: 7.3, estimated: false },
+    }
+    // 11 November, 13:00 in Berlin: 253 of 720 hours of the month have passed.
+    const values = tileValues(layout, { month }, { previous: { month: { total: { total: { kwh: 900, cost_eur: 110 } } } } })
+    open(base({ overview: { layout } }), 'de', vi.fn(async () => values) as unknown as BackendRequest)
+    await flush()
+    const cards = [...root.querySelectorAll('.overview-kpis > div')].map(card => [...card.children].map(item => item.textContent?.replace(/ /g, ' ')))
+    expect(cards).toEqual([
+      ['Autarkie diesen Monat', '71,5 %', 'aus eigener PV und Speicher'],
+      ['Eigenverbrauch diesen Monat', '64,2 %', 'von 410 kWh PV selbst genutzt'],
+      ['Einspeisung diesen Monat', '+9,60 €', '120 kWh · Ø 8 ct/kWh'],
+      ['Netto-Stromkosten diesen Monat', '48,30 €', 'inkl. Grundpreis 12,00 €, abzüglich Einspeisung'],
+      ['Ersparnis diesen Monat · Auto/Rest', '+18,40 €', 'Auto +11,10 € · Rest +7,30 €'],
+      ['Kosten diesen Monat im Vergleich', '40,00 €', 'Vormonat 110,00 €'],
+      ['Kostenprognose diesen Monat', '≈ 113,83 €', 'Hochrechnung · bisher 40,00 €'],
+    ])
+  })
+
+  it('shows the cheapest grid window, PV tomorrow, the battery outlook, the next EOS event and the vehicle', async () => {
+    const half = 30 * 60_000
+    const forecast = [30, 31, 29, 20, 18, 26].map((price, index) => ({
+      time: new Date(NOW - half + index * half).toISOString(), end: new Date(NOW + index * half).toISOString(), price, battery_soc: [60, 70, 80, 90, 90, 80][index],
+    }))
+    const snapshot = {
+      forecast, settings: { battery_min_soc: 20, battery_max_soc: 90 }, live: { battery_soc: 60, car_soc: 57, car_range: 210, car_connected: true, car: 3600 },
+      pv_forecast_totals: [{ kwh: 2, total_kwh: 5.5 }, { kwh: 9.2 }], features: { car: true }, vehicle_name: 'Leapmotor',
+      charge_plan: { target_soc: 80, reached_at: at(18), state: 'active' },
+    }
+    const layout = [{ id: 'cheapest_window' }, { id: 'pv_tomorrow' }, { id: 'battery_outlook' }, { id: 'next_event' }, { id: 'vehicle', consumer: 'car' }, { id: 'heat_power' }]
+    const data = base({
+      ...snapshot, live: { ...base().live, ...snapshot.live, heat: 1200 },
+      plan_events: [{ time: at(2), device: 'battery', kind: 'mode', mode: 'FORCED_CHARGE', effect: 'charge_grid', price_ct: 18 }],
+      overview: { layout, ...tileValues(layout, {}, { snapshot }) },
+    })
+    open(data)
+    await flush()
+    const cards = [...root.querySelectorAll('.overview-kpis > div')].map(card => [...card.children].map(item => item.textContent?.replace(/ /g, ' ')))
+    // 13:00–14:00 UTC is 14:00–15:00 in Berlin; now (12:00 UTC) costs 31 ct.
+    expect(cards[0]).toEqual(['Günstigstes Netzfenster', '14:00–15:00', 'Ø 19 ct/kWh · jetzt 31 ct/kWh'])
+    expect(cards[1]).toEqual(['PV-Prognose morgen', '9,2 kWh', 'heute 5,5 kWh'])
+    expect(cards[2]).toEqual(['Speicher voll/leer um', '14:00', 'voll (90 %) laut Plan'])
+    expect(cards[3]?.[0]).toBe('Nächstes EOS-Ereignis')
+    expect(cards[3]?.[1]).toMatch(/15:00/)
+    expect(cards[4]?.slice(0, 2)).toEqual(['Leapmotor', '57 % · 210 km'])
+    expect(cards[4]?.[2]).toMatch(/^lädt · 3,6 kW · Ziel 80 % um .*07:00$/)
+    expect(cards[5]).toEqual(['Wärmepumpe jetzt', '1,2 kW', 'Wärmepumpe'])
+  })
+
+  it('shows the avoided CO2 with its basis: fixed factor, measured or partly measured', async () => {
+    const layout = [{ id: 'co2_savings', period: 'day' }, { id: 'co2_savings', period: 'month' }, { id: 'co2_savings', period: 'year' }]
+    const co2 = (kg: number, kwh: number, share: number | null, average: number | null) => ({ co2: { avoided_kg: kg, avoided_kwh: kwh, factor_g: 380, measured_share: share, average_g: average } })
+    const values = tileValues(layout, { day: co2(4.56, 12, null, null), month: co2(120.4, 330, 1, 365), year: co2(1520, 4100, 0.42, 371) })
+    open(base({ overview: { layout } }), 'de', vi.fn(async () => values) as unknown as BackendRequest)
+    await flush()
+    const cards = [...root.querySelectorAll('.overview-kpis > div')].map(card => [...card.children].map(item => item.textContent?.replace(/ /g, ' ')))
+    expect(cards).toEqual([
+      ['CO₂-Einsparung heute', '4,6 kg', '12 kWh · Faktor 380 g/kWh'],
+      ['CO₂-Einsparung diesen Monat', '120,4 kg', '330 kWh · gemessen, Ø 365 g/kWh'],
+      ['CO₂-Einsparung dieses Jahr', '1,52 t', '4.100 kWh · 42 % gemessen, Rest Faktor'],
+    ])
+  })
+
+  it("shows missing month values without guessing and asks nothing for a layout of today's tiles", async () => {
+    const failing = vi.fn(async () => { throw new Error('report_unavailable') })
+    open(base({ overview: { layout: [{ id: 'consumption', period: 'month', consumer: 'total' }] } }), 'de', failing as unknown as BackendRequest)
+    await flush()
+    expect([...root.querySelectorAll('.overview-kpis > div > *')].map(item => item.textContent)).toEqual(['Verbrauch diesen Monat', '—', 'Noch keine Werte'])
+    expect(root.querySelector('#flow-panel, .flow-panel')).toBeNull()
+    reset()
+    const quiet = vi.fn(async () => ({}))
+    open(base({ overview: { layout: [{ id: 'grid' }, { id: 'savings', period: 'day', consumer: 'total' }] } }), 'de', quiet as unknown as BackendRequest)
+    await flush()
+    expect(quiet).not.toHaveBeenCalled()
   })
 
   it('places plan segments by time, so many short EOS changes cannot push the plan before now', async () => {
@@ -289,5 +441,90 @@ describe('overview figures and EOS plan', () => {
     expect(details.open).toBe(true)
     details.open = false
     expect(() => details.dispatchEvent(new Event('toggle'))).not.toThrow()
+  })
+})
+
+describe('arranging the overview in place', () => {
+  const layout = [{ id: 'pv_today' }, { id: 'flow' }, { id: 'grid' }]
+  const consumers = [{ key: 'total' }, { key: 'house' }, { key: 'heat' }]
+  const month = { consumers: { heat: { total: { kwh: 120, cost_eur: 30, cost_available: true, average_price_ct: 25 } } } }
+  const items = () => [...root.querySelectorAll<HTMLElement>('[data-item]')].map(item => item.dataset['item'])
+  const click = async (selector: string) => {
+    root.querySelector<HTMLElement>(selector)?.click()
+    await flush()
+  }
+  const choose = async (name: string, value: string) => {
+    const select = root.querySelector<HTMLSelectElement>(`[name="${name}"]`)!
+    select.value = value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+  }
+  const fire = async (key: string, type: string) => {
+    [...root.querySelectorAll<HTMLElement>('[data-item]')].find(item => item.dataset['item'] === key)?.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))
+    await flush()
+  }
+
+  it('shows the real tiles and blocks with tools, previews a new tile and saves the arrangement', async () => {
+    const calls: [string, Record<string, unknown>][] = []
+    const request = vi.fn(async (action: string, values: Record<string, unknown> = {}) => {
+      calls.push([action, values])
+      if (values['preview']) return tileValues(values['preview'] as Record<string, string>[], { month })
+      return values['layout'] ? { layout: values['layout'] } : {}
+    })
+    const page = open(base({ pv_today_kwh: 3, overview: { layout, default: layout, consumers } }), 'de', request as unknown as BackendRequest)
+    await flush()
+    // A pencil as in Home Assistant dashboards, named for screen readers and as tooltip.
+    const pencil = root.querySelector('[data-layout-action="edit"]')
+    expect(pencil?.getAttribute('href')).toBe('#overview/edit')
+    expect([pencil?.getAttribute('aria-label'), pencil?.getAttribute('title'), pencil?.textContent?.trim()]).toEqual(['Übersicht bearbeiten', 'Übersicht bearbeiten', ''])
+    expect(pencil?.querySelector('svg')).not.toBeNull()
+    expect(items()).toEqual([])
+    await page.edit(true)
+    expect(root.querySelector('[data-layout-action="edit"]')).toBeNull()
+    expect(items()).toEqual(['pv_today::', 'flow::', 'grid::'])
+    // The blocks show the real energy flow, but its links cannot be used while arranging.
+    expect(root.querySelector('.edit-block .flow-panel')).not.toBeNull()
+    expect(root.querySelector('.edit-block-body')?.hasAttribute('inert')).toBe(true)
+    expect(root.querySelector<HTMLButtonElement>('[data-layout-action="save"]')?.disabled).toBe(true)
+    // Moving with the keyboard: the grid tile moves before the flow and joins the first tile row.
+    await click('[data-item="grid::"] [data-layout-action="up"]')
+    expect(items()).toEqual(['pv_today::', 'grid::', 'flow::'])
+    expect([...root.querySelectorAll('.overview-kpis')][0]?.querySelectorAll('[data-item]')).toHaveLength(2)
+    // Dragging the flow onto the first tile places it at the top.
+    await fire('flow::', 'dragstart')
+    await fire('pv_today::', 'drop')
+    expect(items()).toEqual(['flow::', 'pv_today::', 'grid::'])
+    // A new tile shows its real value before saving.
+    await click('[data-layout-action="open-picker"]')
+    await choose('overview_kind', 'cost')
+    await choose('overview_period', 'month')
+    await choose('overview_consumer', 'heat')
+    await click('[data-layout-action="add"]')
+    await flush()
+    expect(calls.at(-1)).toEqual(['overview', { preview: [{ id: 'flow' }, { id: 'pv_today' }, { id: 'grid' }, { id: 'cost', period: 'month', consumer: 'heat' }] }])
+    const added = [...root.querySelectorAll<HTMLElement>('[data-item]')].find(item => item.dataset['item'] === 'cost:month:heat')
+    expect([...(added?.children ?? [])].slice(0, 3).map(item => item.textContent?.replace(/ /g, ' '))).toEqual(['Kosten diesen Monat · Wärmepumpe', '30,00 €', 'Ø 25 ct/kWh'])
+    expect(root.querySelector('[data-layout-action="open-picker"]')).not.toBeNull()
+    await click('[data-item="pv_today::"] [data-layout-action="remove"]')
+    expect(root.querySelector('#overview-layout-status')?.textContent).toBe('Ungespeicherte Änderungen an der Anordnung.')
+    await click('[data-layout-action="save"]')
+    expect(calls.find(([, values]) => values['layout'])).toEqual(['overview', { layout: [{ id: 'flow' }, { id: 'grid' }, { id: 'cost', period: 'month', consumer: 'heat' }] }])
+    expect(location.hash).toBe('#overview')
+  })
+
+  it('cancels without saving and restores the stored arrangement', async () => {
+    const request = vi.fn(async () => ({}))
+    const page = open(base({ overview: { layout, default: [{ id: 'flow' }], consumers } }), 'de', request as unknown as BackendRequest)
+    await page.edit(true)
+    await click('[data-item="flow::"] [data-layout-action="remove"]')
+    expect(items()).toEqual(['pv_today::', 'grid::'])
+    await click('[data-layout-action="reset"]')
+    expect(items()).toEqual(['flow::'])
+    await click('[data-layout-action="cancel"]')
+    expect(location.hash).toBe('#overview')
+    await page.edit(false)
+    expect(request).not.toHaveBeenCalledWith('overview', expect.objectContaining({ layout: expect.anything() }))
+    await page.edit(true)
+    expect(items()).toEqual(['pv_today::', 'flow::', 'grid::'])
   })
 })

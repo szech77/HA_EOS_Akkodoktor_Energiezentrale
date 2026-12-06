@@ -26,6 +26,8 @@ SOURCES = {
     "heat_load": ("heat_load_entity", "soc", "%", 120),
     # Vehicle range in km (mi sensors are converted); optional, display only.
     "car_range": ("car_range_entity", "range", "km", CAR_SOC_MAX_AGE_S),
+    # CO2 intensity of grid electricity, e.g. Electricity Maps; optional, only for the avoided CO2.
+    "co2_intensity": ("co2_entity", "co2", "g/kWh", 7200),
 }
 MEASUREMENT_KEYS = frozenset(SOURCES) | {"battery_soc", "battery_charge", "battery_discharge", "car", "inverter_ac"}
 SENSOR_OPTIONS = frozenset(item[0] for item in SOURCES.values())

@@ -329,8 +329,29 @@
 /* Overview: EOS plan in full width below the flow; node text below the circle so zoom cannot overlap it. */
 #eos-energy-design .overview-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
 #eos-energy-design .overview-grid > * {min-width:0;margin-top:0;}
-#eos-energy-design #overview-kpis {grid-template-columns:repeat(4,minmax(0,1fr));}
-@media(max-width:760px){#eos-energy-design #overview-kpis {grid-template-columns:repeat(2,minmax(0,1fr));}}
+/* Start page tiles: one fixed size in rows of four (two on narrow screens), equal height per row. */
+#eos-energy-design .overview-kpis {grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;}
+@media(max-width:760px){#eos-energy-design .overview-kpis {grid-template-columns:repeat(2,minmax(0,1fr));}}
+/* Start page arrangement mode (#overview/edit): the real page with move/remove tools on every element. */
+#eos-energy-design .overview-page {display:contents;}
+/* Pencil to arrange the overview, as Home Assistant dashboards offer it. */
+#eos-energy-design .icon-button {display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--dim);text-decoration:none;}
+#eos-energy-design .icon-button:hover,#eos-energy-design .icon-button:focus-visible {color:var(--text);background:var(--surface2);}
+#eos-energy-design .icon-button svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+#eos-energy-design .overview-kpis > .edit-item {position:relative;cursor:grab;outline:2px dashed var(--edge);outline-offset:-2px;padding-bottom:44px;}
+#eos-energy-design .edit-item.dragging,#eos-energy-design .edit-block.dragging {opacity:.45;}
+#eos-energy-design .edit-tools {display:flex;gap:4px;flex:none;}
+#eos-energy-design .edit-item > .edit-tools {position:absolute;left:8px;right:8px;bottom:8px;justify-content:flex-end;}
+#eos-energy-design .edit-tools .btn {min-width:34px;padding:4px 8px;}
+#eos-energy-design .edit-add {min-height:96px;border:2px dashed var(--edge);border-radius:12px;background:transparent;color:var(--dim);font:inherit;font-weight:600;cursor:pointer;}
+#eos-energy-design .edit-add:hover:not(:disabled),#eos-energy-design .edit-add:focus-visible {color:var(--text);border-color:var(--dim);}
+#eos-energy-design .edit-block {border:2px dashed var(--edge);border-radius:14px;padding:8px;cursor:grab;}
+#eos-energy-design .edit-block-head {display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+#eos-energy-design .edit-block-head .edit-tools {margin-left:auto;}
+#eos-energy-design .edit-block-body {pointer-events:none;}
+#eos-energy-design .tile-picker {background:var(--surface);border:1px solid var(--edge);border-radius:12px;padding:clamp(10px,2vw,18px);margin:12px 0;}
+#eos-energy-design .tile-picker .fields {align-items:end;}
+#eos-energy-design .overview-editing {padding-bottom:72px;}
 #eos-energy-design .flow {max-width:760px;}
 #eos-energy-design .node {--orb:52px;left:var(--x);right:auto;transform:translate(-50%,calc(var(--orb) / -2));width:max-content;max-width:min(150px,56%);display:grid;grid-template-columns:minmax(0,auto);justify-items:center;text-align:center;row-gap:1px;}
 #eos-energy-design .node > .orb {width:var(--orb);height:var(--orb);position:relative;margin-bottom:3px;}

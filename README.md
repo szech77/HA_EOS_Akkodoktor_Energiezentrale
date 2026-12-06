@@ -43,6 +43,69 @@ Wirkung aufeinander, erscheint nur der erste. Darunter stehen Tagesverbrauch und
 
 ![Desktop-Übersicht mit Statusband, Energiefluss, EOS-Plan, nächsten Ereignissen und Heute-Kacheln](docs/screenshots/overview.jpg)
 
+#### Übersicht anordnen
+
+Die Startseite wird direkt auf der Übersicht angeordnet: Das Stift-Symbol oben rechts
+(**Übersicht bearbeiten**, wie bei Home-Assistant-Dashboards) oder **Einstellungen →
+Übersicht → Übersicht anordnen** öffnet den Anordnungsmodus
+(`#overview/edit`). Kacheln und Bereiche bleiben dabei mit ihren echten Werten
+sichtbar. Kacheln lassen sich mit ←/→, Bereiche mit ↑/↓ verschieben, beide auch per
+Ziehen mit der Maus, und mit ✕ entfernen. Das Feld **+ Hinzufügen** öffnet die Auswahl
+für neue Elemente; eine neue Kachel zeigt schon vor dem Speichern ihren Wert, den das
+Backend für die ungespeicherte Anordnung berechnet. **Anordnung speichern** übernimmt
+die Änderung, **Abbrechen** verwirft sie, **Standard wiederherstellen** setzt die
+bisherige Startseite zurück. Die Anordnung gilt für die ganze Installation und wird
+im Integrationsverzeichnis gespeichert (`overview.json`); ändern dürfen sie wie alle
+Einstellungen nur Administratoren.
+
+- **Bereiche in voller Breite:** Energiefluss und EOS-Plan, jeweils höchstens einmal und
+  so groß wie bisher.
+- **Kacheln mit aktuellen Werten:** PV heute, Netzanschluss, Speicher, Strompreis jetzt,
+  Verbrauch jetzt (Haus inklusive Auto und Wärmepumpe) und Wärmepumpe jetzt.
+- **Kacheln aus Prognose und Plan:**
+  - **Günstigstes Netzfenster**: die günstigste Stunde der nächsten 24 Stunden laut
+    Preisprognose, mit dem aktuellen Preis zum Vergleich.
+  - **PV-Prognose morgen** mit dem Wert von heute.
+  - **Nächstes EOS-Ereignis**: der erste Eintrag aus „Was als Nächstes passiert“.
+  - **Speicher voll/leer um**: wann der Speicher laut Plan als Nächstes seine Ober- oder
+    Untergrenze erreicht.
+- **E-Auto: Ladestand und Reichweite** (bei mehreren Fahrzeugen je Fahrzeug): Ladestand
+  und Reichweite (≈ bei geschätzter Reichweite), darunter Verbindung, Ladeleistung und
+  wann das Ladeziel laut Plan erreicht ist.
+- **Kacheln für einen Zeitraum** (heute, dieser Monat, dieses Jahr):
+  - **Energiemenge Verbraucher**, **Kosten Verbraucher** und **Ersparnis**, jeweils für das
+    ganze Haus oder einen Verbraucher (Haushalt, Wärmepumpe, E-Auto; bei mehreren
+    Fahrzeugen auch je Fahrzeug).
+  - **Energiemenge Netz** (Netzbezug einschließlich Speicherladung aus dem Netz, darunter
+    die Einspeisung), **Kosten Netzbezug** und **Strompreis nach Zeitraum** (Ø Bezugspreis
+    mit den Bezugskosten).
+  - **Energiemenge aus Akku** und **Kosten Speicherentladung**: Energie, die der
+    Hausspeicher an Haus, Auto und Wärmepumpe abgegeben hat, bewertet mit dem Preis der
+    gespeicherten Energie.
+  - **CO₂-Einsparung** (siehe Einstellungen zur Bilanzierung).
+  - **PV-Erzeugung**, **Autarkie** (Anteil des Verbrauchs aus eigener PV und Speicher) und
+    **Eigenverbrauchsquote** (selbst genutzter Anteil der PV-Erzeugung).
+  - **Einspeisevergütung** (Euro, darunter kWh und Ø Vergütung) und **Netto-Stromkosten**
+    (Bezugskosten und Grundpreis abzüglich Einspeisevergütung).
+  - **Ersparnis Auto / Rest**: die Ersparnis, aufgeteilt in Fahrzeugladen und übrige
+    Verbraucher.
+  - **Kosten im Vergleich zum Vorzeitraum**: die bisherigen Kosten neben den Kosten des
+    ganzen Vortags, Vormonats oder Vorjahrs. Ein Prozentvergleich entfällt, weil der
+    laufende Zeitraum noch nicht abgeschlossen ist.
+  - **Kostenprognose** (nur Monat und Jahr): die bisherigen Kosten auf den ganzen Zeitraum
+    hochgerechnet, als Schätzung (≈) gekennzeichnet; frühestens nach etwa einem Tag
+    (Monat) bzw. zwölf Tagen (Jahr).
+
+Kacheln haben eine feste Größe: vier je Zeile, auf schmalen Bildschirmen zwei.
+Aufeinanderfolgende Kacheln bilden ein Raster, ein Bereich dazwischen beginnt eine neue
+Zeile. Die Werte berechnet das Backend aus denselben Auswertungen wie die
+Verbrauchsseiten. Tageswerte kommen mit jeder Aktualisierung, Monats- und Jahreswerte
+lädt die Übersicht beim Öffnen und danach alle fünf Minuten; das Backend hält diese
+Auswertungen ebenso lange vor. Fehlt ein Wert, zeigt die Kachel „—“ statt einer
+Schätzung. Höchstens 24 Elemente sind möglich, jede Kachel nur einmal. Ist die
+gespeicherte Anordnung unlesbar, erscheint die Standardanordnung, und das Backend
+protokolliert den Fehler, bis eine neue Anordnung gespeichert ist.
+
 ### Hausspeicher: Verlauf und EOS-Plan
 
 Die farbige Zeitleiste zeigt vergangene und geplante Betriebsmodi. Darunter stehen
@@ -273,6 +336,7 @@ Lücken, fehlende Preise und abgelaufene Intervalle bleiben unbewertet:
 | Netzleistung / `grid_entity` | `sensor.grid_power` | W oder kW; positiv = Bezug, negativ = Einspeisung. |
 | Wärmepumpenleistung / `heat_entity` | `sensor.heat_pump_power` | Positive Leistung in W oder kW, einschließlich Standby-Verbrauch. |
 | Bezugspreis / `price_entity` | `sensor.electricity_price` | Optional. `EUR/kWh`, `€/kWh`, `ct/kWh` oder `c/kWh`. Ohne Sensor oder Plugin-Preis automatisch aus EOS. |
+| CO₂-Intensität Netzstrom / `co2_entity` | `sensor.electricity_maps_co2_intensity` | Optional, nur für die CO₂-Einsparung, z. B. aus der HA-Integration Electricity Maps. `gCO2eq/kWh`, `g/kWh` oder `kg/kWh`; Werte älter als zwei Stunden gelten als fehlend. Ohne Sensor oder Messwert gilt der feste CO₂-Faktor aus den Kosteneinstellungen. |
 | Fahrzeug-SoC / `car_soc_entity` | `sensor.ev_soc` | Numerischer Ladezustand, passend zur folgenden Einheit. |
 | Fahrzeug-SoC-Einheit / `car_soc_scale` | `factor` (Vorgabe) | `factor`: 0–1, beispielsweise `0.33`; `percent`: 0–100, beispielsweise `33`. |
 | Fahrzeugreichweite / `car_range_entity` | `sensor.ev_range` | Optional. Reichweite in `km` oder `mi` (wird in km umgerechnet). Nur für die Anzeige. Mit Fahrzeugliste gilt der Sensor am Fahrzeug (`range_entity`); ist dort keiner eingetragen, wird dieser bei genau einem Fahrzeug verwendet. |
@@ -968,6 +1032,33 @@ in `control.json` gespeichert; fehlt diese Datei bei der erstmaligen Einrichtung
 - Ziel-SoC, PV-Ziel, Einspeisereserve und Regelintervall als `number`-Entitäten.
 - Einmalige und wiederkehrende Abfahrtsplanung mit Wochentagsauswahl im Panel.
 - Geschätzter Auto-SoC während der Ladung, falls das Fahrzeug keine neuen Werte meldet.
+- Jeder Wert, den eine Kachel der Übersicht anzeigen kann, als nativer Sensor (siehe unten).
+
+### Kachelwerte als Sensoren
+
+Alle Werte der Übersichtskacheln stehen unabhängig von der gewählten Anordnung auch als
+Sensoren am Gerät **EOS Energiezentrale** bereit, je Zeitraum (heute, dieser Monat,
+dieses Jahr) und je Verbraucher bzw. Fahrzeug, z. B. *Kosten diesen Monat Wärmepumpe*,
+*Autarkie dieses Jahr*, *Günstigstes Netzfenster* oder *Leapmotor Reichweite*. Dazu kommt
+*Haus gesamt* als aktuelle Leistung inklusive Auto und Wärmepumpe.
+
+- **Aktiviert** sind Ersparnis (heute, Monat, Jahr), Kosten, Netto-Stromkosten, Autarkie
+  und Einspeisevergütung des laufenden Monats, CO₂-Einsparung (Monat, Jahr), PV heute, PV-Prognose morgen, Günstigstes
+  Netzfenster, Speicher voll/leer um sowie Reichweite und Ladeziel je Fahrzeug. Alle anderen
+  werden deaktiviert angelegt und lassen sich unter **Einstellungen → Geräte & Dienste →
+  Entitäten** einzeln aktivieren.
+- Energiemengen und Beträge eines Zeitraums sind Summen mit Rücksetzung zu Beginn des
+  Tages, Monats oder Jahres (`state_class: total`, `last_reset`); sie eignen sich für
+  Statistiken. Quoten und Durchschnittspreise sind Messwerte; Zeitpunkte (Netzfenster,
+  Speicher voll/leer, nächstes EOS-Ereignis, Ladeziel) sind Zeitstempel.
+- Nebenwerte stehen als Attribute, etwa die Einspeisung beim Netzbezug, der aktuelle Preis
+  beim Netzfenster, die Ersparnis des Autos bei *Ersparnis ohne Auto*.
+- *Kosten gestern/Vormonat/Vorjahr* zeigen den ganzen Vorzeitraum, *Kostenprognose* eine
+  Hochrechnung (frühestens nach etwa einem Tag bzw. zwölf Tagen).
+- Heutige und aktuelle Werte folgen jeder Aktualisierung. Monats-, Jahres- und
+  Vergleichswerte berechnet das Backend nur für aktivierte Sensoren, im Hintergrund
+  alle 15 Minuten und außerhalb der Gerätesteuerung; ein neu aktivierter Sensor erhält
+  seinen Wert bei der nächsten Aktualisierung.
 
 Die Entitäten werden über ihre eindeutige ID registriert. Die tatsächlich vergebenen
 Entity-IDs findest du unter dem Gerät **EOS Energiezentrale**. Bereits bestehende
@@ -1383,8 +1474,9 @@ Bilanz, das Ergebnis wird stündlich gespeichert:
   den Kosten dieser Stunde nur der Anteil des in dieser Zeit gemessenen Verbrauchs.
 - **Übersicht:** Die Kennzahl **Ersparnis heute** oben in der Übersicht zeigt die Ersparnis
   des laufenden Tages in €, darunter klein, um wie viel Prozent der Tag günstiger oder teurer
-  war als ohne Steuerung. Sie ersetzt die frühere Kennzahl „Strompreis jetzt“; der aktuelle
-  Strompreis steht weiterhin im Plan, im Energiefluss-Verlauf und auf den Detailseiten.
+  war als ohne Steuerung. Sie ersetzt in der Standardanordnung die frühere Kennzahl
+  „Strompreis jetzt“. Diese lässt sich wie Ersparnis, Verbrauch und Kosten für Monat oder
+  Jahr unter **Einstellungen → Übersicht** als Kachel hinzufügen.
 
 Die Rechnung beginnt mit der ersten Bilanzierung nach dem Update; frühere Zeiträume haben
 keine Ersparnis. Der virtuelle Akku startet leer auf dem Mindest-SoC.
@@ -1435,6 +1527,14 @@ Anfangspreis eingeklappt unter **Wirkungsgrade und Anfangspreis**):
 | Grundgebühr Netzbezug | Liste mit „Grundgebühr ab“, Betrag in € brutto und Abrechnung pro Monat oder Tag. Tarifwechsel sind rückwirkend und für die Zukunft möglich; je Kalendertag gilt der letzte Eintrag ab seinem Datum. Ein leerer Beginn übernimmt bestehende Monatswerte ab Aufzeichnungsbeginn. Vor dem ersten datierten Eintrag bzw. bei leerer Liste fällt keine Grundgebühr an. Monatsbetrag × 12 / 365 bzw. Tagesbetrag, ohne Zwischenrundung, ab Aufzeichnungsbeginn bis heute; nur Gesamtbilanz und Netz & Einspeisung. Tarifabschnitte werden getrennt ausgewiesen. Standard 0. |
 | Stromtarif / Arbeitspreis | Je Eintrag wahlweise zeitabhängiger Preis (Standard) oder fester Brutto-Arbeitspreis in ct/kWh. Zeitabhängig verwendet den Bezugspreis der jeweiligen Stunde aus dem Sensor „Bezugspreis“, sonst aus einem Plugin, sonst aus EOS; ohne Sensor gilt damit auch ein Tarif mit Preiszonen aus dem EOS-Assistenten. Der Eintrag gilt ab demselben Datum wie die Grundgebühr. Direkter Netzbezug und Netzladung des Speichers verwenden den Festpreis; für diesen Zeitraum ist zur Kostenbewertung kein Preissensor erforderlich. Rückwirkende Änderungen bewerten sowohl den aktuellen netzgeladenen Akkuinhalt als auch bereits entladene Netzanteile in vergangenen Auswertungen nach dem jeweiligen Ladetag und einschließlich der Speicherverluste neu. PV-Anteile und Energiemengen bleiben erhalten. Neue Buchungen speichern die Ladetage mit; bei älteren Stundenbuchungen sind Reihenfolge innerhalb der Stunde und damalige Wirkungsgrade nicht vollständig rekonstruierbar, daher ist deren Neubewertung eine gekennzeichnete Schätzung. Ohne rekonstruierbaren Ladetag wird kein später beginnender Tarif unterstellt; ein Eintrag ohne Beginn deckt auch diese Anteile ab. Die Messhistorie wird nicht überschrieben. Die EOS-Planung hat ihre eigene Tarifkonfiguration in EOS. |
 | Anfangsbestand: Preis | Optionaler Preis je gespeicherter kWh bei der ersten Initialisierung. Leer: Schätzung als PV-Ladung zum aktuellen PV-Kostenansatz einschließlich Ladeverlusten. |
+| CO₂-Faktor Netzstrom | g CO₂ je kWh Netzstrom für die CO₂-Einsparung, 0 bis 2000; Standard 380 (Größenordnung des deutschen Strommixes der letzten Jahre, bitte anhand aktueller Angaben, etwa des Umweltbundesamts, anpassen). Gilt für alle Stunden ohne Messwert des optionalen Sensors „CO₂-Intensität Netzstrom“. |
+
+**CO₂-Einsparung:** Jede kWh aus eigener PV, direkt oder über den Speicher, ersetzt Netzstrom.
+Das Backend bewertet diese Energie stundenweise mit dem Mittelwert des CO₂-Intensitätssensors
+dieser Stunde, ohne Messwert mit dem festen Faktor. Aus dem Netz geladene Speicherenergie spart
+nichts; die Einspeisung wird nicht angerechnet. Die Kachel nennt die vermiedenen Netz-kWh und
+die Grundlage (fester Faktor, gemessen oder anteilig gemessen). Die Einsparung zählt ab dem
+Update; ältere, nachträglich aus InfluxDB rekonstruierte Zeiträume enthalten sie nicht.
 
 Bei der Grundgebühr werden auch mehr als fünf Nachkommastellen akzeptiert. Die Tarifanzeige
 rundet auf höchstens sechs Nachkommastellen; gespeichert und berechnet wird ohne diese Anzeigerundung.

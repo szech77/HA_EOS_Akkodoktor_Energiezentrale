@@ -1250,7 +1250,7 @@ class Controller:
         live = {key: reading(states, opts[source + "_entity"], now, kind, age)
                 for key, source, kind, age in (("solar", "pv", "solar", 45), ("grid", "grid", "power", 45),
                                                ("house_total", "house", "power", 120), ("heat", "heat", "power", 120),
-                                               ("price", "price", "price", 3600))}
+                                               ("price", "price", "price", 3600), ("co2_intensity", "co2", "co2", 7200))}
         live.update(time=now.isoformat(), car=box.watts, battery_soc=battery.soc, car_soc=self.soc,
                     soc_source="vehicle" if measured else "estimate" if self.soc is not None else None,
                     car_status=box.status, car_connected=self.vehicle_connected,
