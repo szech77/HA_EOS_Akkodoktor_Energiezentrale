@@ -11,6 +11,24 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
+- Projektstruktur (ohne Änderung an der Integration): Die Tests liegen nach Fachbereichen in `tests/energy/` (control, vehicles, measurements, eos, accounting, views, plugins), `tests/integration/`, `tests/tooling/` und `tests/js/`. Gemeinsame Hilfen stehen in `tests/helpers/`; Testdateien importieren nicht mehr voneinander. Dadurch laufen 28 Controller-Tests nicht mehr ein zweites Mal (2075 → 2047 Testläufe, kein Testfall entfällt). Die Referenzdokumentation liegt jetzt in `docs/` (`CI.md`, `DOCS.md`, `PLUGINS.md`, `LOGGING.md`, `EOS_SETUP.md`, `EOS_COMPATIBILITY.md`, `VICTRON.md`, `VICTRON_MODBUS.md`, `BRANDING.md`); `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md` und `AGENTS.md` bleiben im Wurzelverzeichnis, alle Verweise sind angepasst. Defekte Umlaute in `CONTRIBUTING.md` sind korrigiert. Neu ist der Projekt-Skill `.claude/skills/energiezentrale-change` für Coding-Agents: Sicherheitsprioritäten, verhaltensorientierte Tests inklusive Fehlerfällen, Fehlerbehandlung, Performance, Changelog- und Doku-Pflege sowie ein Prüfskript, das die für einen Diff nötigen Prüfungen ausführt und nur Ergebnisse ausgibt.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 0.38.3 - 2026-12-06
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
 - Tests und CI: Einige Tests sprachen bisher über die Standard-EOS-Adresse `homeassistant.local:8503` einen im lokalen Netz erreichbaren EOS-Server an. Die Testumgebung lässt jetzt jede Namensauflösung außer `localhost` und Loopback scheitern. Die Python-Tests laufen in der CI parallel (`pytest-xdist` 3.8.0, neu in `requirements-dev.txt`) und mit pip-Cache. Panel- und Frontendprüfungen laufen in einem eigenen Job „Panel and frontend“ parallel dazu; er installiert für den echten Backend-Vertrag der Panel- und Komponententests nur die HA-Testumgebung. Der Folgelauf nach der Changelog-Bereinigung übernimmt auch dessen Ergebnis. Lange Bestätigungswartezeiten in den Tests sind über Modulkonstanten verkürzt. Dafür nutzen go-e (HTTP-Timeout 3 s) und OCPP (Befehlstimeout 10 s) benannte Konstanten; die Werte bleiben gleich. Neue Tests decken die Ablehnungen der Plugin-Schnittstelle, ungültige Einstellungen und Abfahrtszeiten, beschädigte gespeicherte Einstellungen, ungültige Fahrzeuglisten, nicht bestätigte OCPP-Befehle, das Semgrep-Regelwerk und die Schutzprüfungen der Release-Pipeline ab. Ein doppelter NRGkick-Test ist zusammengeführt. Der Semgrep-Regelkatalog wird nur noch bei Änderung neu eingelesen.
 
 ### Breaking Changes

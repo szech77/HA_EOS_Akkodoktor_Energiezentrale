@@ -4,8 +4,8 @@
 
 Victron-Anlagen über die offizielle **Victron GX**-Integration oder
 **Victron Venus MQTT / HACS** anbinden:
-[Plugin einrichten](VICTRON.md) (Messwerte und optionale ESS-Mode-2-Steuerung).
-Alternativ [Victron GX direkt über Modbus TCP](VICTRON_MODBUS.md) anbinden,
+[Plugin einrichten](docs/VICTRON.md) (Messwerte und optionale ESS-Mode-2-Steuerung).
+Alternativ [Victron GX direkt über Modbus TCP](docs/VICTRON_MODBUS.md) anbinden,
 ohne zusätzliche Victron-Integration oder HA-Sensoren.
 
 HACS-Custom-Integration für Akkudoktor EOS mit animiertem Stromfluss, Prognosen,
@@ -244,7 +244,7 @@ Für die anschließende EOS-Konfiguration steht unter **Einstellungen → EOS-As
 ein geführter Ablauf bereit: Standort mit optionaler Smartphone-Ortung, PV-Flächen,
 Geräteprofile, Tarife, Verbrauch und Planung. Er zeigt eine Vorschau und speichert
 die bestätigten Änderungen dauerhaft in EOS. Neue Hardware vorher in der
-Home-Assistant-Konfiguration der Integration hinzufügen. [Anleitung und Voraussetzungen](EOS_SETUP.md).
+Home-Assistant-Konfiguration der Integration hinzufügen. [Anleitung und Voraussetzungen](docs/EOS_SETUP.md).
 
 Voraussetzung: Home Assistant **2026.11.0 oder neuer** und ein erreichbarer
 EOS-Server. Für die Installation über den Community Store wird zusätzlich HACS benötigt. Für die Installation über HACS muss das GitHub-Repository öffentlich
@@ -292,9 +292,9 @@ Home-Assistant-InfluxDB-Integration und zu optionalen Template-Sensoren.
 
 Die Anbindung unterstützt auch die neue EOS-Batterieprofilstruktur, etwa im
 Add-on-Build `0.3.0.dev2611122196862169`.
-[Kompatibilität, Feldzuordnung und Hinweise bei fehlender Bestätigung](EOS_COMPATIBILITY.md).
+[Kompatibilität, Feldzuordnung und Hinweise bei fehlender Bestätigung](docs/EOS_COMPATIBILITY.md).
 
-[Backend-/Frontend-Trennung, Warnungen und Diagnose-Logs](LOGGING.md).
+[Backend-/Frontend-Trennung, Warnungen und Diagnose-Logs](docs/LOGGING.md).
 
 | Feld / interner Schlüssel | Beispiel oder Standard | Bedeutung |
 |---|---|---|
@@ -376,7 +376,7 @@ ausgelesen. Mehrere Batterien erscheinen als gemeinsamer Speicher mit
 kapazitätsgewichtetem SoC und individuellen SoC-Grenzen bei der Steuerung.
 Die Gesamtkapazität und konfigurierten Gesamtleistungsbudgets werden an die
 vorhandene EOS-Speicherressource übergeben. Einrichtung und JSON-Beispiel stehen
-unter [Mehrere Wechselrichter und Batteriespeicher](PLUGINS.md#mehrere-wechselrichter-und-batteriespeicher).
+unter [Mehrere Wechselrichter und Batteriespeicher](docs/PLUGINS.md#mehrere-wechselrichter-und-batteriespeicher).
 
 Für **NRGkick Gen2** steht das Plugin **NRGkick Gen2 local JSON API**
 (`nrgkick_local`) zur Verfügung. Es liest und steuert den NRGkick direkt über
@@ -384,20 +384,20 @@ dessen lokale API. Zusätzliche HA-Wallbox-Sensoren oder Steuerentitäten sind d
 nicht erforderlich. Die JSON-API in der NRGkick-App aktivieren und im Plugin die
 lokale API-Adresse eintragen. Das bestehende HA-Plugin `nrgkick` bleibt verfügbar.
 Einrichtung, optionale Anmeldung und Phasenumschaltung sind unter
-[NRGkick lokal](PLUGINS.md#nrgkick-gen2-direkt-über-die-lokale-json-api) beschrieben.
+[NRGkick lokal](docs/PLUGINS.md#nrgkick-gen2-direkt-über-die-lokale-json-api) beschrieben.
 
 Ein **mobiles Ladegerät an einer schaltbaren Steckdose** (etwa ein Juice Booster hinter
 einem schaltbaren Hutschienenmodul) steuert das Plugin **Schaltbare Steckdose (Ein/Aus,
 fester Ladestrom)** (`switched_socket`). Es braucht nur Schalter und Leistungssensor sowie
 den am Ladegerät eingestellten Strom und die Phasenzahl als feste Werte; die Regelung
 schaltet nur ein, wenn die volle Leistung gewünscht und möglich ist. Details unter
-[Schaltbare Steckdose](PLUGINS.md#schaltbare-steckdose-einaus-fester-ladestrom).
+[Schaltbare Steckdose](docs/PLUGINS.md#schaltbare-steckdose-einaus-fester-ladestrom).
 
 **OCPP-1.6J-Wallboxen** können sich direkt mit dem Plugin **OCPP 1.6J – direct
 connection** (`ocpp`) verbinden. Das Plugin betreibt einen eigenen WebSocket-Port;
 eine zusätzliche OCPP-Integration ist nicht erforderlich. Einrichtung, Anmeldung,
 automatische Einrichtung der Wallbox und Voraussetzungen stehen unter
-[OCPP direkt](PLUGINS.md#ocpp-16j-direkt-anbinden).
+[OCPP direkt](docs/PLUGINS.md#ocpp-16j-direkt-anbinden).
 
 Adapter-, Strom- und Phasengrenzen bestimmen die an EOS übermittelte maximale
 Ladeleistung. Ist der NRGkick nicht erreichbar oder kein Fahrzeug angeschlossen,
@@ -410,7 +410,7 @@ Speicher-Plugin **Fronius GEN24 direct Modbus TCP** (`fronius_modbus`) zur Auswa
 Es steuert direkt den GEN24 und liest SoC sowie Lade-/Entladeleistung ebenfalls
 über Modbus. Zusätzliche Speichersensoren sind nicht erforderlich. Einrichtung,
 DC-Leistungsdefinition und Rückgabe an die Automatik stehen in
-[Hardware-Plugins](PLUGINS.md#fronius-gen24-direkt-über-modbus-tcp).
+[Hardware-Plugins](docs/PLUGINS.md#fronius-gen24-direkt-über-modbus-tcp).
 
 Auch die Netzanschlussleistung kann dieses Plugin über den am GEN24 angebundenen
 Primärzähler liefern (Gateway-Unit-ID üblicherweise 200). Dafür den Netzsensor unter
@@ -1090,7 +1090,7 @@ Die Sprache folgt standardmäßig Home Assistant; Englisch ist der Rückfall.
 Mitgelieferte Treiber: **Fronius GEN24 / BYD über callifo/fronius_modbus** und
 **NRGkick**. Generische Treiberverträge und Registries ermöglichen weitere Geräte.
 Entitätszuordnungen lassen sich als JSON in den Hardware-Optionen überschreiben.
-Siehe [Einrichtung und Betrieb](DOCS.md) und [Contributing](CONTRIBUTING.md).
+Siehe [Einrichtung und Betrieb](docs/DOCS.md) und [Contributing](CONTRIBUTING.md).
 
 InfluxDB 1.x ist optional und wird lesend angesprochen. Home Assistant installiert
 die Laufzeitabhängigkeit `holidays==0.108` für die lokale Feiertagsermittlung;
@@ -1107,11 +1107,11 @@ python -m venv .venv
 # Linux/macOS stattdessen: source .venv/bin/activate
 python -m pip install -r requirements-dev.txt -r requirements-test.txt
 python -m pytest --cov=custom_components.eos_energiezentrale --cov-branch
-node --test tests/*.test.cjs
+node --test tests/js/*.test.cjs
 cd frontend && npm ci && npm run typecheck && npm test && npm run build
 ```
 
-Details zu Prüfungen, Releases und vorbereitetem Branchschutz: [CI.md](CI.md).
+Details zu Prüfungen, Releases und vorbereitetem Branchschutz: [CI.md](docs/CI.md).
 
 Versionen vergibt die CI automatisch. Nach den erfolgreichen Prüfungen wartet der
 Veröffentlichungsjob am geschützten GitHub-Environment `release`. Im betreffenden
@@ -1120,7 +1120,7 @@ Actions-Lauf unter **Review deployments** das Environment auswählen und mit
 reviewers; aktuell ist `szech77` eingerichtet. Release-Issues entfallen.
 Ohne Freigabe startet kein Release-Build; **Reject** lässt den Job fehlschlagen.
 Arbeitsbranches liefern nach Freigabe Betas, `main` stabile Releases.
-Einrichtung und weitere Freigeber: [CI.md](CI.md).
+Einrichtung und weitere Freigeber: [CI.md](docs/CI.md).
 Für Betas in HACS
 **Beta-Versionen anzeigen** aktivieren; der Release-Titel nennt den Branch.
 Für Beiträge genügt der Abschnitt **New Version** im [Changelog](CHANGELOG.md).
@@ -1689,20 +1689,20 @@ gespeicherte Bilanzintervalle und den bisherigen Akku-Kostenbestand nicht rückw
 **go-e Charger – lokale HTTP-API v2** bindet neuere go-e Charger direkt über ihre
 lokale API an. Ladeleistung, Freigabe, Stromgrenzen und optional die Phasenumschaltung
 benötigen keine zusätzliche HA-Wallboxintegration. Die API-Version steht im
-Plugin-Namen. [Einrichtung und Voraussetzungen](PLUGINS.md#go-e-charger-direkt-über-die-lokale-http-api-v2).
+Plugin-Namen. [Einrichtung und Voraussetzungen](docs/PLUGINS.md#go-e-charger-direkt-über-die-lokale-http-api-v2).
 
 Für den **Deye SUN-12K-SG04LP3-EU** ist eine lokale Anbindung über ein
 Modbus-TCP↔RTU-Gateway verfügbar. Messwerte benötigen keine zusätzliche
 HA-Sensorintegration; kompatible Firmware kann optional über den Remote-Modus
 mit Watchdog gesteuert werden. Der Monitoring-Anschluss muss zur Hardwareversion
-passen. [Anschluss, Einrichtung und Grenzen](PLUGINS.md#deye-sun-12k-sg04lp3-eu-direkt-über-modbus).
+passen. [Anschluss, Einrichtung und Grenzen](docs/PLUGINS.md#deye-sun-12k-sg04lp3-eu-direkt-über-modbus).
 Für ein Gateway auf Basis von ESPHome gibt es eine
 [Anleitung mit Beispielkonfiguration](docs/deye-esphome-gateway.md).
 
 Für **Huawei SUN2000 mit LUNA2000** gibt es eine lokale Anbindung über den SDongle
 per Modbus TCP. Messwerte von Wechselrichter, Akku und Huawei-Netzzähler brauchen
 keine zusätzliche HA-Integration; die Akkusteuerung ist optional.
-[Voraussetzungen, Einrichtung und Grenzen](PLUGINS.md#huawei-sun2000-mit-luna2000-über-modbus-tcp).
+[Voraussetzungen, Einrichtung und Grenzen](docs/PLUGINS.md#huawei-sun2000-mit-luna2000-über-modbus-tcp).
 
 Speicher-/Wechselrichter und Wallboxen werden über versionierte Interfaces und lokale,
 dynamisch erkannte Plugins angebunden. Fronius und NRGkick sind eigene Plugins;
@@ -1730,7 +1730,7 @@ Werte werden nicht als gültige Regelgrößen übernommen. Ohne deklarierte
 Phasenumschaltfähigkeit bleibt die Regelung bei der vorhandenen Phasenanzahl.
 
 Die vollständige Schnittstelle, Plugin-Erweiterung und Beispiele sind in
-[PLUGINS.md](PLUGINS.md) beschrieben. Helfer für die generische Anbindung stehen in
+[PLUGINS.md](docs/PLUGINS.md) beschrieben. Helfer für die generische Anbindung stehen in
 [generic_hardware_helpers.yaml](examples/generic_hardware_helpers.yaml).
 
 

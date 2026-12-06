@@ -24,7 +24,7 @@ einschließlich der Nachbearbeitung von Dependabot-PRs.
    unter **Review deployments → Approve and deploy** die Veröffentlichung.
    Ohne Freigabe startet der Job nicht; **Reject** lässt ihn fehlschlagen.
    Release-Issues und Kommentarfreigaben entfallen.
-   Arbeitsbranches erhalten nach Freigabe Betas, `main` stabile Releases. Siehe `CI.md`.
+   Arbeitsbranches erhalten nach Freigabe Betas, `main` stabile Releases. Siehe `docs/CI.md`.
 5. Pull Request nach `main`; alle Pflichtprüfungen müssen erfolgreich sein.
 
 Die CI erhöht bei neuen Breaking Changes Major, bei Features Minor, sonst Patch.
@@ -40,7 +40,7 @@ Nur neue/geänderte Stichpunkte gehen in den nächsten Release ein; die stabile
 Historie verhindert Wiederholungen auch nach der Bereinigung. Die vollständige
 nummerierte Historie steht im jeweiligen Release-Tag und mit dem nächsten Merge
 auch im Changelog von `main`.
-Veröffentlichung, Beta-Installation und technische Details: [CI.md](CI.md).
+Veröffentlichung, Beta-Installation und technische Details: [CI.md](docs/CI.md).
 
 ## Lokale Tests
 
@@ -53,7 +53,7 @@ python -m venv .venv
 # Linux/macOS stattdessen: source .venv/bin/activate
 python -m pip install -r requirements-dev.txt -r requirements-test.txt
 python -m pytest -q -n auto --cov=custom_components.eos_energiezentrale --cov-branch
-node --test tests/*.test.cjs
+node --test tests/js/*.test.cjs
 python -m bandit -r custom_components tools -ll
 python -m pip_audit -r requirements-dev.txt -r requirements-test.txt --strict
 python tools/release.py validate
@@ -125,7 +125,7 @@ __tests__/      Tests der App: Start, Brücke und Routen
 - Zeitraum und Einheit der Auswertungen merkt sich der Browser (`localStorage`); bei
   gesperrtem Speicher gilt die Auswahl nur bis zum Neuladen.
 - Testdaten mit Backendbezug erzeugt `src/test/backend.ts` über das Python-Backend
-  (`tests/backend.cjs`), damit Tests den echten Vertrag nutzen.
+  (`tests/js/backend.cjs`), damit Tests den echten Vertrag nutzen.
 - Composition API mit `<script setup lang="ts">`, `provide`/`inject` mit typisierten
   Schlüsseln; keine Options API, kein `v-html`, kein Laufzeit-Templatecompiler
   (CSP ohne `eval`). Backendtexte bleiben Text.
@@ -152,7 +152,7 @@ Vom Backend erzeugte Warnungen und Fehler benötigen dieselbe Kennung im Backend
 unveränderte Zustände werden gedrosselt, Ursachenwechsel und Behebungen erfasst.
 Browserfehler bleiben ausschließlich im Browser; keine Nachlieferung an das
 Backend nach Neustarts. Plugin-Lesefehler, unvollständige Messwerte und abgelehnte
-Konfigurationen benötigen dagegen Backend-Logeinträge. Siehe [LOGGING.md](LOGGING.md).
+Konfigurationen benötigen dagegen Backend-Logeinträge. Siehe [LOGGING.md](docs/LOGGING.md).
 
 Gerätebefehle benötigen passende Domänen und Bestätigungen. Ausschalten und Fehler
 müssen neue Regelbefehle verhindern; eine unbestätigte Rückgabe darf nicht als Erfolg
@@ -165,7 +165,7 @@ Messwerten in öffentlichen Issues veröffentlichen.
 
 Semgrep-Regeln und ihre sicheren/unsicheren Beispiele werden zusammen unter
 `.semgrep/rules` gepflegt. Die native Semgrep-Engine wird geprüft installiert; Einrichtung
-und lokale Befehle stehen in [CI.md](CI.md#semgrep-regeln-datenschutz-und-lokale-prüfung).
+und lokale Befehle stehen in [CI.md](docs/CI.md#semgrep-regeln-datenschutz-und-lokale-prüfung).
 Keine globalen Ausschlüsse oder pauschalen Unterdrückungen für Fehlalarme einführen.
 Regelanpassungen benötigen einen passenden Regressionstest. In GitHub werden nur
 geschwärzte SARIF-Berichte bewertet; Rohreports bleiben lokal bzw. in `RUNNER_TEMP`.
@@ -198,10 +198,31 @@ Gerät erreicht. Wartezeiten von Gerätebestätigungen über die Modulkonstanten
 Plugins (z. B. `CONFIRM_S`, `REQUEST_TIMEOUT_S`) per `monkeypatch` verkürzen statt
 echte Sekunden zu warten.
 
+### Teststruktur
+
+```text
+tests/
+├── conftest.py   Netzwerkschutz und gemeinsam genutzte Fixtures
+├── helpers/      Testdaten, Emulatoren und Vertrags-Mixins; enthält selbst keine Tests
+├── fixtures/     statische Testdaten
+├── energy/       Regelungskern, nach Fachbereich: control, vehicles, measurements,
+│                 eos, accounting, views, plugins; Plugin-API-Tests direkt darunter
+├── integration/  Home-Assistant-Schnittstellen (Config-Flow, Entitäten, Frontend)
+├── tooling/      Release-, Sicherheits- und Repository-Werkzeuge aus tools/
+└── js/           node --test für Panel-Brücke und Loader (backend.cjs ruft das Backend)
+```
+
+Testdateien importieren Hilfen nur aus `helpers`, nie aus einer anderen Testdatei: Ein
+importierter `unittest.TestCase` mit Tests würde sonst ein zweites Mal ausgeführt.
+Wiederverwendbare Test-Basisklassen enthalten deshalb nur Aufbau und Hilfsmethoden
+(z. B. `ControllerCase`); gemeinsame Verhaltensverträge mehrerer Plugins sind Mixins
+ohne `TestCase` (z. B. `VictronContract`). Pfade zum Repository über
+`helpers.common.ROOT` bzw. `FIXTURES` bilden, nicht relativ zur Testdatei.
+
 Alternativ installiert die VS-Code-Aufgabe **Tests: Abhängigkeiten installieren**
 die beiden Requirements-Dateien über die Projektumgebung.
 
-Wichtig: Home Assistant 2026.12 ben�tigt mindestens Python 3.14.2. Bei einer �lteren Projektumgebung gen�gt eine Paketnachinstallation nicht: Umgebung sichern, mit einer unterst�tzten Python-Version neu erstellen und anschlie�end beide Requirements-Dateien installieren. F�r die Pr�fung immer den eigenen Interpreter der Umgebung verwenden; ein anderer Python-Prozess mit umgebogenem Suchpfad pr�ft weder deren Interpreter noch deren Dateizugriff.
+Wichtig: Home Assistant 2026.12 benötigt mindestens Python 3.14.2. Bei einer älteren Projektumgebung genügt eine Paketnachinstallation nicht: Umgebung sichern, mit einer unterstützten Python-Version neu erstellen und anschließend beide Requirements-Dateien installieren. Für die Prüfung immer den eigenen Interpreter der Umgebung verwenden; ein anderer Python-Prozess mit umgebogenem Suchpfad prüft weder deren Interpreter noch deren Dateizugriff.
 
 
 ### JavaScript-Tests im VS-Code-Test-Explorer
@@ -218,7 +239,7 @@ ohne Jest/Mocha oder zusätzliche npm-Abhängigkeiten in die native Testansicht.
 4. Im Test-Explorer erscheinen Python- und JavaScript-Tests. Über die Play-/Debug-Symbole
    einzelne Tests, Dateien oder alle Tests ausführen. Fehler und Ausgaben erscheinen dort.
 
-Die Workspace-Konfiguration beschränkt die JavaScript-Erkennung auf `tests/*.test.cjs`.
+Die Workspace-Konfiguration beschränkt die JavaScript-Erkennung auf `tests/js/*.test.cjs`.
 Hilfsskripte und virtuelle Python-Umgebungen werden nicht als Tests erkannt. Es gibt
 keinen Kompilierungs- oder Paketinstallationsschritt für die JavaScript-Tests.
 Alternativ führt **Terminal → Run Task → Tests: JavaScript** alle JavaScript-Tests aus;
