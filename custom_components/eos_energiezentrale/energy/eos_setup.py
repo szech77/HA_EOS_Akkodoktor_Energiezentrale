@@ -276,7 +276,8 @@ class EOSSetup:
                 kind, resource = supplied['kind'], supplied['resource']
                 device = (devices.get(kind) or {}).get(resource, {}) or {}
                 adjustment = device.get('profile_adjustment') or {}
-                row = {**supplied,
+                # Charge rates come from the local plugin only; the browser neither sees nor edits them.
+                row = {**{key: value for key, value in supplied.items() if key != 'charge_rates'},
                        'capacity_wh': supplied.get('capacity_wh') or device.get('effective_nominal_capacity_wh') or device.get('capacity_wh') or 10000,
                        'charge_w': supplied['charge_w'] if supplied.get('charge_w') is not None else device.get('effective_max_charge_power_w') or device.get('max_charge_power_w') or 5000,
                        'profile': device.get('battery_profile', 'generic-lfp'),
@@ -446,6 +447,13 @@ class EOSSetup:
             desired = {'device_id': resource, 'battery_profile': base['battery_profile'], **limits_patch(base, desired)}
             if not existing and kind == 'electric_vehicles':
                 desired['charge_rates'] = [0.]
+            if kind == 'electric_vehicles' and 'charge_rates' in supplied:
+                # A charger with a fixed current can only be off or at full power.
+                rates = supplied['charge_rates']
+                if (not isinstance(rates, list) or not rates
+                        or any(isinstance(rate, bool) or number(rate) is None or not 0 <= rate <= 1 for rate in rates)):
+                    rejected('invalid_type', 'charge_rates')
+                desired['charge_rates'] = [float(rate) for rate in rates]
             patch.setdefault('devices', {}).setdefault(kind, {})[resource] = desired
         if any(row['kind'] == 'batteries' for row in hardware) or d['planes']:
             resource = identifier(d['inverter_id'])

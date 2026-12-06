@@ -879,6 +879,21 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['type'],'create_entry')
         self.assertEqual(json.loads(result['data']['vehicles'])[-1]['max_phases'],1)
 
+    async def test_switched_socket_wallbox_can_be_added_in_the_options(self):
+        # Regression: the plugin's entity mapping did not satisfy the wallbox contract, so the
+        # form always failed with invalid_config.
+        for optional in ({}, {'plugged':'','soc':''}, {'plugged':None,'soc':None},
+                         {'plugged':'binary_sensor.plug','soc':'sensor.car_soc'}):
+            flow=OptionsFlow();flow.hass=self.hass;flow.handler=self.entry.entry_id;flow.context={"entry_id":self.entry.entry_id}
+            await flow.async_step_vehicle_add()
+            selected=await flow.async_step_vehicle_plugin({'wallbox_type':'switched_socket'})
+            self.assertEqual(selected['step_id'],'vehicle_parameters')
+            result=await flow.async_step_vehicle_parameters({'id':'socket','name':'Socket EV','resource':'ev2','soc_entity':'',
+                'soc_scale':'factor','capacity_wh':60000,'charging_efficiency':.9,'max_current_a':16,'max_phases':1,
+                'wallbox_parameters':{'switch':'switch.socket','power':'sensor.socket_power','current':16,'phases':'1',**optional}})
+            self.assertEqual(result['type'],'create_entry',optional)
+            self.assertEqual(json.loads(result['data']['vehicles'])[-1]['wallbox_type'],'switched_socket')
+
     async def test_generic_helpers_use_only_the_matching_home_assistant_services(self):
         seen=[]
         async def record(call):seen.append((call.domain,call.service,dict(call.data)))
@@ -1343,6 +1358,23 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             connection = await self.invoke({'action': 'eos_setup', 'values': values})
             connection.send_error.assert_called_once()
         coordinator.eos_setup.apply.assert_not_called()
+
+    async def test_setup_offers_a_fixed_current_charger_only_off_or_full_power(self):
+        def vehicle_row(**options):
+            values = {**DEFAULTS, 'wallbox_type': 'switched_socket', 'vehicle_resource': 'ev1', **options,
+                      'wallbox_parameters': json.dumps({'switch': 'switch.socket', 'power': 'sensor.socket_power',
+                                                        'current': 16, 'phases': '3'})}
+            app = Controller(Mock(), Configuration(values, Mock(), self.directory))
+            coordinator = EnergyCoordinator(self.hass, self.entry, app)
+            return next(row for row in coordinator._setup_hardware() if row['kind'] == 'electric_vehicles')
+        row = vehicle_row(max_current_a=32, max_phases=3)
+        # The charger's own power, not the vehicle's limit, and no partial power.
+        self.assertEqual((row['charge_w'], row['charge_rates']), (16 * 3 * 230, [0., 1.]))
+        self.assertEqual(vehicle_row(max_current_a=32, max_phases=1)['charge_w'], 16 * 230)
+        values = {**DEFAULTS, 'wallbox_type': 'nrgkick', 'vehicle_resource': 'ev1'}
+        app = Controller(Mock(), Configuration(values, Mock(), self.directory))
+        rows = EnergyCoordinator(self.hass, self.entry, app)._setup_hardware()
+        self.assertFalse(any('charge_rates' in row for row in rows))
 
     async def test_websocket_control_switches_single_areas_and_rejects_unknown_ones(self):
         coordinator, app = self.controller()

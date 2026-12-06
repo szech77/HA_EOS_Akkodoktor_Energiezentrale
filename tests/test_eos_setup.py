@@ -149,6 +149,34 @@ def test_review_then_apply_merges_only_wizard_fields_and_saves_permanently(setup
         setup.apply(preview['token'], HARDWARE)
 
 
+def test_a_fixed_current_charger_gets_only_off_or_full_power_in_eos(setup_backend):
+    setup, backend = setup_backend
+    hardware = deepcopy(HARDWARE)
+    hardware[1].update(charge_w=3680, charge_rates=[0., 1.])
+    values = setup.load(hardware, LOCATION)['draft']
+    # The browser neither sees nor returns the rates; they come from the local plugin.
+    assert all('charge_rates' not in row for row in values['devices'])
+    preview = setup.preview(values, hardware)
+    assert setup.apply(preview['token'], hardware)['ok']
+    vehicle = backend.current['devices']['electric_vehicles']['ev1']
+    assert vehicle['charge_rates'] == [0., 1.]
+    # Also an existing vehicle gets the rates again from the next setup run.
+    vehicle['charge_rates'] = [0., .5, 1.]
+    preview = setup.preview(setup.load(hardware, LOCATION)['draft'], hardware)
+    assert setup.apply(preview['token'], hardware)['ok']
+    assert backend.current['devices']['electric_vehicles']['ev1']['charge_rates'] == [0., 1.]
+
+
+@pytest.mark.parametrize('rates', [[], [True], [1.5], 'full'])
+def test_invalid_charge_rates_never_write_configuration(setup_backend, rates):
+    setup, backend = setup_backend
+    hardware = deepcopy(HARDWARE)
+    hardware[1]['charge_rates'] = rates
+    with pytest.raises(BackendError):
+        setup.preview(setup.load(hardware, LOCATION)['draft'], hardware)
+    assert not any(method == 'PUT' for method, _, _ in backend.calls)
+
+
 EOS_WEATHER_PROVIDERS = ['BrightSky', 'ClearOutside', 'WeatherImport', 'OpenMeteo']
 
 

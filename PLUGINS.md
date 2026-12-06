@@ -1046,8 +1046,15 @@ Ohne Stecker-Sensor kann eine ausgeschaltete Steckdose nicht erkennen, ob ein Fa
 angeschlossen ist; das Plugin meldet das Fahrzeug dann als verbunden. Fließt nach dem
 Einschalten keine Leistung (Fahrzeug voll oder nicht angeschlossen), erkennt das die
 Leerlauferkennung der Regelung. Für Ladeziele und „Spät laden“ wird ein Fahrzeug-SoC
-benötigt, etwa aus der Fahrzeugintegration. In der EOS-Konfiguration sollte die maximale
-Ladeleistung des Fahrzeugs der festen Leistung entsprechen.
+benötigt, etwa aus der Fahrzeugintegration.
+
+EOS muss wissen, dass das Ladegerät nur aus oder volle Leistung kann. Der
+**EOS-Assistent** (Einstellungen → EOS-Assistent) schreibt dafür für das Fahrzeug die
+maximale Ladeleistung aus festem Ladestrom × Phasen × 230 V (einphasig bei einem
+einphasigen Fahrzeug) und `charge_rates: [0, 1]`. Das Feld für die Ladeleistung ist im
+Assistenten dann nicht editierbar. Nach dem Einrichten oder Ändern des Plugins den
+Assistenten einmal durchlaufen. Anders als bei go-e, NRGkick und OCPP überträgt die
+Energiezentrale diese Grenzen nicht laufend.
 
 ## Generischer HA-Speicher / Wechselrichter
 

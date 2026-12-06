@@ -529,10 +529,16 @@ class EnergyCoordinator(DataUpdateCoordinator):
             # The wallbox's own vehicle, not a vehicle that is currently assigned to it.
             values = {**vehicle.config.options, **getattr(vehicle, 'home_car', {})}
             if values.get('wallbox_type') != 'none' and values.get('vehicle_resource'):
-                rows.append({'kind': 'electric_vehicles', 'resource': values['vehicle_resource'],
-                             'name': values.get('vehicle_name', values['vehicle_resource']),
-                             'capacity_wh': values['capacity_wh'],
-                             'charge_w': values.get('max_current_a', 16) * values.get('max_phases', 3) * 230})
+                row = {'kind': 'electric_vehicles', 'resource': values['vehicle_resource'],
+                       'name': values.get('vehicle_name', values['vehicle_resource']),
+                       'capacity_wh': values['capacity_wh'],
+                       'charge_w': values.get('max_current_a', 16) * values.get('max_phases', 3) * 230}
+                driver = getattr(vehicle.config, 'wallbox', None)
+                if getattr(getattr(driver, 'features', None), 'fixed_current', False) is True:
+                    # Only off or the charger's own power: EOS must not plan partial power.
+                    phases = 1 if values.get('max_phases', 3) == 1 else driver.phase_count
+                    row.update(charge_w=driver.amps * phases * 230, charge_rates=[0., 1.])
+                rows.append(row)
         return rows
 
     def _setup_reset(self):

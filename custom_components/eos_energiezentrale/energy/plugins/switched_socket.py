@@ -44,9 +44,12 @@ class SwitchedSocket(WallboxDriver):
         self.ha = ha
         self.amps = float(values["current"])
         self.phase_count = int(values["phases"])
-        self.ids = {key: values[key] for key in ("switch", "power", "plugged")}
+        # The wallbox contract maps enable, status, current and phases; this charger has no
+        # entities for current or phases, and the status comes from the optional plug sensor.
+        self.ids = {"power": values["power"], "status": values["plugged"] or "", "enable": values["switch"],
+                    "current": "", "phases": ""}
         self.features = WallboxFeatures(phase_switching=False, optional_connection=False, fixed_current=True)
-        self.soc_entity = values["soc"]
+        self.soc_entity = values["soc"] or ""
         if self.soc_entity:
             self.measurement_keys = ("car", "car_soc")
 
@@ -54,17 +57,17 @@ class SwitchedSocket(WallboxDriver):
         self._source_problems = {}
         self._control_problems = []
         entity_reading(self, states, now, 'power', 'power', 120, ('car',))
-        switch = states.get(self.ids["switch"], {}).get("state")
+        switch = states.get(self.ids["enable"], {}).get("state")
         if switch not in {"on", "off"}:
             self._control_problems.append({'parameter': 'switch', 'reason': 'entity_missing'
-                                           if self.ids["switch"] not in states else 'state_unavailable'})
+                                           if self.ids["enable"] not in states else 'state_unavailable'})
         watts = reading(states, self.ids["power"], now, "power", 120)
         power = states.get(self.ids["power"], {})
         enabled = switch == "on"
         if switch not in {"on", "off"}:
             status = "unknown"
-        elif self.ids["plugged"]:
-            plug = states.get(self.ids["plugged"], {}).get("state")
+        elif self.ids["status"]:
+            plug = states.get(self.ids["status"], {}).get("state")
             status = ("disconnected" if plug == "off" else "unknown" if plug != "on"
                       else "charging" if enabled and (watts or 0) > CHARGING_W else "connected")
         else:
@@ -85,7 +88,7 @@ class SwitchedSocket(WallboxDriver):
     @plugin_operation('pause')
     def _pause(self, state):
         self._operation_context = {'stage': 'stop_request', 'parameter': 'switch'}
-        entity = self.ids["switch"]
+        entity = self.ids["enable"]
         if not state.enabled and state.status not in {"unknown", "unavailable", ""}:
             return
         current = self.ha.state(entity).get("state")
@@ -101,9 +104,9 @@ class SwitchedSocket(WallboxDriver):
         if state.enabled:
             return
         self._operation_context = {'stage': 'enable_request', 'parameter': 'switch'}
-        self.ha.set(self.ids["switch"], True)
+        self.ha.set(self.ids["enable"], True)
         self._operation_context = {'stage': 'enable_confirmation', 'parameter': 'switch'}
-        confirmed_state(self.ha, self.ids["switch"], lambda row: row.get("state") == "on")
+        confirmed_state(self.ha, self.ids["enable"], lambda row: row.get("state") == "on")
 
     @plugin_operation('phase')
     def _phase(self, phases, state):

@@ -7,12 +7,12 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 
 ### Features
 
-- Spät laden: Ladeziele lassen sich mit „Spät laden“ markieren. Das Backend berechnet den spätesten Ladebeginn aus fehlender Energie, Ladeleistung, 15 % Reserve und 30 Minuten Puffer vor der Abfahrt und hält vorher von EOS geplantes Netzladen zurück; PV-Überschuss lädt weiterhin jederzeit. Ab dem spätesten Beginn lädt das Auto mit voller Leistung bis zum Ziel, auch ohne aktuellen EOS-Plan. Die Fahrzeugansicht zeigt den spätesten Ladebeginn. Schont den Fahrzeugakku, vor allem ohne dynamischen Strompreis.
-- Neues Wallbox-Plugin „Schaltbare Steckdose (Ein/Aus, fester Ladestrom)“ (`switched_socket`) für mobile Ladegeräte an einer schaltbaren Steckdose, etwa einen Juice Booster hinter einem Sonoff POWR320D: Schalter, Leistungssensor, fester Ladestrom und Phasenzahl, optional Stecker-Sensor und Fahrzeug-SoC. Die Regelung kennt dafür Ladegeräte mit festem Strom und schaltet nur ein, wenn die volle Leistung gewünscht und möglich ist (PV-Überschuss mit der ganzen Leistung, EOS-Netzladen ab der Hälfte), sonst aus; ein kleinerer Maximalstrom hält die Steckdose aus.
+- Keine.
 
 ### Bugfixes
 
-- Diagnose der Fahrzeugplanung: Das Log nennt jetzt, warum das Ladeziel oder das Ladeprofil an EOS geschickt wird (z. B. Ziel gelöscht, weil die Wallbox nach einer Zeitüberschreitung keinen Leistungswert lieferte) und welche EOS-Planvorgabe das Laden gerade freigibt oder beendet. Damit lassen sich kurze Ladefenster durch häufige Neuplanung nachvollziehen. Jede Meldung erscheint nur bei einer Änderung und enthält keine Messwerte, Ziel-SoC oder Abfahrtszeiten; das Regelverhalten ist unverändert.
+- Plugin „Schaltbare Steckdose (Ein/Aus, fester Ladestrom)“: Das Speichern einer Wallbox mit diesem Plugin schlug immer mit „Adressen, Grenzen und Treiberparameter prüfen“ fehl, weil die Entitätszuordnung nicht dem Wallbox-Vertrag entsprach. Schalter, Leistungssensor und optionaler Stecker-Sensor werden jetzt als Freigabe, Leistung und Status zugeordnet; leere optionale Felder werden akzeptiert.
+- EOS-Assistent: Für ein Fahrzeug an der schaltbaren Steckdose schreibt der Assistent jetzt die maximale Ladeleistung aus festem Ladestrom und Phasen sowie `charge_rates: [0, 1]` in die EOS-Konfiguration. EOS plant damit nur „aus“ oder volle Leistung, wie es das Ladegerät kann; zuvor musste das in EOS von Hand eingestellt werden, und ein neu angelegtes Fahrzeug erhielt `charge_rates: [0]`, sodass EOS kein Netzladen plante.
 
 ### Breaking Changes
 
