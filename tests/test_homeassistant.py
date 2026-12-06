@@ -1359,6 +1359,23 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             connection.send_error.assert_called_once()
         coordinator.eos_setup.apply.assert_not_called()
 
+    async def test_setup_offers_a_fixed_current_charger_only_off_or_full_power(self):
+        def vehicle_row(**options):
+            values = {**DEFAULTS, 'wallbox_type': 'switched_socket', 'vehicle_resource': 'ev1', **options,
+                      'wallbox_parameters': json.dumps({'switch': 'switch.socket', 'power': 'sensor.socket_power',
+                                                        'current': 16, 'phases': '3'})}
+            app = Controller(Mock(), Configuration(values, Mock(), self.directory))
+            coordinator = EnergyCoordinator(self.hass, self.entry, app)
+            return next(row for row in coordinator._setup_hardware() if row['kind'] == 'electric_vehicles')
+        row = vehicle_row(max_current_a=32, max_phases=3)
+        # The charger's own power, not the vehicle's limit, and no partial power.
+        self.assertEqual((row['charge_w'], row['charge_rates']), (16 * 3 * 230, [0., 1.]))
+        self.assertEqual(vehicle_row(max_current_a=32, max_phases=1)['charge_w'], 16 * 230)
+        values = {**DEFAULTS, 'wallbox_type': 'nrgkick', 'vehicle_resource': 'ev1'}
+        app = Controller(Mock(), Configuration(values, Mock(), self.directory))
+        rows = EnergyCoordinator(self.hass, self.entry, app)._setup_hardware()
+        self.assertFalse(any('charge_rates' in row for row in rows))
+
     async def test_websocket_control_switches_single_areas_and_rejects_unknown_ones(self):
         coordinator, app = self.controller()
         for values in ({}, {"battery": 1}, {"battery": True, "heat": True}, {"enabled": True, "battery": True}):

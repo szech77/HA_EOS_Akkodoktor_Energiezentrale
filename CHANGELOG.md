@@ -12,6 +12,7 @@ veröffentlichte Abschnitte werden in den Release-Tags archiviert.
 ### Bugfixes
 
 - Plugin „Schaltbare Steckdose (Ein/Aus, fester Ladestrom)“: Das Speichern einer Wallbox mit diesem Plugin schlug immer mit „Adressen, Grenzen und Treiberparameter prüfen“ fehl, weil die Entitätszuordnung nicht dem Wallbox-Vertrag entsprach. Schalter, Leistungssensor und optionaler Stecker-Sensor werden jetzt als Freigabe, Leistung und Status zugeordnet; leere optionale Felder werden akzeptiert.
+- EOS-Assistent: Für ein Fahrzeug an der schaltbaren Steckdose schreibt der Assistent jetzt die maximale Ladeleistung aus festem Ladestrom und Phasen sowie `charge_rates: [0, 1]` in die EOS-Konfiguration. EOS plant damit nur „aus“ oder volle Leistung, wie es das Ladegerät kann; zuvor musste das in EOS von Hand eingestellt werden, und ein neu angelegtes Fahrzeug erhielt `charge_rates: [0]`, sodass EOS kein Netzladen plante.
 
 ### Breaking Changes
 
