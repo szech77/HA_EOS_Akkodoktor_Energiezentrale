@@ -8,13 +8,13 @@ from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.helpers import config_validation as cv
 
-from .adapter import HomeAssistantAdapter
+from .bridge.adapter import HomeAssistantAdapter
 from .const import DEFAULTS, DOMAIN
 from .coordinator import EnergyCoordinator
 from .energy.control.fleet import create_controller
 from .frontend import async_register_frontend, async_remove_panel
 from .flow.validation import validate_options
-from .configuration_logging import configuration_failure, configuration_success
+from .flow.config_logging import configuration_failure, configuration_success
 
 _LOGGER = logging.getLogger(__name__)
 

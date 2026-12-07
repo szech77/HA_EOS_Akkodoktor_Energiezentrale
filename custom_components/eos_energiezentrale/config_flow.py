@@ -11,7 +11,7 @@ from .const import DEFAULTS, DOMAIN, GROUPS
 from .energy.adapters.eos_api import EOS_TIMEOUT_S, eos_timeout
 from .energy.sdk.http import request
 from .flow.validation import validate_options
-from .configuration_logging import configuration_failure, configuration_success
+from .flow.config_logging import configuration_failure, configuration_success
 from .flow.plugin_forms import (
     PluginFormMixin, plugin_choices, async_plugin_object, configured, plugin_configuration_error,
 )

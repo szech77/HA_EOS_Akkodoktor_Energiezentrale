@@ -1,8 +1,8 @@
 """Backend configuration failures, including native HA/plugin forms."""
 import logging
 
-from .const import DOMAIN
-from .energy.sdk.issues import IssueLog, failure_details
+from ..const import DOMAIN
+from ..energy.sdk.issues import IssueLog, failure_details
 
 _LOGGER = logging.getLogger(__name__)
 

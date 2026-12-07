@@ -7,7 +7,7 @@ from unittest.mock import patch
 from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.eos_energiezentrale.weather_forecast import WeatherForecast, hourly_rows
+from custom_components.eos_energiezentrale.bridge.weather_forecast import WeatherForecast, hourly_rows
 from helpers.common import temporary_project_directory
 
 NOW=datetime(2026,11,12,12,tzinfo=timezone.utc)

@@ -189,7 +189,7 @@ class ControllerRequirements(ControllerCase):
         self.assertEqual(self.app.live["car_mode"],"GRID_SUPPORT_IMPORT")
 
     def test_sensor_reports_received_during_eos_request_are_not_rejected_as_future(self):
-        from custom_components.eos_energiezentrale.adapter import StateSnapshot
+        from custom_components.eos_energiezentrale.bridge.adapter import StateSnapshot
         captured=NOW+timedelta(seconds=10)
         states=StateSnapshot(self.states(when=captured))
         states.captured_at=captured

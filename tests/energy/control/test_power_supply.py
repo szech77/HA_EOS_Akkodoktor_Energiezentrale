@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.adapter import StateSnapshot
+from custom_components.eos_energiezentrale.bridge.adapter import StateSnapshot
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup import FroniusBackup
 from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading, PowerSupplyReading

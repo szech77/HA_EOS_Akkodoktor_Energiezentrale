@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
 
 from custom_components.eos_energiezentrale import async_setup_entry, async_unload_entry
-from custom_components.eos_energiezentrale.adapter import HomeAssistantAdapter
+from custom_components.eos_energiezentrale.bridge.adapter import HomeAssistantAdapter
 from custom_components.eos_energiezentrale.binary_sensor import EnergyBinarySensor
 from custom_components.eos_energiezentrale.config_flow import check, ConfigFlow, OptionsFlow
 from custom_components.eos_energiezentrale.const import DOMAIN, GROUPS
@@ -1513,12 +1513,12 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_native_configuration_logs_plugin_parameter_failure_and_recovery(self):
         values = {**DEFAULTS,'battery_type':'fronius_modbus','battery_parameters':json.dumps({'host':'inverter.test','port':'test-secret'})}
-        with self.assertLogs('custom_components.eos_energiezentrale.configuration_logging',level='WARNING') as logs:
+        with self.assertLogs('custom_components.eos_energiezentrale.flow.config_logging',level='WARNING') as logs:
             self.assertEqual(await check(self.hass,values),{'base':'invalid_config'})
         self.assertIn('fronius_modbus',logs.output[0])
         self.assertIn('port',logs.output[0])
         self.assertNotIn('test-secret','\n'.join(logs.output))
-        with self.assertLogs('custom_components.eos_energiezentrale.configuration_logging',level='INFO') as logs:
+        with self.assertLogs('custom_components.eos_energiezentrale.flow.config_logging',level='INFO') as logs:
             self.assertEqual(await check(self.hass,{**values,'battery_parameters':json.dumps({'host':'inverter.test'})}),{})
         self.assertIn('resolved',logs.output[-1])
 
@@ -1537,7 +1537,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         from homeassistant.exceptions import ConfigEntryError
         self.hass.config_entries.async_update_entry(self.entry,data={**DEFAULTS,'battery_type':'fronius_modbus',
             'battery_parameters':json.dumps({'host':'inverter.test','port':'test-secret'})})
-        with self.assertLogs('custom_components.eos_energiezentrale.configuration_logging',level='WARNING') as logs:
+        with self.assertLogs('custom_components.eos_energiezentrale.flow.config_logging',level='WARNING') as logs:
             with self.assertRaises(ConfigEntryError):
                 await async_setup_entry(self.hass,self.entry)
         self.assertIn('entry_setup',logs.output[0])

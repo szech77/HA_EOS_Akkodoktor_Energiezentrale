@@ -13,7 +13,7 @@ from custom_components.eos_energiezentrale.energy.sdk.contracts import (
 )
 from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
 from custom_components.eos_energiezentrale.energy.sdk.parameters import parameters
-from custom_components.eos_energiezentrale.configuration_logging import configuration_failure, configuration_success
+from custom_components.eos_energiezentrale.flow.config_logging import configuration_failure, configuration_success
 from helpers.plugins import storage
 from helpers.common import NOW
 

@@ -7,7 +7,7 @@ from ..const import DEFAULTS
 from ..energy.control.drivers import BATTERY_DRIVERS, WALLBOX_DRIVERS
 from ..energy.sdk.parameters import parameters
 from .translations import _translations, flow_language
-from ..configuration_logging import configuration_failure, configuration_success
+from .config_logging import configuration_failure, configuration_success
 from ..energy.sdk.failures import PluginParameterError
 
 

@@ -141,7 +141,7 @@ oder die beiden Requirements-Dateien in eine kompatible Umgebung installieren.
 
 `custom_components/eos_energiezentrale/energy` enthält die unabhängig von HA
 modellierte Regelungslogik, Treiberverträge, EOS-/Influx-Clients und den Verlauf.
-`adapter.py` verbindet synchrone Treiber aus einem Executor mit dem HA-Eventloop.
+`bridge/adapter.py` verbindet synchrone Treiber aus einem Executor mit dem HA-Eventloop.
 Der Coordinator serialisiert Polling, Steuerbefehle, Einstellungen und Stoppen.
 Blockierende HTTP-, Datei- und SQLite-Zugriffe dürfen nicht in den Eventloop.
 
@@ -202,8 +202,11 @@ echte Sekunden zu warten.
 
 ```text
 custom_components/eos_energiezentrale/
-├── __init__.py, config_flow.py, coordinator.py, diagnostics.py, Plattformen (sensor.py …)
-├── flow/         Hilfsmodule des Config-Flows: Formulare, Menüs, Übersetzungen, Validierung
+├── __init__.py, config_flow.py, diagnostics.py, Plattformen (sensor.py …)   von HA per Name geladen
+├── const.py, coordinator.py, entity.py, frontend.py                      HA-Konvention
+├── bridge/       HA-Seite des Kerns: Zustands-/Dienstzugriff für Treiber, Wettervorhersage
+├── flow/         Hilfsmodule des Config-Flows: Formulare, Menüs, Übersetzungen,
+│                 Validierung, Protokollierung von Konfigurationsfehlern
 └── energy/       HA-freier Kern (Ports & Adapters); im Wurzelordner nur Pakete
     ├── sdk/          öffentliche Plugin-API: Verträge, Fehler, Prüfungen, HTTP, Zustände, Werte
     ├── model/        reine Fachentscheidungen ohne Ein-/Ausgabe
@@ -220,7 +223,8 @@ custom_components/eos_energiezentrale/
 ```
 
 Home Assistant verlangt die Plattform- und Flow-Dateien im Wurzelordner der Integration;
-neue Fachlogik gehört in das passende Paket unter `energy/`, nicht in den Wurzelordner.
+neue Fachlogik gehört in das passende Paket unter `energy/`, neue HA-Anbindung nach `bridge/`,
+nicht in den Wurzelordner. Der Architekturtest lässt dort nur die oben genannten Dateien zu.
 `tests/tooling/test_architecture.py` prüft die Importregeln statisch:
 
 - `energy/` importiert weder `homeassistant` noch die HA-Schicht der Integration.

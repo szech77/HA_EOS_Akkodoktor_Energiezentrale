@@ -7,7 +7,7 @@ from homeassistant.helpers import selector
 from ..energy.control.devices import DeviceSite, REGISTRIES, device_rows
 from .plugin_forms import configured, plugin_choices, async_plugin_object, plugin_configuration_error
 from .menus import show_menu
-from ..configuration_logging import configuration_failure, configuration_success
+from .config_logging import configuration_failure, configuration_success
 
 
 def choice(options):

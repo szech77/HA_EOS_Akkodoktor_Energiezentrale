@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.configuration_logging import configuration_failure
+from custom_components.eos_energiezentrale.flow.config_logging import configuration_failure
 from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
 from custom_components.eos_energiezentrale.energy.sdk.device_io import DeviceConfirmationError, DeviceNotReady
 from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand

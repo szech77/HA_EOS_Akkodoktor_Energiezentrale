@@ -36,7 +36,7 @@ from .energy.views.overview_layout import (
     previous_date, previous_periods, save_layout, tile_key, tile_values, validate_layout,
 )
 from .energy.views.presentation import measured_pv_energy, mode_timeline, node_problems, plan_events
-from .weather_forecast import WeatherForecast
+from .bridge.weather_forecast import WeatherForecast
 
 _LOGGER = logging.getLogger(__name__)
 

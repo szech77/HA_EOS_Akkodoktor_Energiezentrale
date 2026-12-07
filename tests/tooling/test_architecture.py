@@ -96,3 +96,15 @@ def test_the_energy_root_only_holds_packages(package):
     root = SOURCE / 'energy'
     assert (root / package / '__init__.py').is_file()
     assert sorted(path.name for path in root.glob('*.py')) == ['__init__.py']
+
+
+# Files Home Assistant loads by name, plus the modules its conventions expect at the top level
+# (const, coordinator, entity) and the panel registration until it moves into its own package.
+INTEGRATION_ROOT = {
+    '__init__.py', 'config_flow.py', 'diagnostics.py', 'const.py', 'coordinator.py', 'entity.py', 'frontend.py',
+    'binary_sensor.py', 'number.py', 'select.py', 'sensor.py', 'switch.py', 'text.py',
+}
+
+
+def test_the_integration_root_only_holds_files_home_assistant_expects_there():
+    assert {path.name for path in SOURCE.glob('*.py')} == INTEGRATION_ROOT
