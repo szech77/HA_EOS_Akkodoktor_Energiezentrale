@@ -260,6 +260,16 @@ Wiederverwendbare Test-Basisklassen enthalten deshalb nur Aufbau und Hilfsmethod
 ohne `TestCase` (z. B. `VictronContract`). Pfade zum Repository über
 `helpers.common.ROOT` bzw. `FIXTURES` bilden, nicht relativ zur Testdatei.
 
+Tests an der Home-Assistant-Grenze erben von `helpers.homeassistant.HomeAssistantCase`
+(echter HA-Kern mit Config-Eintrag in einem temporären Verzeichnis). Dort gibt es
+`controller()` für einen Coordinator um einen Controller-Ersatz, `poll()` für einen
+regulären Poll über HAs öffentliches `async_refresh` und `settle()`, das alle von der
+Integration gestarteten Aufgaben abwartet. Panel-Anfragen laufen über
+`helpers.homeassistant.WebSocketClient` durch den echten Websocket-Dispatcher von HA,
+einschließlich Schema- und Administratorprüfung; geprüft wird die Antwort, die der
+Browser erhält. Interne Aufgaben oder private Methoden des Coordinators werden nicht
+direkt abgewartet oder aufgerufen.
+
 Alternativ installiert die VS-Code-Aufgabe **Tests: Abhängigkeiten installieren**
 die beiden Requirements-Dateien über die Projektumgebung.
 

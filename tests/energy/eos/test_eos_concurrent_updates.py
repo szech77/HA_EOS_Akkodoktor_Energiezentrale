@@ -63,17 +63,21 @@ def test_two_clients_updating_vehicles_do_not_overwrite_each_other():
 
 def test_failed_update_does_not_prevent_subsequent_writes():
     client1, client2 = EOS("http://same-eos"), EOS("http://same-eos")
-    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", side_effect=OSError("offline")):
-        try:
-            client1.set_vehicle_goal("ev1", 70, None)
-        except OSError:
-            pass
-        else:
-            raise AssertionError("expected an unavailable EOS")
-    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", return_value={"devices": {"electric_vehicles": {
-        "ev1": {"min_soc_percentage": 70, "max_soc_percentage": 70,
-                "min_soc_deadline_datetime": None, "min_soc_max_duration_h": None}}}}):
+    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", side_effect=OSError("offline")),             pytest.raises(OSError):
+        client1.set_vehicle_goal("ev1", 70, None)
+    stored = {"ev1": {"min_soc_percentage": 50, "max_soc_percentage": 50,
+                      "min_soc_deadline_datetime": None, "min_soc_max_duration_h": None}}
+    writes = []
+
+    def eos(url, method="GET", payload=None, **_):
+        if method == "PUT":
+            writes.append(deepcopy(payload))
+            stored.update(payload)
+        return {"devices": {"electric_vehicles": deepcopy(stored)}}
+    # The lock of the shared EOS instance was released: the next goal is written and confirmed.
+    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", side_effect=eos):
         client2.set_vehicle_goal("ev1", 70, None)
+    assert [write["ev1"]["min_soc_percentage"] for write in writes] == [70]
 
 
 def test_a_slow_eos_instance_does_not_block_another_instance():

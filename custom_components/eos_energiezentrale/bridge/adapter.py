@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 from ..energy.sdk.states import ENTITY
 from ..energy.sdk.values import number
 
+# Longest wait of a driver for HA's event loop (state reads and blocking service calls).
+CALL_TIMEOUT_S = 15
+
 
 class StateSnapshot(dict):
     """State batch with the time at which the HA loop finished reading it."""
@@ -19,8 +22,9 @@ class HomeAssistantAdapter:
     def _wait(self, coroutine):
         pending = run_coroutine_threadsafe(coroutine, self.hass.loop)
         try:
-            return pending.result(timeout=15)
+            return pending.result(timeout=CALL_TIMEOUT_S)
         except BaseException:
+            # Also on a timeout: the call must not complete later, after control has moved on.
             pending.cancel()
             raise
 

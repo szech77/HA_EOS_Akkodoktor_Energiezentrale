@@ -13,6 +13,12 @@ from ..sdk.http import base_url, configuration_lock, request, set_backend_timeou
 from ..sdk.values import instant, number
 
 
+def configured_vehicles(configuration):
+    """The EOS vehicle mapping, or None for a configuration without one."""
+    devices = configuration.get('devices') if isinstance(configuration, dict) else None
+    return devices.get('electric_vehicles') if isinstance(devices, dict) else None
+
+
 # EOS answers late while it optimizes, especially on a busy Home Assistant host.
 EOS_TIMEOUT_S = 10
 EOS_TIMEOUT_RANGE_S = (3, 60)
@@ -202,7 +208,7 @@ class EOS:
             raise ValueError('Invalid vehicle charging limits')
         with self._configuration_lock:
             configuration = request(self.url + '/v1/config')
-            vehicles = configuration.get('devices',{}).get('electric_vehicles')
+            vehicles = configured_vehicles(configuration)
             if not isinstance(vehicles,dict) or not isinstance(vehicles.get(resource),dict):
                 raise BackendError('Configured vehicle is missing in EOS', reason='resource_missing')
             desired = {'charge_rates':list(rates) if active else [0.]}
@@ -227,8 +233,8 @@ class EOS:
 
     def _set_vehicle_goal(self, resource, target, departure):
         configuration = request(self.url + "/v1/config")
-        vehicles = configuration["devices"]["electric_vehicles"]
-        if resource not in vehicles or not isinstance(vehicles[resource], dict):
+        vehicles = configured_vehicles(configuration)
+        if not isinstance(vehicles, dict) or not isinstance(vehicles.get(resource), dict):
             raise BackendError("Fahrzeug fehlt in EOS", reason='resource_missing')
         current = vehicles[resource]
         desired = {"min_soc_percentage": target, "max_soc_percentage": target,

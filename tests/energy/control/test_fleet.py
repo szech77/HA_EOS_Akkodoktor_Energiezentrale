@@ -75,9 +75,12 @@ class FleetRequirements(FleetCase):
 
     def test_active_vehicle_list_replaces_unused_legacy_resource_for_json_and_decoded_options(self):
         rows=definitions()
+        # Without a vehicle list the legacy resource is used and must be a valid EOS name.
+        with self.assertRaisesRegex(ValueError,'vehicle resource'):
+            validate_options({**DEFAULTS,'vehicles':'[]','vehicle_resource':'unused/resource'})
         for raw in (rows,json.dumps(rows)):
             with self.subTest(serialized=isinstance(raw,str)):
-                validate_options({**DEFAULTS,'vehicles':raw,'vehicle_resource':'unused/resource'})
+                self.assertIsNone(validate_options({**DEFAULTS,'vehicles':raw,'vehicle_resource':'unused/resource'}))
 
     def test_pending_increases_are_reserved_but_unconfirmed_reductions_are_not_spent(self):
         self.assertEqual(reserved_grid(-6000,{"a":0,"b":0},{"a":3680},"b"),-2320)

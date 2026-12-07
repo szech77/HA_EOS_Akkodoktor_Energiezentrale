@@ -25,6 +25,12 @@
   `TestCase` läuft sonst doppelt). Basisklassen ohne Tests (`ControllerCase`, `FleetCase`),
   gemeinsame Verträge als Mixin ohne `TestCase` (`VictronContract`).
 - Gemeinsame Fixtures in `tests/conftest.py`; Pfade über `helpers.common.ROOT`/`FIXTURES`.
+- HA-Grenze: von `helpers.homeassistant.HomeAssistantCase` erben; `poll()` statt
+  `_async_update_data()`, `async_set_updated_data()` + `data` statt `_present()`, `settle()`
+  statt interne Tasks abwarten. Panel-API über `WebSocketClient` (echter Dispatcher, Schema,
+  Admin-Prüfung) und die Antwort prüfen, die der Browser bekommt.
+- Fehlerantworten: `reason` und `fields` nur aus den Allow-Lists; eingereichte Werte erscheinen
+  nie in der Antwort.
 - Neue Fälle derselben Regel parametrisieren statt Testfunktionen kopieren; vor dem Ergänzen
   nach vorhandenen Tests derselben Regel suchen (`git grep -n "def test_.*<stichwort>" tests`).
 

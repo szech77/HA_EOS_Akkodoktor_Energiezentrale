@@ -374,6 +374,7 @@ def test_missing_meter_values_are_requested():
                 box.server.watts_at-=31
                 box.server.last_trigger-=31
             await until(lambda: cp.commands.count(('trigger','MeterValues'))>count)
+            assert cp.commands.count(('trigger','MeterValues'))==count+1  # one request, no burst
     asyncio.run(scenario())
 
 

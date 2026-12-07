@@ -22,8 +22,11 @@ class RepositoryMetadataRequirements(unittest.TestCase):
             self.project(directory)
             license = directory / 'LICENSE'
             original = license.read_text(encoding='utf-8')
+            license.write_text(original[:len(original)//2], encoding='utf-8')
+            with self.assertRaisesRegex(ValueError,'full unmodified Apache-2.0'):
+                validate(directory)
             license.write_bytes(('\n'+original.strip()+'\n').replace('\n','\r\n').encode())
-            validate(directory)
+            validate(directory)  # only line endings and surrounding blank lines differ
 
     def test_missing_or_noncommercial_license_blocks_validation(self):
         for relative in ('LICENSE','custom_components/eos_energiezentrale/LICENSE'):

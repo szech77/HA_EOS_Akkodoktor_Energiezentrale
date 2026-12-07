@@ -90,7 +90,8 @@ async def websocket_request(hass, connection, msg):
         connection.send_result(msg['id'], {'ok':True})
         return
     entries = hass.config_entries.async_entries(DOMAIN)
-    coordinator = entries[0].runtime_data if entries else None
+    # An entry that is not loaded yet (or failed to load) has no runtime data.
+    coordinator = getattr(entries[0], 'runtime_data', None) if entries else None
     if coordinator is None or coordinator.closing:
         # A panel reconnecting during HA startup is not a backend incident.
         connection.send_error(msg["id"], "not_ready", "Integration is not loaded")
