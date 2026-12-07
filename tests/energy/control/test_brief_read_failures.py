@@ -276,3 +276,16 @@ def test_the_grid_limit_still_stops_a_held_wallbox(case, caplog):
     case.box.pause.reset_mock()
     fail(case, 155)
     case.box.pause.assert_not_called()
+
+
+def test_a_bridged_wallbox_reading_is_only_a_debug_entry_with_its_start_and_end(case, caplog):
+    charging = plan_charging(case)
+    caplog.set_level(logging.DEBUG, 'custom_components.eos_energiezentrale')
+    for seconds in (145, 150, 155):
+        fail(case, seconds)
+    case.box.read.side_effect = None
+    tick(case, 160, charging)
+    held = [record.getMessage() for record in caplog.records if 'Device reading' in record.getMessage()]
+    assert [message.split(';')[0] for message in held] == [
+        'Device reading held: area=wallbox_read', 'Device reading hold ended: area=wallbox_read reason=valid_reading']
+    assert all(record.levelno == logging.DEBUG for record in caplog.records if 'Device reading' in record.getMessage())

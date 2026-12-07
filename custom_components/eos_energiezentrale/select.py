@@ -22,4 +22,4 @@ class ScheduleSelect(EnergyEntity, SelectEntity):
     async def async_select_option(self, option):
         if (self.coordinator.data or {}).get('settings', {}).get('charge_plans') is not None:
             raise ValueError('Edit charging goals in the vehicle panel')
-        await self.coordinator.async_change(settings={"schedule": option})
+        await self.coordinator.async_change(settings={"schedule": option}, source=self.change_source())

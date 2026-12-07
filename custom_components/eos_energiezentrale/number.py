@@ -29,4 +29,4 @@ class EnergyNumber(EnergyEntity, NumberEntity):
     async def async_set_native_value(self, value):
         if value != int(value):
             raise ValueError("Whole number required")
-        await self.coordinator.async_change(settings={self.key: int(value)})
+        await self.coordinator.async_change(settings={self.key: int(value)}, source=self.change_source())

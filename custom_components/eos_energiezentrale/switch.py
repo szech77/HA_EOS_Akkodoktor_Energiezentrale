@@ -28,11 +28,11 @@ class EnergySwitch(EnergyEntity, SwitchEntity):
     async def _set(self, enabled):
         try:
             if self.key == "control":
-                await self.coordinator.async_change(enabled=enabled)
+                await self.coordinator.async_change(enabled=enabled, source=self.change_source())
             elif self.key in AREAS:
-                await self.coordinator.async_change(control={AREAS[self.key]: enabled})
+                await self.coordinator.async_change(control={AREAS[self.key]: enabled}, source=self.change_source())
             else:
-                await self.coordinator.async_change(settings={self.key: enabled})
+                await self.coordinator.async_change(settings={self.key: enabled}, source=self.change_source())
         except (ValueError, OSError, TimeoutError) as error:
             raise HomeAssistantError("Control change was not confirmed") from error
 
