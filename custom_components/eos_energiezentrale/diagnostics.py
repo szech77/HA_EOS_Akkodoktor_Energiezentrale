@@ -28,7 +28,7 @@ def device_diagnostics(data):
 
 def wallbox_diagnostics(coordinator):
     """Each charger's own last reported charging decision (plugins exposing ``charger_status``)."""
-    apps = coordinator._vehicle_controllers() or (coordinator.app,)
+    apps = coordinator.vehicle_controllers() or (coordinator.app,)
     result = []
     for index, app in enumerate(apps, 1):
         status = getattr(getattr(app.config, 'wallbox', None), 'charger_status', None)

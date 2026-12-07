@@ -204,7 +204,9 @@ echte Sekunden zu warten.
 custom_components/eos_energiezentrale/
 ├── __init__.py, config_flow.py, diagnostics.py, Plattformen (sensor.py …)   von HA per Name geladen
 ├── const.py, coordinator.py, entity.py, frontend.py                      HA-Konvention
-├── bridge/       HA-Seite des Kerns: Zustands-/Dienstzugriff für Treiber, Wettervorhersage
+├── bridge/       HA-Seite des Kerns: Zustands-/Dienstzugriff für Treiber, Wettervorhersage und
+│                 die Dienste des Coordinators: EOS-Abgleich (eos_sync), Inbetriebnahme
+│                 (commissioning), Energiebilanz (accounting), Startseite (overview), Verlauf (history)
 ├── flow/         Hilfsmodule des Config-Flows: Formulare, Menüs, Übersetzungen,
 │                 Validierung, Protokollierung von Konfigurationsfehlern
 └── energy/       HA-freier Kern (Ports & Adapters); im Wurzelordner nur Pakete
@@ -225,6 +227,9 @@ custom_components/eos_energiezentrale/
 Home Assistant verlangt die Plattform- und Flow-Dateien im Wurzelordner der Integration;
 neue Fachlogik gehört in das passende Paket unter `energy/`, neue HA-Anbindung nach `bridge/`,
 nicht in den Wurzelordner. Der Architekturtest lässt dort nur die oben genannten Dateien zu.
+`coordinator.py` hält nur Poll, Einstellungsänderungen, Stopp und die `async_*`-Einstiegspunkte
+für Panel und Entitäten; jeder Dienst in `bridge/` wartet vor dem Übernehmen eines Ergebnisses
+auf die gemeinsame Arbeitssperre des Coordinators und verwirft veraltete Ergebnisse.
 `tests/tooling/test_architecture.py` prüft die Importregeln statisch:
 
 - `energy/` importiert weder `homeassistant` noch die HA-Schicht der Integration.

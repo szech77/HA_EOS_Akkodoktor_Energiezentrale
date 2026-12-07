@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.eos_energiezentrale.coordinator import EnergyCoordinator
+from custom_components.eos_energiezentrale.bridge.eos_sync import goal_reason, profile_changes
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from helpers.common import NOW
 import helpers.controller as requirements
@@ -32,16 +32,16 @@ def app(**values):
     ({}, None, 'cleared:no_departure'),
 ])
 def test_the_goal_reason_names_what_changed_without_values(values, desired, reason):
-    assert EnergyCoordinator._goal_reason(app(**values), desired, False) == reason
-    assert EnergyCoordinator._goal_reason(app(**values), desired, True) == 'retry'
+    assert goal_reason(app(**values), desired, False) == reason
+    assert goal_reason(app(**values), desired, True) == 'retry'
 
 
 def test_the_profile_changes_name_the_changed_limits():
     active = (3680, 1380, (0., 1.), True)
-    assert EnergyCoordinator._profile_changes(None, active) == ['unconfirmed']
-    assert EnergyCoordinator._profile_changes(active, active) == []
-    assert EnergyCoordinator._profile_changes(active, (3680, 1380, (0.,), False)) == ['rates', 'active']
-    assert EnergyCoordinator._profile_changes(active, (5750, 1380, (0., 1.), True)) == ['maximum']
+    assert profile_changes(None, active) == ['unconfirmed']
+    assert profile_changes(active, active) == []
+    assert profile_changes(active, (3680, 1380, (0.,), False)) == ['rates', 'active']
+    assert profile_changes(active, (5750, 1380, (0., 1.), True)) == ['maximum']
 
 
 @pytest.fixture

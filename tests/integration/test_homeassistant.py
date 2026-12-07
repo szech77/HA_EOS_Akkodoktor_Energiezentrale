@@ -16,6 +16,7 @@ from homeassistant.exceptions import Unauthorized
 
 from custom_components.eos_energiezentrale import async_setup_entry, async_unload_entry
 from custom_components.eos_energiezentrale.bridge.adapter import HomeAssistantAdapter
+from custom_components.eos_energiezentrale.bridge.eos_sync import desired_goal, sync_failure
 from custom_components.eos_energiezentrale.binary_sensor import EnergyBinarySensor
 from custom_components.eos_energiezentrale.config_flow import check, ConfigFlow, OptionsFlow
 from custom_components.eos_energiezentrale.const import DOMAIN, GROUPS
@@ -207,7 +208,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
                 raise TimeoutError("test did not release history request")
             return [{"solar": 123}]
         app.history.read.return_value = []
-        with patch("custom_components.eos_energiezentrale.coordinator.influx_series", side_effect=delayed_history):
+        with patch("custom_components.eos_energiezentrale.bridge.history.influx_series", side_effect=delayed_history):
             history = asyncio.create_task(coordinator.async_history())
             try:
                 self.assertTrue(await asyncio.to_thread(started.wait, 2))
@@ -245,14 +246,14 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(app.order_for("battery1", datetime.now(timezone.utc)))
         finally:
             finish.set()
-        await asyncio.wait_for(coordinator.eos_poll_tasks["plan"], timeout=3)
+        await asyncio.wait_for(coordinator.eos_sync.poll_tasks["plan"], timeout=3)
         self.assertIn("eos", app.errors)
 
     async def test_reporting_storage_error_never_disables_device_control(self):
         coordinator, app = self.controller()
         app.armed = True
-        coordinator.accounting = Mock()
-        coordinator.accounting.observe.side_effect = OSError("disk full")
+        coordinator.accounting.current = Mock()
+        coordinator.accounting.current.observe.side_effect = OSError("disk full")
         result = await coordinator._async_update_data()
         self.assertTrue(result["armed"])
         self.assertIn("accounting",result["errors"])
@@ -265,7 +266,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 
         coordinator, app = self.controller()
-        coordinator.accounting = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
+        coordinator.accounting.current = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
         started, finish = Event(), Event()
 
         def delayed_tariff(_now):
@@ -282,26 +283,26 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await asyncio.to_thread(started.wait, 2))
             await asyncio.wait_for(coordinator.async_change(enabled=True), timeout=2)
             await asyncio.wait_for(coordinator.async_accounting({"settings": {"pv_price_source": "manual", "pv_price_ct": 12}}), timeout=2)
-            self.assertEqual(coordinator.accounting.pv_price(), 12)
+            self.assertEqual(coordinator.accounting.current.pv_price(), 12)
         finally:
             finish.set()
-        await asyncio.wait_for(coordinator.accounting_refresh_task, timeout=3)
-        self.assertIsNone(coordinator.accounting.pv_tariff)
-        self.assertEqual(coordinator.accounting.pv_price(), 12)
+        await asyncio.wait_for(coordinator.accounting.refresh_task, timeout=3)
+        self.assertIsNone(coordinator.accounting.current.pv_tariff)
+        self.assertEqual(coordinator.accounting.current.pv_price(), 12)
 
     async def test_accounting_refresh_applies_valid_eos_results_after_control_tick(self):
         from zoneinfo import ZoneInfo
         from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 
         coordinator, app = self.controller()
-        coordinator.accounting = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
+        coordinator.accounting.current = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
         app.config.eos.feedin_accounting.return_value = {"constant_ct": 8.2}
         app.config.eos.battery_accounting.return_value = {
             "capacity_wh": 11000, "charge_efficiency": .95, "discharge_efficiency": .95}
         await coordinator._async_update_data()
-        await asyncio.wait_for(coordinator.accounting_refresh_task, timeout=3)
-        self.assertEqual(coordinator.accounting.pv_price(), 8.2)
-        self.assertEqual(coordinator.accounting.effective()["capacity_wh"], 11000)
+        await asyncio.wait_for(coordinator.accounting.refresh_task, timeout=3)
+        self.assertEqual(coordinator.accounting.current.pv_price(), 8.2)
+        self.assertEqual(coordinator.accounting.current.effective()["capacity_wh"], 11000)
 
     async def test_shutdown_does_not_wait_for_slow_accounting_request(self):
         from threading import Event
@@ -309,7 +310,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 
         coordinator, app = self.controller()
-        coordinator.accounting = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
+        coordinator.accounting.current = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
         started, finish = Event(), Event()
 
         def delayed_tariff(_now):
@@ -324,7 +325,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await asyncio.to_thread(started.wait, 2))
             await asyncio.wait_for(coordinator.async_stop(), timeout=2)
             self.assertTrue(coordinator.closing)
-            self.assertIsNone(coordinator.accounting.pv_tariff)
+            self.assertIsNone(coordinator.accounting.current.pv_tariff)
         finally:
             finish.set()
 
@@ -335,9 +336,9 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app.config.zone = ZoneInfo("Europe/Berlin")
         app.config.influx.url = None
         app.controllers = []
-        coordinator.day_historical = {'old_tariff': True}
+        coordinator.accounting.day_historical = {'old_tariff': True}
         await coordinator.async_accounting({"settings":{"pv_price_ct":8,"efficiency_source":"manual"}})
-        self.assertIsNone(coordinator.day_historical)
+        self.assertIsNone(coordinator.accounting.day_historical)
         report = await coordinator.async_accounting({"period":"month","date":"2026-11-09"})
         self.assertEqual(report["settings"]["pv_price_ct"],8)
         self.assertEqual(report["date"],"2026-11-01")
@@ -462,12 +463,12 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         config.eos=Mock()
         app=Controller(Mock(),config)
         coordinator=EnergyCoordinator(self.hass,self.entry,app)
-        coordinator._schedule_battery_sync()
-        await coordinator.battery_sync_task
+        coordinator.eos_sync.schedule_battery()
+        await coordinator.eos_sync.battery_task
         config.eos.set_battery_limits.assert_called_once_with('battery1',20,100,30000,
             config.options['battery_charge_w'],config.options['battery_discharge_w'])
         self.assertTrue(app.snapshot(datetime.now(timezone.utc))['battery_limits']['confirmed'])
-        ledger=coordinator._accounting()
+        ledger=coordinator.accounting.open()
         ledger.eos_battery={'capacity_wh':10000,'charge_efficiency':.95,'discharge_efficiency':.95}
         self.assertEqual(ledger.effective()['capacity_wh'],30000)
 
@@ -1151,7 +1152,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
               patch("custom_components.eos_energiezentrale.async_register_frontend", new_callable=AsyncMock)):
             self.assertTrue(await async_setup_entry(self.hass, self.entry))
             coordinator = self.entry.runtime_data
-            await asyncio.gather(*coordinator.eos_poll_tasks.values())
+            await asyncio.gather(*coordinator.eos_sync.poll_tasks.values())
             coordinator.async_set_updated_data(await coordinator._async_update_data())
         coordinator = self.entry.runtime_data
         self.assertFalse(coordinator.app.armed)
@@ -1212,9 +1213,9 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         # Stale in-memory profile data must not override the absent-vehicle setting.
         app.vehicle_profile=(11000,690,(1.,),True)
         coordinator=EnergyCoordinator(self.hass,self.entry,app)
-        coordinator._schedule_goal_sync();coordinator._schedule_vehicle_sync()
-        self.assertFalse(coordinator.goal_sync_tasks)
-        self.assertFalse(coordinator.vehicle_sync_tasks)
+        coordinator.eos_sync.schedule_goals();coordinator.eos_sync.schedule_vehicles()
+        self.assertFalse(coordinator.eos_sync.goal_tasks)
+        self.assertFalse(coordinator.eos_sync.vehicle_tasks)
 
     async def test_config_wizard_preserves_selected_hardware_and_limits(self):
         flow = ConfigFlow()
@@ -1341,22 +1342,22 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app = Controller(Mock(), Configuration(dict(DEFAULTS), Mock(), self.directory))
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
         self.entry.runtime_data = coordinator
-        coordinator.eos_setup = Mock()
-        coordinator.eos_setup.load.return_value = {'draft': {}}
+        coordinator.commissioning.setup = Mock()
+        coordinator.commissioning.setup.load.return_value = {'draft': {}}
         app.armed = True
         connection = await self.invoke({'action': 'eos_setup', 'values': {'operation': 'load'}})
         connection.send_error.assert_called_once()
-        coordinator.eos_setup.load.assert_not_called()
+        coordinator.commissioning.setup.load.assert_not_called()
         app.armed = False
         connection = await self.invoke({'action': 'eos_setup', 'values': {'operation': 'load'}})
         connection.send_result.assert_called_once_with(1, {'draft': {}})
-        hardware, location = coordinator.eos_setup.load.call_args.args
+        hardware, location = coordinator.commissioning.setup.load.call_args.args
         self.assertEqual(hardware[0]['resource'], DEFAULTS['battery_resource'])
         self.assertEqual(location['latitude'], self.hass.config.latitude)
         for values in ({'operation': []}, {'operation': 'apply', 'token': 'x', 'confirm': False}):
             connection = await self.invoke({'action': 'eos_setup', 'values': values})
             connection.send_error.assert_called_once()
-        coordinator.eos_setup.apply.assert_not_called()
+        coordinator.commissioning.setup.apply.assert_not_called()
 
     async def test_setup_offers_a_fixed_current_charger_only_off_or_full_power(self):
         def vehicle_row(**options):
@@ -1365,14 +1366,14 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
                                                         'current': 16, 'phases': '3'})}
             app = Controller(Mock(), Configuration(values, Mock(), self.directory))
             coordinator = EnergyCoordinator(self.hass, self.entry, app)
-            return next(row for row in coordinator._setup_hardware() if row['kind'] == 'electric_vehicles')
+            return next(row for row in coordinator.commissioning.hardware() if row['kind'] == 'electric_vehicles')
         row = vehicle_row(max_current_a=32, max_phases=3)
         # The charger's own power, not the vehicle's limit, and no partial power.
         self.assertEqual((row['charge_w'], row['charge_rates']), (16 * 3 * 230, [0., 1.]))
         self.assertEqual(vehicle_row(max_current_a=32, max_phases=1)['charge_w'], 16 * 230)
         values = {**DEFAULTS, 'wallbox_type': 'nrgkick', 'vehicle_resource': 'ev1'}
         app = Controller(Mock(), Configuration(values, Mock(), self.directory))
-        rows = EnergyCoordinator(self.hass, self.entry, app)._setup_hardware()
+        rows = EnergyCoordinator(self.hass, self.entry, app).commissioning.hardware()
         self.assertFalse(any('charge_rates' in row for row in rows))
 
     async def test_websocket_control_switches_single_areas_and_rejects_unknown_ones(self):
@@ -1410,7 +1411,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app.config.eos.plan.side_effect = HTTPError('http://private-host',404,'test-secret',{},None)
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
         with self.assertLogs('custom_components.eos_energiezentrale.coordinator',level='WARNING') as logs:
-            await coordinator._async_poll_eos('plan')
+            await coordinator.eos_sync.poll('plan')
         self.assertEqual(coordinator.data['notices'][0]['code'],'eos')
         self.assertIn('404', logs.output[0])
         self.assertIn('HTTPError', logs.output[0])
@@ -1436,12 +1437,12 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             eos_error='unavailable', eos_failure_details={'exception':'TimeoutError'},
             last_pv_attempt=None, pv_tariff=None, pv_error='unavailable',
             pv_failure_details={'exception':'HTTPError','http_status':404})
-        coordinator.accounting = ledger
+        coordinator.accounting.current = ledger
         async def refresh():
-            await coordinator._async_refresh_accounting(ledger, ledger, {}, coordinator.accounting_revision)
+            await coordinator.accounting.refresh(ledger, ledger, {}, coordinator.accounting.revision)
             return {item['code'] for item in coordinator.issue_log.diagnostics()['active']}
         self.assertEqual(await refresh(), {'pv_error'})
-        coordinator.accounting_grace.since['eos_error'] -= timedelta(seconds=EOS_ISSUE_GRACE_S)
+        coordinator.accounting.grace.since['eos_error'] -= timedelta(seconds=EOS_ISSUE_GRACE_S)
         self.assertEqual(await refresh(), {'pv_error','eos_error'})
         ledger.eos_error = ledger.pv_error = None
         self.assertEqual(await refresh(), set())
@@ -1457,9 +1458,9 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator=EnergyCoordinator(self.hass,self.entry,app)
         for seconds in (0,299,301):
             now=NOW+timedelta(seconds=seconds)
-            with patch('custom_components.eos_energiezentrale.coordinator.datetime') as clock:
+            with patch('custom_components.eos_energiezentrale.coordinator.datetime') as clock,                     patch('custom_components.eos_energiezentrale.bridge.eos_sync.datetime', clock):
                 clock.now.return_value=now
-                await coordinator._async_poll_eos('plan')
+                await coordinator.eos_sync.poll('plan')
             self.assertEqual(coordinator.data['eos_run']['state'],'calculating')
             self.assertEqual(coordinator.data['eos_run']['elapsed_s'],seconds)
             self.assertEqual('eos' in coordinator.data['errors'],seconds>=300)
@@ -1589,7 +1590,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
     async def test_websocket_history_keeps_local_data_on_influx_failure(self):
         coordinator, app = self.controller()
         app.history.read.return_value = [{"time": "2026-11-08T12:00:00+00:00", "solar": 1000}]
-        with patch("custom_components.eos_energiezentrale.coordinator.influx_series", side_effect=OSError("offline")):
+        with patch("custom_components.eos_energiezentrale.bridge.history.influx_series", side_effect=OSError("offline")):
             connection = await self.invoke({"action": "history"})
         payload = connection.send_result.call_args.args[1]
         self.assertTrue(payload["influx_error"])
@@ -1789,11 +1790,11 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             return [{'time': now.isoformat(), 'end': (now + timedelta(minutes=15)).isoformat(), 'price_ct': 31.25}]
         app.config.eos.electricity_prices.side_effect = TimeoutError()
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
-        await coordinator._async_poll_eos('prices')
+        await coordinator.eos_sync.poll('prices')
         assert 'eos_price' in app.errors
         assert app.eos_prices.current(datetime.now(timezone.utc)).value is None
         app.config.eos.electricity_prices.side_effect = prices
-        await coordinator._async_poll_eos('prices')
+        await coordinator.eos_sync.poll('prices')
         now = datetime.now(timezone.utc)
         opts, states, report = resolve_sources(options, {}, (), now, eos_prices=app.eos_prices)
         assert reading(states, opts['price_entity'], now, 'price', 3600) == 31.25
@@ -1803,7 +1804,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         # An in-flight response from before a wizard change cannot restore old prices.
         app.config.eos_configured_at = now + timedelta(hours=1)
         app.eos_prices.clear()
-        await coordinator._async_poll_eos('prices')
+        await coordinator.eos_sync.poll('prices')
         assert app.eos_prices.current(now).value is None
 
     async def test_background_forecast_poll_uses_warning_grace_and_clears_on_recovery(self):
@@ -1812,14 +1813,14 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app.config.eos = Mock()
         app.config.eos.solution.side_effect = TimeoutError()
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
-        await coordinator._async_poll_eos('solution')
+        await coordinator.eos_sync.poll('solution')
         failed = app.forecast_failure_since
         self.assertIsNotNone(failed)
         self.assertNotIn('forecast',app.snapshot(failed+timedelta(seconds=299))['errors'])
         self.assertIn('forecast',app.snapshot(failed+timedelta(seconds=300))['errors'])
         app.config.eos.solution.side_effect = None
         app.config.eos.solution.return_value = {}
-        await coordinator._async_poll_eos('solution')
+        await coordinator.eos_sync.poll('solution')
         self.assertNotIn('forecast',app.snapshot(datetime.now(timezone.utc))['errors'])
 
     async def test_individual_vehicle_sensors_use_distinct_values_and_stable_identity(self):
@@ -1919,10 +1920,10 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator = EnergyCoordinator(self.hass,self.entry,app)
         coordinator.async_set_updated_data(app.snapshot(datetime.now(timezone.utc)))
         await EnergyNumber(coordinator,"battery_min_soc").async_set_native_value(30)
-        await coordinator.battery_sync_task
+        await coordinator.eos_sync.battery_task
         config.eos.set_battery_limits.assert_called_once_with("battery1",30,100)
         await EnergyNumber(coordinator,"battery_max_soc").async_set_native_value(90)
-        await coordinator.battery_sync_task
+        await coordinator.eos_sync.battery_task
         config.eos.set_battery_limits.assert_called_with("battery1",30,90)
         self.assertFalse(app.armed)
         self.assertTrue(EnergyBinarySensor(coordinator,"battery_limits_confirmed").is_on)
@@ -1937,7 +1938,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator = EnergyCoordinator(self.hass,self.entry,app)
         coordinator.async_set_updated_data(app.snapshot(datetime.now(timezone.utc)))
         await coordinator.async_change(settings={"battery_min_soc":30,"battery_max_soc":90})
-        await coordinator.battery_sync_task
+        await coordinator.eos_sync.battery_task
         self.assertEqual(coordinator.data["settings"]["battery_min_soc"],30)
         self.assertFalse(EnergyBinarySensor(coordinator,"battery_limits_confirmed").is_on)
         self.assertTrue(EnergyBinarySensor(coordinator,"problem").is_on)
@@ -1958,19 +1959,19 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
                 app.battery_limits_confirmed_at = now
                 app.armed, app.restore_pending, app.goal_sync_ready = True, False, True
                 coordinator = EnergyCoordinator(self.hass, self.entry, app)
-                coordinator.battery_sync_last = monotonic()
-                coordinator.battery_sync_last_revision = coordinator.battery_sync_revision
+                coordinator.eos_sync.battery_last = monotonic()
+                coordinator.eos_sync.battery_last_revision = coordinator.eos_sync.battery_revision
                 departure = now + timedelta(hours=3)
                 values = {**app.config.daily, "target_soc":75, "schedule":"once", "departure":departure.isoformat(),
                           **({"vehicle_id":"car"} if fleet else {})}
                 await coordinator.async_change(settings=values)
                 self.assertTrue(coordinator.data["battery_limits"]["confirmed"])
                 self.assertEqual(app.battery_limits_confirmed_at, now)
-                self.assertEqual(coordinator.battery_sync_revision, 0)
-                self.assertIsNone(coordinator.battery_sync_task)
+                self.assertEqual(coordinator.eos_sync.battery_revision, 0)
+                self.assertIsNone(coordinator.eos_sync.battery_task)
                 app.config.eos.set_battery_limits.assert_not_called()
                 self.assertEqual(coordinator.data["vehicle_planning"], "goal_pending")
-                await asyncio.gather(*coordinator.goal_sync_tasks.values())
+                await asyncio.gather(*coordinator.eos_sync.goal_tasks.values())
                 app.config.eos.set_vehicle_goal.assert_called_once_with("ev1",75,departure)
 
     async def test_first_save_of_default_battery_bounds_still_enables_sync(self):
@@ -1979,7 +1980,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
         self.assertFalse(app.battery_sync_managed())
         await coordinator.async_change(settings={"battery_min_soc":app.config.daily["battery_min_soc"]})
-        await coordinator.battery_sync_task
+        await coordinator.eos_sync.battery_task
         self.assertTrue(app.battery_sync_managed())
         app.config.eos.set_battery_limits.assert_called_once_with("battery1", *app.battery_limits_request())
 
@@ -1989,7 +1990,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator.async_set_updated_data(app.snapshot(datetime.now(timezone.utc)))
         with self.assertLogs("custom_components.eos_energiezentrale.coordinator", level="WARNING") as logs:
             for _ in range(2):
-                EnergyCoordinator._sync_failure(app, "vehicle_limits", OSError("http://private-host/test-secret"))
+                sync_failure(app, "vehicle_limits", OSError("http://private-host/test-secret"))
                 coordinator.async_set_updated_data(app.snapshot(datetime.now(timezone.utc)))
         self.assertEqual(len(logs.output), 1, logs.output)
         self.assertIn("vehicle_limits", logs.output[0])
@@ -2010,10 +2011,10 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
         try:
             await coordinator.async_change(settings={"battery_min_soc":30})
-            task = coordinator.battery_sync_task
+            task = coordinator.eos_sync.battery_task
             self.assertTrue(await asyncio.to_thread(started.wait, 2))
             await asyncio.wait_for(coordinator.async_change(settings={**app.config.daily, "target_soc":75}), timeout=2)
-            self.assertEqual(coordinator.battery_sync_revision, 1)
+            self.assertEqual(coordinator.eos_sync.battery_revision, 1)
         finally:
             finish.set()
         await asyncio.wait_for(task, timeout=3)
@@ -2041,7 +2042,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator.async_set_updated_data(app.snapshot(datetime.now(timezone.utc)))
         try:
             await coordinator.async_change(settings={"battery_min_soc": 30})
-            first = coordinator.battery_sync_task
+            first = coordinator.eos_sync.battery_task
             self.assertTrue(await asyncio.to_thread(started.wait, 2))
             await asyncio.wait_for(coordinator.async_change(settings={"battery_min_soc": 40}), timeout=2)
             await asyncio.wait_for(coordinator.async_change(enabled=True), timeout=2)
@@ -2049,8 +2050,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         finally:
             finish.set()
         await asyncio.wait_for(first, timeout=3)
-        if coordinator.battery_sync_task is not None:
-            await asyncio.wait_for(coordinator.battery_sync_task, timeout=3)
+        if coordinator.eos_sync.battery_task is not None:
+            await asyncio.wait_for(coordinator.eos_sync.battery_task, timeout=3)
         self.assertEqual(calls, [(30, 100), (40, 100)])
         self.assertEqual(app.battery_limits_confirmed, (40, 100))
         self.assertTrue(coordinator.data["battery_limits"]["confirmed"])
@@ -2079,8 +2080,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
         coordinator.async_set_updated_data(app.snapshot(datetime.now(timezone.utc)))
         try:
-            coordinator._schedule_goal_sync()
-            first = coordinator.goal_sync_tasks["ev1"]
+            coordinator.eos_sync.schedule_goals()
+            first = coordinator.eos_sync.goal_tasks["ev1"]
             self.assertTrue(await asyncio.to_thread(started.wait, 10))
             await asyncio.wait_for(coordinator.async_change(settings={"schedule": "off"}), timeout=10)
             self.assertIsNone(app.goal_at)
@@ -2088,8 +2089,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         finally:
             finish.set()
         await asyncio.wait_for(first, timeout=10)
-        if "ev1" in coordinator.goal_sync_tasks:
-            await asyncio.wait_for(coordinator.goal_sync_tasks["ev1"], timeout=3)
+        if "ev1" in coordinator.eos_sync.goal_tasks:
+            await asyncio.wait_for(coordinator.eos_sync.goal_tasks["ev1"], timeout=3)
         self.assertEqual(calls, [("ev1", 70, departure), ("ev1", 0, None)])
         self.assertIsNone(app.goal)
         self.assertFalse(app.sync_goal(datetime.now(timezone.utc), 0, None))
@@ -2105,16 +2106,16 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app = Controller(ha, config)
         app.armed, app.restore_pending, app.goal_sync_ready = True, False, True
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
-        coordinator._schedule_goal_sync()
-        await coordinator.goal_sync_tasks["ev1"]
+        coordinator.eos_sync.schedule_goals()
+        await coordinator.eos_sync.goal_tasks["ev1"]
         self.assertFalse(app.sync_goal(datetime.now(timezone.utc), 0, departure))
         self.assertIn("goal", app.errors)
-        coordinator._schedule_goal_sync()
+        coordinator.eos_sync.schedule_goals()
         self.assertEqual(config.eos.set_vehicle_goal.call_count, 1)
-        desired, revision, _ = coordinator.goal_sync_last["ev1"]
-        coordinator.goal_sync_last["ev1"] = (desired, revision, float("-inf"))
-        coordinator._schedule_goal_sync()
-        await coordinator.goal_sync_tasks["ev1"]
+        desired, revision, _ = coordinator.eos_sync.goal_last["ev1"]
+        coordinator.eos_sync.goal_last["ev1"] = (desired, revision, float("-inf"))
+        coordinator.eos_sync.schedule_goals()
+        await coordinator.eos_sync.goal_tasks["ev1"]
         self.assertTrue(app.sync_goal(datetime.now(timezone.utc), 0, departure))
         self.assertNotIn("goal", app.errors)
 
@@ -2137,8 +2138,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app.vehicle_profile = active
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
         try:
-            coordinator._schedule_vehicle_sync()
-            first = coordinator.vehicle_sync_tasks['ev1']
+            coordinator.eos_sync.schedule_vehicles()
+            first = coordinator.eos_sync.vehicle_tasks['ev1']
             self.assertTrue(await asyncio.to_thread(started.wait, 2))
             # The event loop and controller lock remain available during EOS I/O.
             async with coordinator.work_lock:
@@ -2148,11 +2149,11 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         finally:
             finish.set()
         await asyncio.wait_for(first, timeout=3)
-        if 'ev1' in coordinator.vehicle_sync_tasks:
-            await asyncio.wait_for(coordinator.vehicle_sync_tasks['ev1'], timeout=3)
+        if 'ev1' in coordinator.eos_sync.vehicle_tasks:
+            await asyncio.wait_for(coordinator.eos_sync.vehicle_tasks['ev1'], timeout=3)
         self.assertEqual(calls, [('ev1', active), ('ev1', absent)])
         self.assertEqual(app.vehicle_profile_confirmed, absent)
-        self.assertIsNone(coordinator._desired_goal(app, datetime.now(timezone.utc)))
+        self.assertIsNone(desired_goal(app, datetime.now(timezone.utc)))
 
     async def test_vehicle_goals_are_tracked_independently_in_fleet(self):
         from datetime import timedelta
@@ -2169,8 +2170,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             vehicle.goal_sync_ready, vehicle.restore_pending = True, False
         app.armed = True
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
-        coordinator._schedule_goal_sync()
-        tasks = tuple(coordinator.goal_sync_tasks.values())
+        coordinator.eos_sync.schedule_goals()
+        tasks = tuple(coordinator.eos_sync.goal_tasks.values())
         self.assertEqual(len(tasks), 2)
         await asyncio.gather(*tasks)
         first, second = (item[1] for item in app.controllers)
@@ -2436,11 +2437,11 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
               patch.object(config.wallbox,'pause') as pause):
             for response in (TimeoutError("offline"), HTTPError("http://eos",503,"not ready",{},None),
                              ValueError("invalid JSON"), None, {"detail":"still planning"}):
-                coordinator.eos_poll_started = {"plan": -1000, "solution": -1000}
+                coordinator.eos_sync.poll_started = {"plan": -1000, "solution": -1000}
                 config.eos.plan.side_effect = response if isinstance(response,Exception) else None
                 config.eos.plan.return_value = response
                 await coordinator._async_update_data()
-                await asyncio.gather(*coordinator.eos_poll_tasks.values())
+                await asyncio.gather(*coordinator.eos_sync.poll_tasks.values())
                 result = await coordinator._async_update_data()
                 self.assertTrue(result["armed"])
                 self.assertTrue(result["control_waiting"])
@@ -2455,9 +2456,9 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             config.eos.plan.return_value = {"generated_at":now.isoformat(),"instructions":[instruction(now-timedelta(seconds=1),"NON_EXPORT"),{**instruction(now-timedelta(seconds=1),"IDLE"),"resource_id":"ev1"}]}
             config.eos.solution.side_effect = None
             config.eos.solution.return_value = {}
-            coordinator.eos_poll_started = {"plan": -1000, "solution": -1000}
+            coordinator.eos_sync.poll_started = {"plan": -1000, "solution": -1000}
             await coordinator._async_update_data()
-            await asyncio.gather(*coordinator.eos_poll_tasks.values())
+            await asyncio.gather(*coordinator.eos_sync.poll_tasks.values())
             result = await coordinator._async_update_data()
             self.assertTrue(result["armed"])
             self.assertFalse(result["control_waiting"])
@@ -2616,7 +2617,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         forecast = [{'time': (now + timedelta(hours=index)).isoformat(), 'end': (now + timedelta(hours=index + 1)).isoformat(),
                      'price': price} for index, price in enumerate((30, 12, 25))]
         coordinator.data = {'accounting': {'savings': {'saving_eur': 0.8, 'percent': 7.0, 'estimated': False}}, 'forecast': forecast}
-        coordinator.data['tile_entities'] = coordinator._tile_entity_values(coordinator.data)
+        coordinator.data['tile_entities'] = coordinator.overview.tile_entity_values(coordinator.data)
         self.assertEqual(today.native_value, 0.8)
         self.assertEqual(today.extra_state_attributes, {'percent': 7.0, 'estimated': False})
         self.assertEqual(today.last_reset.hour, 0)
@@ -2625,11 +2626,11 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(month.native_value)
         report = {'total': {'total': {'kwh': 300., 'cost_eur': 81.5, 'cost_available': True}}}
         with patch.object(coordinator, 'async_accounting', AsyncMock(return_value=report)) as accounting:
-            coordinator._schedule_tile_refresh()
-            await coordinator.tile_refresh_task
+            coordinator.overview.schedule_tile_refresh()
+            await coordinator.overview.tile_refresh_task
             # Within the interval no further refresh starts.
-            coordinator._schedule_tile_refresh()
-            self.assertTrue(coordinator.tile_refresh_task.done())
+            coordinator.overview.schedule_tile_refresh()
+            self.assertTrue(coordinator.overview.tile_refresh_task.done())
         accounting.assert_awaited_once_with({'period': 'month'})
         coordinator.async_update_listeners.assert_called_once()
         self.assertEqual(month.native_value, 81.5)
@@ -2637,7 +2638,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(month.native_unit_of_measurement, 'EUR')
         # A disabled (removed) sensor is no longer computed.
         coordinator.unregister_tile_entity(month.item)
-        self.assertNotIn('cost:month:total', coordinator.tile_entities)
+        self.assertNotIn('cost:month:total', coordinator.overview.tile_entities)
         self.assertIsNone(month.native_value)
 
 
