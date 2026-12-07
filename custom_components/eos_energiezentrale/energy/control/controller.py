@@ -8,32 +8,36 @@ from math import isclose
 from threading import Event, RLock
 from time import monotonic
 
-from ..clients import reading
+from ..sdk.states import reading
 from ..measurements.consumption import ConsumptionBalance, apply_balance
-from ..domain import (
-    BatteryCommand, battery_command, current_for_power, current_instruction, estimate_soc,
-    house_only, instant, next_departure, plan_series, pv_budget,
+from ..sdk.contracts import BatteryCommand
+from ..model.domain import (
+    battery_command, current_for_power, current_instruction, estimate_soc, house_only, plan_series,
+    pv_budget,
 )
-from ..measurements.history import History, forecast_rows, forecast_vehicle_resource, vehicle_forecast
+from ..sdk.values import instant
+from .charge_plans import next_departure
+from ..adapters.history import History, forecast_rows, forecast_vehicle_resource, vehicle_forecast
 from ..views.display import DisplayValues
 from ..views.presentation import daily_pv_forecast, heat_utilization, power_references, weather_display
 from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
-from ..measurements.sources import CAR_SOC_MAX_AGE_S, resolve_sources
+from ..sdk.measurements import CAR_SOC_MAX_AGE_S
+from ..measurements.sources import resolve_sources
 from ..vehicles.limits import (
     charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box, vehicle_phases,
 )
 from .late_charging import LateCharging, charge_power, latest_start
 from ..eos.measurements import MeasurementSync, device_samples
-from ..failures import BackendError, DeviceReadError, brief_device_failure, connection_lost
-from ..views.status import DEVICE_READ_GRACE_S, TransientGrace, failure_details
+from ..sdk.failures import BackendError, DeviceReadError, brief_device_failure, connection_lost
+from ..sdk.issues import DEVICE_READ_GRACE_S, TransientGrace, failure_details
 from .pv_support import PVSupport
 from ..vehicles.projection import RANGE_MIN_SOC, RangeFactors, car_range_view, projected_vehicle_soc
 from ..eos.status import EOSRunStatus
 from ..eos.prices import EOSPrices
 from ..measurements.pv_availability import PVAvailability
-from ..power_supply import checked_supply, configured_supply, requires_pause, supply_view
-from ..contracts import BatteryReading, PowerSupplyReading, WallboxReading
+from ..sdk.power_supply import checked_supply, configured_supply, requires_pause, supply_view
+from ..sdk.contracts import BatteryReading, PowerSupplyReading, WallboxReading
 from ..vehicles.idle import AREA as VEHICLE_IDLE, IdleReleaseWatch
 from ..vehicles.assignment import (
     DEFAULT_WINDOW_S, GUEST, Assignments, car_profile, connected_state, guest_profile,

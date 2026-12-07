@@ -13,13 +13,13 @@ from ocpp.v16 import ChargePoint, call, call_result
 from ocpp.v16.enums import Action
 import pytest
 
-from custom_components.eos_energiezentrale.energy.plugins import _ocpp_server
-from custom_components.eos_energiezentrale.energy.plugins._ocpp_server import (
+from custom_components.eos_energiezentrale.energy.plugins._transport import ocpp_server as _ocpp_server
+from custom_components.eos_energiezentrale.energy.plugins._transport.ocpp_server import (
     Socket, WIRE_LOG, OCPPError, power_watts,
 )
-from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
+from custom_components.eos_energiezentrale.energy.sdk.contracts import UnsupportedFeature
 from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
-from custom_components.eos_energiezentrale.energy.failures import PluginParameterError
+from custom_components.eos_energiezentrale.energy.sdk.failures import PluginParameterError
 
 
 PASSWORD = 'test-only-ocpp-password'

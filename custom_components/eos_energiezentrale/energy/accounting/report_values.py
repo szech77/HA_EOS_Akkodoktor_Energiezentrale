@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from .ledger import add, empty
 from .base_prices import base_price_values
-from ..domain import number
+from ..sdk.values import number
 
 
 def complete_sources(amount):

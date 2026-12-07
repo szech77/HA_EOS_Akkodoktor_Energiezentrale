@@ -5,7 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import BatteryFeatures, BatteryReading, WallboxFeatures, WallboxReading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import (
+    BatteryFeatures, BatteryReading, WallboxFeatures, WallboxReading,
+)
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from helpers.common import NOW
 

@@ -2,8 +2,8 @@
 from asyncio import run_coroutine_threadsafe
 from datetime import datetime, timezone
 
-from .energy.clients import ENTITY
-from .energy.domain import number
+from .energy.sdk.states import ENTITY
+from .energy.sdk.values import number
 
 
 class StateSnapshot(dict):

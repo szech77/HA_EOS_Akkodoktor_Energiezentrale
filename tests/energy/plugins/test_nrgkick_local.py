@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
+from custom_components.eos_energiezentrale.energy.sdk.contracts import UnsupportedFeature
 from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.control.plugin_registry import describe
 from custom_components.eos_energiezentrale.energy.plugins.nrgkick_local import NRGkickAPIError
@@ -290,7 +290,7 @@ def native_controller(driver):
     from types import SimpleNamespace
     from zoneinfo import ZoneInfo
     from custom_components.eos_energiezentrale.energy.control.controller import Controller
-    from custom_components.eos_energiezentrale.energy.contracts import BatteryReading
+    from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading
     from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
     from helpers.controller import OPTIONS, ControllerCase
     with temporary_project_directory() as directory:

@@ -5,8 +5,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.eos_energiezentrale.energy.control.charge_plans import selected_late, validate_plans
-from custom_components.eos_energiezentrale.energy.domain import instant
-from custom_components.eos_energiezentrale.energy.failures import BackendError
+from custom_components.eos_energiezentrale.energy.sdk.values import instant
+from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
 from custom_components.eos_energiezentrale.energy.control.late_charging import (
     BUFFER_S, MARGIN, LateCharging, charge_power, latest_start,
 )

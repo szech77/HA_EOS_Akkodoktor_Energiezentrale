@@ -2,7 +2,7 @@
 from copy import deepcopy
 
 from ..accounting.estimates import MAX_GAP_SECONDS
-from ..domain import instant
+from ..sdk.values import instant
 
 KNOWN = ('pv', 'battery', 'grid')
 ORIGIN = ('pv_kwh', 'pv_cost_eur', 'grid_kwh', 'grid_cost_eur')

@@ -6,9 +6,10 @@ and https://manuals.fronius.com/html/4204102649/en-US.html .
 from math import floor, isfinite
 import struct
 
-from ._modbus_tcp import ModbusTCP, ModbusError, checked_host
-from ..contracts import BatteryDriver, BatteryFeatures, BatteryReading, PluginField, PluginInfo, Measurement
-from ..plugin_parameters import parameters
+from ._transport.modbus_tcp import ModbusTCP, ModbusError, checked_host
+from ..sdk import (
+    BatteryDriver, BatteryFeatures, BatteryReading, Measurement, PluginField, PluginInfo, parameters,
+)
 
 
 def signed(value):
@@ -47,7 +48,7 @@ class FroniusModbus(BatteryDriver):
     def __init__(self, ha, params):
         values = parameters(self.configuration, params)
         host = checked_host(values["host"])
-        from ._fronius_backup import FroniusBackup
+        from ._transport.fronius_backup import FroniusBackup
         self.backup = (FroniusBackup(values['backup_api_url'] or 'http://'+('['+host+']' if ':' in host else host))
                        if values['backup_detection_enabled'] else None)
         for key, maximum in (("port", 65535), ("unit_id", 247), ("grid_meter_unit_id", 247)):
@@ -73,14 +74,14 @@ class FroniusModbus(BatteryDriver):
         self.original_grid = None
         self.discovered = False
         self.site = None
-        from ._fronius_site import FroniusSite, capacity
+        from ._transport.fronius_site import FroniusSite, capacity
         primary_capacity=capacity(values['battery_capacity_wh'],optional=True)
         if values['additional_inverters']:
             self.site=FroniusSite(self,values['additional_inverters'],primary_capacity,type(self))
 
     @property
     def device_key(self):
-        from ._fronius_site import endpoint
+        from ._transport.fronius_site import endpoint
         host,port,unit=endpoint(self)
         return f'modbus:{host}:{port}:{unit}'
 
@@ -116,7 +117,7 @@ class FroniusModbus(BatteryDriver):
         try:
             ac = self._ac_power()
         except (OSError, ValueError) as error:
-            from ..plugin_diagnostics import partial_read_failure
+            from ..sdk import partial_read_failure
             partial_read_failure(self, error, 'inverter_ac')
             self._invalidate()
             ac = None
@@ -125,7 +126,7 @@ class FroniusModbus(BatteryDriver):
             try:
                 grid = self._grid_power()
             except (OSError, ValueError) as error:
-                from ..plugin_diagnostics import partial_read_failure
+                from ..sdk import partial_read_failure
                 partial_read_failure(self, error, 'grid')
                 # A missing gateway meter must not hide healthy battery data.
                 self.grid_model = None
@@ -141,7 +142,7 @@ class FroniusModbus(BatteryDriver):
         # acquisition start, so it remains conservative while requests complete.
         supply = self.backup.read(now) if self.backup is not None else None
         if self.backup is not None and self.backup.error is not None:
-            from ..plugin_diagnostics import partial_read_failure
+            from ..sdk import partial_read_failure
             partial_read_failure(self, self.backup.error, 'backup_status')
         return BatteryReading(soc, charge, discharge,
                               now if soc is not None else None,

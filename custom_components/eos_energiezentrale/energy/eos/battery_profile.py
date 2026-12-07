@@ -6,8 +6,8 @@ than comparing unstable development version strings. No network access here.
 from copy import deepcopy
 from math import isclose
 
-from ..domain import number
-from ..failures import BackendError
+from ..sdk.values import number
+from ..sdk.failures import BackendError
 
 
 def profiled(device):

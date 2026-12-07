@@ -2,7 +2,7 @@
 
 ## Fehlerbehandlung
 - Fehler nie still verschlucken. Jede abgefangene Ausnahme wird zu einem strukturierten Grund
-  (`energy/failures.py`: `HardwareAPIError`, `DeviceReadError`, `BackendError` mit `reason`/`fields`)
+  (`energy/sdk/failures.py`: `HardwareAPIError`, `DeviceReadError`, `BackendError` mit `reason`/`fields`)
   oder bewusst begründet ignoriert (Kommentar).
 - Backend-Warnungen und -Fehler werden unabhängig von offenen Browsern protokolliert, mit
   gemeinsamer Kennung für Anzeige, Log und Diagnose. Unveränderte Probleme deduplizieren;

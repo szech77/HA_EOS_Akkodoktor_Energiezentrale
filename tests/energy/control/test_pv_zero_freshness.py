@@ -4,12 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.clients import reading
-from custom_components.eos_energiezentrale.energy.contracts import Measurement
-from custom_components.eos_energiezentrale.energy.measurements.sources import (
-    checked_measurements, resolve_sources,
-)
-from custom_components.eos_energiezentrale.energy.plugin_diagnostics import entity_reading
+from custom_components.eos_energiezentrale.energy.sdk.states import reading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import Measurement
+from custom_components.eos_energiezentrale.energy.sdk.measurements import checked_measurements
+from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
+from custom_components.eos_energiezentrale.energy.sdk.diagnostics import entity_reading
 from custom_components.eos_energiezentrale.energy.views.status import view_state
 from helpers.common import NOW
 import helpers.controller as requirements

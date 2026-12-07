@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from custom_components.eos_energiezentrale.energy.clients import EOS
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 from custom_components.eos_energiezentrale.energy.eos.status import EOSRunStatus
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.energy.control.settings import Configuration
@@ -70,6 +70,6 @@ def test_calculating_suppresses_transient_eos_errors_but_keeps_device_errors_and
 
 
 def test_health_client_uses_documented_read_only_endpoint():
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',return_value=health()) as request:
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',return_value=health()) as request:
         EOS('http://eos').health()
     request.assert_called_once_with('http://eos/v1/health')

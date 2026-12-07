@@ -8,13 +8,14 @@ import pytest
 
 from custom_components.eos_energiezentrale.adapter import StateSnapshot
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.plugins._fronius_backup import FroniusBackup
-from custom_components.eos_energiezentrale.energy.contracts import BatteryReading, PowerSupplyReading
-from custom_components.eos_energiezentrale.energy.power_supply import (
+from custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup import FroniusBackup
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading, PowerSupplyReading
+from custom_components.eos_energiezentrale.energy.sdk.power_supply import (
     aggregate_supply, checked_supply, configured_supply, fronius_entity_supply, supply_view,
     validate_supply_options,
 )
-from custom_components.eos_energiezentrale.energy.views.status import IssueLog, view_state
+from custom_components.eos_energiezentrale.energy.sdk.issues import IssueLog
+from custom_components.eos_energiezentrale.energy.views.status import view_state
 
 from helpers.common import NOW, temporary_project_directory
 from helpers.fronius_modbus import inverter
@@ -22,7 +23,7 @@ from helpers.power_supply import api
 from helpers.victron_modbus import gx
 
 
-WALL_CLOCK = 'custom_components.eos_energiezentrale.energy.plugins._fronius_backup.wall_clock'
+WALL_CLOCK = 'custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.wall_clock'
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +38,7 @@ def test_a_control_cycle_started_seconds_earlier_does_not_reject_a_current_statu
     # requests or other devices; the inverter reports the current time.
     frozen_wall_clock.return_value = NOW + timedelta(seconds=7)
     probe = FroniusBackup('http://inverter.test')
-    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request',
+    with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request',
                return_value=api(False, NOW + timedelta(seconds=7))):
         supply = probe.read(NOW)
     assert probe.error is None
@@ -49,7 +50,7 @@ def test_a_control_cycle_started_seconds_earlier_does_not_reject_a_current_statu
 def test_inverter_time_ahead_of_or_behind_the_real_completion_stays_unknown(frozen_wall_clock, offset):
     frozen_wall_clock.return_value = NOW + timedelta(seconds=7)
     probe = FroniusBackup('http://inverter.test')
-    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request',
+    with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request',
                return_value=api(False, NOW + timedelta(seconds=7) + offset)):
         assert probe.read(NOW).mode == 'unknown'
     assert isinstance(probe.error, ValueError)
@@ -130,7 +131,7 @@ def test_fronius_ha_uses_matching_registry_identity_and_renamed_sensor():
 @pytest.mark.parametrize('mode, expected', [(True,'backup'), (False,'grid')])
 def test_fronius_solar_api_uses_explicit_boolean_and_caches_bounded_status(mode, expected):
     probe = FroniusBackup('http://inverter.test')
-    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=api(mode)) as request:
+    with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', return_value=api(mode)) as request:
         assert probe.read(NOW).mode == expected
         assert probe.read(NOW+timedelta(seconds=10)).mode == expected
         request.assert_called_once_with('http://inverter.test/solar_api/v1/GetPowerFlowRealtimeData.fcgi')
@@ -145,23 +146,23 @@ def test_fronius_solar_api_uses_explicit_boolean_and_caches_bounded_status(mode,
 ])
 def test_fronius_solar_api_invalid_data_is_unknown_and_reportable(payload):
     probe = FroniusBackup('http://inverter.test')
-    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=payload):
+    with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', return_value=payload):
         assert probe.read(NOW).mode == 'unknown'
         assert probe.error is not None
 
 
 def test_fronius_api_failure_or_removed_field_does_not_reuse_old_backup_state():
     probe = FroniusBackup('http://inverter.test')
-    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=api(True)):
+    with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', return_value=api(True)):
         assert probe.read(NOW).mode == 'backup'
     probe.last_probe -= 31
-    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', side_effect=TimeoutError('private-host')):
+    with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', side_effect=TimeoutError('private-host')):
         assert probe.read(NOW).mode == 'unknown'
         assert isinstance(probe.error, TimeoutError)
     probe.last_probe -= 31
     payload = api()
     payload['Body']['Data']['Site'].clear()
-    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=payload):
+    with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', return_value=payload):
         assert probe.read(NOW).mode == 'unknown'
         assert isinstance(probe.error, ValueError)
         first_probe = FroniusBackup('http://inverter.test')
@@ -171,11 +172,11 @@ def test_fronius_api_failure_or_removed_field_does_not_reuse_old_backup_state():
 
 def test_fronius_modbus_keeps_power_readings_when_solar_api_fails(caplog):
     with inverter() as (driver, server):
-        with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=api(True)):
+        with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', return_value=api(True)):
             value = driver.read({}, NOW)
         assert value.power_supply.mode == 'backup' and value.soc is not None
         driver.backup.last_probe -= 31
-        with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', side_effect=TimeoutError('private-host')):
+        with patch('custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', side_effect=TimeoutError('private-host')):
             value = driver.read({}, NOW)
             assert value.power_supply.mode == 'unknown'
             assert all(item is not None for item in (value.soc, value.charge, value.discharge))
@@ -235,7 +236,7 @@ def test_device_site_carries_automatic_fronius_backup_status():
     from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
     from helpers.plugins import primary
     with inverter() as (_, server), patch(
-        'custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=api(True)):
+        'custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', return_value=api(True)):
         site = DeviceSite(None, [primary(server)])
         assert site.read({}, NOW).power_supply.mode == 'backup'
 
@@ -248,7 +249,7 @@ def test_fronius_backup_status_survives_missing_smart_meter(mode, expected, capl
     if mode is None:
         payload['Body']['Data']['Site'].clear()
     with inverter() as (_, server), patch(
-        'custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=payload):
+        'custom_components.eos_energiezentrale.energy.plugins._transport.fronius_backup.request', return_value=payload):
         site = DeviceSite(None, [primary(server)])
         # Healthy reading first: neither old watts nor old operating mode may
         # conceal a grid-meter outage on the next read.
@@ -286,7 +287,7 @@ def test_sensor_picker_can_be_cleared_and_accepts_binary_sensor():
     (None, None, True),
 ])
 def test_configured_entity_pauses_unless_it_explicitly_reports_grid(state, stamp, expected):
-    from custom_components.eos_energiezentrale.energy.power_supply import requires_pause
+    from custom_components.eos_energiezentrale.energy.sdk.power_supply import requires_pause
     options = {**DEFAULTS, 'backup_mode_entity':'binary_sensor.backup'}
     states = {} if state is None else {'binary_sensor.backup':{
         'state':state, 'last_reported':stamp.isoformat()}}
@@ -298,5 +299,5 @@ def test_configured_entity_pauses_unless_it_explicitly_reports_grid(state, stamp
     (PowerSupplyReading('grid', NOW-timedelta(seconds=120)), True), (PowerSupplyReading('unknown', None), True),
 ])
 def test_device_reported_status_pauses_unless_fresh_grid(value, expected):
-    from custom_components.eos_energiezentrale.energy.power_supply import requires_pause
+    from custom_components.eos_energiezentrale.energy.sdk.power_supply import requires_pause
     assert requires_pause(value, NOW, dict(DEFAULTS), {}) is expected

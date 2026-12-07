@@ -4,11 +4,11 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy import plugin_diagnostics
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.sdk import diagnostics as plugin_diagnostics
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
 from custom_components.eos_energiezentrale.energy.control.controller import COMMAND_RETRY_S
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.failures import brief_device_failure
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
+from custom_components.eos_energiezentrale.energy.sdk.failures import brief_device_failure
 from helpers.common import NOW
 from helpers.huawei_modbus import huawei
 from helpers.controller import case, plan_charging, reading, tick  # noqa: F401 (fixture)
@@ -125,7 +125,7 @@ def test_an_isolated_timeout_after_a_quiet_spell_starts_a_new_grace():
 
 
 def test_transient_grace_gap():
-    from custom_components.eos_energiezentrale.energy.views.status import (
+    from custom_components.eos_energiezentrale.energy.sdk.issues import (
         DEVICE_FAILURE_GAP_S, DEVICE_READ_GRACE_S, TransientGrace,
     )
     grace, timeout = TransientGrace(DEVICE_READ_GRACE_S, DEVICE_FAILURE_GAP_S), {'exception': 'TimeoutError'}

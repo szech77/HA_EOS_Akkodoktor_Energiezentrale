@@ -5,10 +5,11 @@ import logging
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import (
-    BatteryReading, PluginInfo, WallboxDriver, WallboxFeatures, WallboxReading)
+from custom_components.eos_energiezentrale.energy.sdk.contracts import (
+    BatteryReading, PluginInfo, WallboxDriver, WallboxFeatures, WallboxReading,
+)
 from custom_components.eos_energiezentrale.energy.control.controller import READ_HOLD_S, WALLBOX_READ_HOLD_S
-from custom_components.eos_energiezentrale.energy.views.status import DEVICE_READ_GRACE_S
+from custom_components.eos_energiezentrale.energy.sdk.issues import DEVICE_READ_GRACE_S
 from helpers.common import NOW
 from helpers.controller import case, plan_charging, reading, tick  # noqa: F401 (fixture)
 
@@ -243,7 +244,7 @@ def test_a_plugged_wallbox_answering_without_power_keeps_its_command_also_on_a_s
 
 
 def test_a_failed_read_before_a_charge_command_keeps_the_last_command(case):
-    from custom_components.eos_energiezentrale.energy.failures import DeviceReadError
+    from custom_components.eos_energiezentrale.energy.sdk.failures import DeviceReadError
     charging = plan_charging(case)
     case.box.pause.reset_mock()
     case.box.charge.side_effect = DeviceReadError('charger state unreadable')

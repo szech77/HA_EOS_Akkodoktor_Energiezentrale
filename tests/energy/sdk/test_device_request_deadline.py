@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.clients import RequestDeadline
+from custom_components.eos_energiezentrale.energy.sdk.http import RequestDeadline
 from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.plugins.goe_http_v2 import GoEAPIError
 from custom_components.eos_energiezentrale.energy.plugins.nrgkick_local import NRGkickAPIError
@@ -105,16 +105,16 @@ def test_trickled_response_is_bounded_and_a_stop_is_still_sent(plugin, error, se
 
 
 def test_backend_requests_have_a_total_deadline():
-    from custom_components.eos_energiezentrale.energy import clients
-    with trickling_device() as (url, stop, _), patch.object(clients, 'BACKEND_DEADLINE_S', .3):
+    from custom_components.eos_energiezentrale.energy.sdk import http
+    with trickling_device() as (url, stop, _), patch.object(http, 'BACKEND_DEADLINE_S', .3):
         started = monotonic()
         with pytest.raises(TimeoutError):
-            clients.request(url + '/v1/health')
+            http.request(url + '/v1/health')
         assert monotonic() - started < 1
         with pytest.raises(TimeoutError, match='still open'):
-            clients.request(url + '/v1/health')
+            http.request(url + '/v1/health')
         stop.set()
-        settle(clients.backend_deadline(url))
+        settle(http.backend_deadline(url))
 
 
 def test_deadline_returns_values_and_reraises_errors_in_the_caller():

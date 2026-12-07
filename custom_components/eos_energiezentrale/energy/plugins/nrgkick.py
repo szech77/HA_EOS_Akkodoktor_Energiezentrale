@@ -1,7 +1,5 @@
 """NRGkick HA entity implementation with acknowledged, stopped phase switching."""
-from ..entity_wallbox import EntityWallbox
-from ..contracts import WallboxFeatures, PluginInfo, PluginField
-from ..device_io import entities
+from ..sdk import EntityWallbox, PluginField, PluginInfo, WallboxFeatures, entities
 
 class NRGkick(EntityWallbox):
     info = PluginInfo("nrgkick","NRGkick","wallbox")

@@ -1,5 +1,5 @@
 """Display-only interpolation; never used as input for device control."""
-from ..domain import number
+from ..sdk.values import number
 
 MAX_GAP_SECONDS=6*3600
 FIELDS=('solar','grid','battery_charge','battery_discharge','battery_soc','house_total','house','heat','car','price')

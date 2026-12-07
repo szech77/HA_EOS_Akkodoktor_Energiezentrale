@@ -8,13 +8,13 @@ import pkgutil
 import re
 from types import MappingProxyType
 
-from ..contracts import (
+from ..sdk.contracts import (
     API_VERSION, BatteryDriver, WallboxDriver, InverterDriver, BatteryFeatures, WallboxFeatures,
     PluginInfo, PluginField, PluginContractError,
 )
-from ..clients import ENTITY
-from ..plugin_parameters import parameters
-from ..device_io import ScopedHardwareAdapter
+from ..sdk.states import ENTITY
+from ..sdk.parameters import parameters
+from ..sdk.device_io import ScopedHardwareAdapter
 
 _LOGGER = logging.getLogger(__name__)
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,47}\Z")
@@ -24,7 +24,7 @@ METHODS = {"battery": {"_read":("self","states","now"),"_apply":("self","command
 
 
 def validate_measurement_keys(plugin):
-    from ..measurements.sources import MEASUREMENT_KEYS
+    from ..sdk.measurements import MEASUREMENT_KEYS
     keys = plugin.measurement_keys
     if (not isinstance(keys, tuple) or any(not isinstance(key, str) or key not in MEASUREMENT_KEYS for key in keys)
             or len(set(keys)) != len(keys)):
@@ -132,7 +132,7 @@ def load_plugins(package_name=__package__.rsplit(".", 1)[0]+".plugins", include_
         except Exception as error:
             # One broken optional plugin must not hide healthy installed devices.
             errors[module.name] = type(error).__name__
-            from ..views.status import IssueLog, failure_details
+            from ..sdk.issues import IssueLog, failure_details
             IssueLog(_LOGGER).update('registration', [{'id':'registration', 'code':'plugin_registration_failed',
                 'scope':'plugin_loader', 'plugin':module.name, 'severity':'error','details':failure_details(error)}])
     result=(MappingProxyType(registries["battery"]),MappingProxyType(registries["wallbox"]))

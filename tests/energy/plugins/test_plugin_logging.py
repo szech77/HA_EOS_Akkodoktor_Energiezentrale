@@ -7,10 +7,12 @@ from urllib.error import HTTPError
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import (
-    InverterDriver, InverterReading, Measurement, PluginInfo, WallboxDriver, WallboxFeatures, WallboxReading)
+from custom_components.eos_energiezentrale.energy.sdk.contracts import (
+    InverterDriver, InverterReading, Measurement, PluginInfo, WallboxDriver, WallboxFeatures,
+    WallboxReading,
+)
 from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
-from custom_components.eos_energiezentrale.energy.plugin_parameters import parameters
+from custom_components.eos_energiezentrale.energy.sdk.parameters import parameters
 from custom_components.eos_energiezentrale.configuration_logging import configuration_failure, configuration_success
 from helpers.plugins import storage
 from helpers.common import NOW
@@ -117,7 +119,7 @@ def test_device_site_reports_physical_child_without_exposing_configured_names(ca
 
 
 def test_wrapped_http_failure_keeps_status_without_exception_text():
-    from custom_components.eos_energiezentrale.energy.views.status import failure_details
+    from custom_components.eos_energiezentrale.energy.sdk.issues import failure_details
     try:
         try:
             raise HTTPError('http://private-host',401,'test-secret',{},None)
@@ -131,7 +133,7 @@ def test_wrapped_http_failure_keeps_status_without_exception_text():
 
 
 def test_plugin_parameter_failure_logs_field_name_and_recovers_without_values(caplog):
-    from custom_components.eos_energiezentrale.energy.contracts import PluginField
+    from custom_components.eos_energiezentrale.energy.sdk.contracts import PluginField
     owner = SimpleNamespace(hass=SimpleNamespace(data={}))
     caplog.set_level(logging.INFO,logger='custom_components.eos_energiezentrale')
     try:

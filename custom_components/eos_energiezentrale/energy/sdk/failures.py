@@ -98,3 +98,9 @@ def connection_lost(error):
             return True
         error = reason if isinstance(reason, BaseException) else (error.__cause__ or error.__context__)
     return False
+
+# Why a wallbox delivers no power although charging is enabled (reported by plugins).
+IDLE_REASONS = frozenset({
+    'vehicle_complete', 'vehicle_waiting', 'access_control', 'load_management', 'ocpp', 'grid_monitoring',
+    'unbalanced_load', 'charger_overtemperature', 'charger_error', 'charger_logic', 'simulating_unplug',
+    'phase_switch', 'min_pause', 'reconnect_delay', 'adapter', 'unknown'})

@@ -31,7 +31,7 @@ which is the same in both homes. Amounts are kWh/EUR on the AC side.
 """
 import logging
 
-from ..domain import number
+from ..sdk.values import number
 from ..eos.efficiency_curves import efficiency
 
 _LOGGER = logging.getLogger(__name__)

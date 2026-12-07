@@ -1,23 +1,10 @@
 """Device-independent decisions. Positive grid power means import."""
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from math import floor, isfinite
+from datetime import datetime, timedelta
+from math import floor
 
-
-def number(value):
-    try:
-        result = float(value)
-        return result if isfinite(result) and not isinstance(value, bool) else None
-    except (TypeError, ValueError, OverflowError):
-        return None
-
-
-def instant(value):
-    try:
-        result = datetime.fromisoformat(value)
-        return result if result.utcoffset() is not None else None
-    except (ValueError, TypeError):
-        return None
+from ..sdk.contracts import BatteryCommand
+from ..sdk.values import instant, number
 
 
 def energy_balance(pv, grid, discharge, charge, load):
@@ -98,17 +85,6 @@ def current_instruction(plan, resource, now):
     return next((item for item in plan_series(plan, resource) if item.when == newest), None)
 
 
-@dataclass(frozen=True)
-class BatteryCommand:
-    mode: str
-    charge_w: float = 0
-    discharge_w: float = 0
-    min_soc: float | None = None
-    max_soc: float | None = None
-    net_demand_w: float | None = None
-    required_discharge_w: float = 0
-
-
 def battery_command(order, soc, settings, pv_car, grid, discharge, charge):
     if order is None or soc is None or not 0 <= soc <= 100:
         return None
@@ -167,25 +143,3 @@ def estimate_soc(previous, measured, new_report, charging, previous_w, watts, se
     if charging and previous_w > 0 and watts > 0 and 0 < seconds <= 20:
         return min(100, previous + previous_w * seconds * efficiency * 100 / (3600 * capacity_wh))
     return previous
-
-
-def next_departure(settings, now, zone):
-    if settings.get('charge_plans') is not None:
-        from .control.charge_plans import selected_goal
-        goal = selected_goal(settings, now, zone)
-        return goal[1] if goal else None
-    if settings["schedule"] == "once":
-        value = instant(settings["departure"])
-        return value if value and value > now else None
-    if settings["schedule"] != "weekly":
-        return None
-    hour, minute = map(int, settings["departure_time"].split(":"))
-    local = now.astimezone(zone)
-    for offset in range(8):
-        day = local.date() + timedelta(days=offset)
-        if day.weekday() in settings["weekdays"]:
-            candidate = datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone)
-            normalized = candidate.astimezone(timezone.utc).astimezone(zone)
-            if normalized.astimezone(timezone.utc) > now.astimezone(timezone.utc):
-                return normalized
-    return None

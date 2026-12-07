@@ -3,15 +3,17 @@ import json
 import re
 from zoneinfo import ZoneInfo
 
-from ..energy.clients import ENTITY, EOS, EOS_TIMEOUT_S, Influx, eos_timeout
-from ..energy.domain import number
+from ..energy.sdk.states import ENTITY
+from ..energy.adapters.eos_api import EOS, EOS_TIMEOUT_S, eos_timeout
+from ..energy.adapters.influx import Influx
+from ..energy.sdk.values import number
 from ..energy.control.drivers import BATTERY_DRIVERS, WALLBOX_DRIVERS
-from ..energy.measurements.sources import SENSOR_OPTIONS
+from ..energy.sdk.measurements import SENSOR_OPTIONS
 from ..energy.control.resources import validate_resources
 
 
 def validate_options(options):
-    from ..energy.power_supply import validate_supply_options
+    from ..energy.sdk.power_supply import validate_supply_options
     validate_supply_options(options)
     name = options.get("vehicle_name", "E-Auto")
     if (not isinstance(name, str) or not 1 <= len(name.strip()) <= 60

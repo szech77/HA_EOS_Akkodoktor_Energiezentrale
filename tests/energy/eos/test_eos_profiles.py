@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.clients import EOS
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 
 
 class ProfileAPI:
@@ -51,7 +51,7 @@ class ProfileAPI:
 
 def test_vehicle_limits_use_profile_adjustment_and_preserve_other_resources():
     api=ProfileAPI();before=deepcopy(api.rows)
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=api.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=api.request):
         client=EOS('http://eos')
         client.set_vehicle_charging_limits('ev1',2300,1380,(0.,.6,1.),True)
         row=api.rows['electric_vehicles']['ev1']
@@ -69,7 +69,7 @@ def test_vehicle_limits_use_profile_adjustment_and_preserve_other_resources():
 def test_absent_vehicle_has_zero_rates_and_no_charge_goal_but_a_valid_profile_range():
     api=ProfileAPI()
     api.rows['electric_vehicles']['ev1'].update(min_soc_percentage=80,max_soc_percentage=80,min_soc_max_duration_h=6)
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=api.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=api.request):
         client=EOS('http://eos')
         client.set_vehicle_charging_limits('ev1',None,None,(0.,),False)
         row=api.rows['electric_vehicles']['ev1']
@@ -82,7 +82,7 @@ def test_absent_vehicle_has_zero_rates_and_no_charge_goal_but_a_valid_profile_ra
 
 def test_stationary_limits_merge_capacity_and_both_powers_into_existing_adjustments():
     api=ProfileAPI();other=deepcopy(api.rows['batteries']['other'])
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=api.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=api.request):
         client=EOS('http://eos')
         client.set_battery_limits('bat',20,90,30000,8000,9000)
         row=api.rows['batteries']['bat']
@@ -96,7 +96,7 @@ def test_stationary_limits_merge_capacity_and_both_powers_into_existing_adjustme
 
 def test_profile_accounting_uses_resolved_values_and_never_fabricates_missing_efficiencies():
     api=ProfileAPI()
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=api.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=api.request):
         client=EOS('http://eos')
         values=client.battery_accounting('bat')
         assert {key:values[key] for key in ('capacity_wh','charge_efficiency','discharge_efficiency')}=={'capacity_wh':10000,'charge_efficiency':.95,'discharge_efficiency':.94}
@@ -108,7 +108,7 @@ def test_profile_accounting_uses_resolved_values_and_never_fabricates_missing_ef
 
 def test_goal_update_preserves_profile_and_never_echoes_computed_fields():
     api=ProfileAPI()
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=api.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=api.request):
         client=EOS('http://eos')
         client.set_vehicle_goal('ev1',80,None)
         assert api.rows['electric_vehicles']['ev1']['min_soc_percentage']==80
@@ -122,7 +122,7 @@ def test_goal_update_preserves_profile_and_never_echoes_computed_fields():
 def test_unconfirmed_or_effectively_different_limits_remain_an_error(kind,failure):
     api=ProfileAPI()
     api.ignore=failure=='ignored';api.profile_cap=1000 if failure=='profile_cap' else 1000000;api.resolved=failure!='unresolved'
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=api.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=api.request):
         client=EOS('http://eos')
         with pytest.raises(ValueError):
             if kind=='battery':client.set_battery_limits('bat',20,90,30000,8000,9000)
@@ -132,6 +132,6 @@ def test_unconfirmed_or_effectively_different_limits_remain_an_error(kind,failur
 @pytest.mark.parametrize('charge,discharge',[(0,9000),(8000,0),(0,0)])
 def test_zero_profile_power_is_rejected_before_mutation_instead_of_replaced_with_one(charge,discharge):
     api=ProfileAPI()
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=api.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=api.request):
         with pytest.raises(ValueError):EOS('http://eos').set_battery_limits('bat',20,90,30000,charge,discharge)
     assert not api.puts

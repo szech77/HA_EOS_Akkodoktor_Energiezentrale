@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import Measurement
+from custom_components.eos_energiezentrale.energy.sdk.contracts import Measurement
 from custom_components.eos_energiezentrale.energy.control.fleet import (
     create_controller, reserved_grid, vehicle_options,
 )

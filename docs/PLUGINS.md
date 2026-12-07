@@ -1077,6 +1077,22 @@ Es werden keine beliebigen HA-Dienste aus Konfigurationstext ausgeführt.
 
 ## Eigenes Plugin entwickeln
 
+Ein Plugin ist ein Modul in `energy/plugins/` und importiert ausschließlich die
+öffentliche Plugin-API aus `energy/sdk/` sowie gemeinsame Transporte aus
+`energy/plugins/_transport/` (Modbus TCP, OCPP, Fronius):
+
+```python
+from ..sdk import (
+    BatteryDriver, BatteryFeatures, BatteryReading, Measurement, PluginField, PluginInfo,
+    parameters, plugin_operation,
+)
+from ._transport.modbus_tcp import ModbusTCP
+```
+
+`energy/sdk/__init__.py` listet alle öffentlichen Namen. Andere Module unter `energy/`
+sind intern; `tests/tooling/test_architecture.py` weist Importe daraus in Plugins ab.
+Module und Pakete mit führendem `_` werden nicht als Plugin geladen.
+
 Direkt angebundene Wallboxen ohne HA-Entitäten können `device_key` als stabile,
 konfigurationsbasierte Gerätekennung setzen (beispielsweise normalisierte
 API-Adresse ohne Zugangsdaten). Der Standard ist `None` für bisherige Plugins.
@@ -1124,7 +1140,7 @@ Fahrzeug-SoC bleiben bei fehlenden Werten unbekannt; die Hinweise ersetzen keine
 Messwerte und heben keine Sicherheitsbedingungen der Regelung auf. Das Wetter
 bleibt bei seiner bisherigen optionalen HA-Wetterquelle.
 
-Der Vertrag ist in `energy/contracts.py`, die zentrale Prüfung in `energy/sanitiser.py`,
+Der Vertrag ist in `energy/sdk/contracts.py`, die zentrale Prüfung in `energy/sdk/sanitiser.py`,
 die Erkennung in `energy/control/plugin_registry.py` definiert. API-Version 2 verlangt:
 
 - Eine konkrete Unterklasse von `BatteryDriver`, `WallboxDriver` oder `InverterDriver`.
@@ -1149,7 +1165,7 @@ Standardmäßig sendet es nichts; ein Plugin kann damit etwa ein Fahrzeug neu st
 das trotz Freigabe von selbst aufgehört hat (siehe go-e `simulate_unplugging`).
 Ebenfalls optional ist `idle_reason(self)` ohne Geräteabfrage: Es erklärt, warum ein
 freigegebenes, angeschlossenes Fahrzeug keinen Strom aufnimmt, mit einer festen Ursache
-aus `energy/vehicles/idle.py` (`IDLE_REASONS`) oder `None`. Die Energiezentrale nutzt
+aus `energy/sdk/failures.py` (`IDLE_REASONS`) oder `None`. Die Energiezentrale nutzt
 sie nur für den Hinweis „Fahrzeug lädt trotz Freigabe nicht“; Fehler darin ändern die
 Regelung nicht.
 Ein optionales `close(self)` beendet nach bestätigter Geräterückgabe beim Entladen

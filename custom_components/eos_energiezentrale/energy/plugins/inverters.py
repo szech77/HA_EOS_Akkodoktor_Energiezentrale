@@ -1,9 +1,9 @@
 """Read-only inverter plugins, independent of storage control."""
-from ..contracts import InverterDriver, InverterReading, PluginField, PluginInfo, Measurement
-from ..clients import report_time
-from ..plugin_parameters import parameters
+from ..sdk import (
+    InverterDriver, InverterReading, Measurement, PluginField, PluginInfo, entity_reading, parameters,
+    report_time,
+)
 from .fronius_modbus import FroniusModbus
-from ..plugin_diagnostics import entity_reading
 
 
 class FroniusInverter(InverterDriver):
@@ -24,7 +24,7 @@ class FroniusInverter(InverterDriver):
             try:
                 grid = self.driver._grid_power()
             except (OSError, ValueError) as error:
-                from ..plugin_diagnostics import partial_read_failure
+                from ..sdk import partial_read_failure
                 partial_read_failure(self, error, 'grid')
                 self.driver.grid_model = None
                 grid = None

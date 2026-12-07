@@ -1,6 +1,6 @@
 """Restricted HA entity commands and confirmation shared by plugins."""
 from time import monotonic, sleep
-from .clients import ENTITY
+from .states import ENTITY
 from .failures import PluginParameterError
 
 class ScopedHardwareAdapter:

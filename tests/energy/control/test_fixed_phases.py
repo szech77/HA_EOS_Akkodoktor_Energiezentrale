@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import WallboxReading
-from custom_components.eos_energiezentrale.energy.failures import BackendError
+from custom_components.eos_energiezentrale.energy.sdk.contracts import WallboxReading
+from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from custom_components.eos_energiezentrale.energy.vehicles.limits import charging_profile, fixed_phases
 from helpers.common import NOW

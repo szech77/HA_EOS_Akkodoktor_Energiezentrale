@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import WallboxReading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import WallboxReading
 from custom_components.eos_energiezentrale.energy.control.fleet import vehicle_options
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from custom_components.eos_energiezentrale.energy.vehicles.limits import (

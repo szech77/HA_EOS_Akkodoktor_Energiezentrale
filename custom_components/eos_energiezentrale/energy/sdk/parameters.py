@@ -2,8 +2,8 @@
 from copy import deepcopy
 import json
 
-from .clients import ENTITY
-from .domain import number
+from .states import ENTITY
+from .values import number
 from .failures import PluginParameterError
 
 

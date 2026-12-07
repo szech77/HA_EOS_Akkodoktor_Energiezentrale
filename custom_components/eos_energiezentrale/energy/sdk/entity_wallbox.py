@@ -1,8 +1,8 @@
 """Shared acknowledged entity control, including zero-current phase switching."""
 from datetime import datetime, timezone
 from .contracts import WallboxDriver, WallboxReading
-from .clients import reading
-from .domain import number, instant
+from .states import reading
+from .values import number, instant
 from .device_io import confirmed_state
 
 class EntityWallbox(WallboxDriver):

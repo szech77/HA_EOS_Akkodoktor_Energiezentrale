@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.failures import BackendError
+from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 

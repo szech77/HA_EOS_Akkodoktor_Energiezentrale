@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from custom_components.eos_energiezentrale.energy.domain import energy_balance
+from custom_components.eos_energiezentrale.energy.model.domain import energy_balance
 from custom_components.eos_energiezentrale.energy.measurements.diagnostics import source_diagnostics
 
 NOW = datetime(2026, 11, 18, 17, 50, tzinfo=timezone.utc)

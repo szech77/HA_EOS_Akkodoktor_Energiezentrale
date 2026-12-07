@@ -86,7 +86,7 @@ def test_no_notice_when_control_is_released(case):
 
 
 def test_the_notice_is_logged_once_with_its_cause_through_the_issue_log(case, caplog):
-    from custom_components.eos_energiezentrale.energy.views.status import IssueLog
+    from custom_components.eos_energiezentrale.energy.sdk.issues import IssueLog
     released = fast_charging(case)
     case.box.idle_reason.return_value = 'access_control'
     log = IssueLog(logging.getLogger('test.vehicle_idle'))

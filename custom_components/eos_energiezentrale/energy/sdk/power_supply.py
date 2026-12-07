@@ -1,7 +1,7 @@
 """Explicit, fresh backup-power facts; never infer islanding from missing watts."""
 from datetime import datetime
 from .contracts import PowerSupplyReading, PluginContractError
-from .domain import instant
+from .values import instant
 
 MAX_AGE = 120
 
@@ -61,7 +61,7 @@ def configured_supply(options, states, now):
 def validate_supply_options(options):
     if type(options.get('allow_backup_ev_charging', False)) is not bool:
         raise ValueError('Backup EV charging permission must be boolean')
-    from .clients import ENTITY
+    from .states import ENTITY
     entity = options.get('backup_mode_entity', '')
     if not isinstance(entity, str) or (entity and
             (not ENTITY.fullmatch(entity) or entity.split('.')[0] not in ('binary_sensor', 'sensor'))):

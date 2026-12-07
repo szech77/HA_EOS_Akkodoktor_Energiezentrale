@@ -9,8 +9,8 @@ from custom_components.eos_energiezentrale.energy.control.charge_plans import (
     holiday_dates, plan_view, selected_goal,
 )
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
-from custom_components.eos_energiezentrale.energy.domain import next_departure
-from custom_components.eos_energiezentrale.energy.failures import BackendError
+from custom_components.eos_energiezentrale.energy.control.charge_plans import next_departure
+from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
 from custom_components.eos_energiezentrale.energy.control.settings import (
     Configuration, changed_settings, daily_settings, settings_payload,
 )

@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from ..domain import instant, number
+from ..sdk.values import instant, number
 
 HOUR = timedelta(hours=1)
 # Hours with less forecast PV than this count as dark and may be folded into a night block.

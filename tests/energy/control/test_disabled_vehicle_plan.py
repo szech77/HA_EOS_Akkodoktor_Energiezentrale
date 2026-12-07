@@ -4,7 +4,7 @@ from datetime import timedelta
 from unittest.mock import patch
 import helpers.controller as controller
 from helpers.common import NOW
-from custom_components.eos_energiezentrale.energy.clients import EOS
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 
 
 class DisabledVehiclePlanning(unittest.TestCase):
@@ -43,7 +43,7 @@ class DisabledVehiclePlanning(unittest.TestCase):
                     "min_soc_deadline_datetime": None, "min_soc_max_duration_h": None}
         before = {"devices": {"electric_vehicles": {"ev1": old, "ev2": other}}}
         after = {"devices": {"electric_vehicles": {"ev1": expected, "ev2": other}}}
-        with patch("custom_components.eos_energiezentrale.energy.clients.request",
+        with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request",
                    side_effect=[before, {}, after]) as request:
             EOS("http://eos:8503").set_vehicle_goal("ev1", 0, None)
         self.assertEqual(request.call_args_list[1].kwargs["payload"], {"ev1": expected, "ev2": other})

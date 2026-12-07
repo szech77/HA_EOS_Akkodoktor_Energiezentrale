@@ -2,10 +2,7 @@
 from datetime import datetime, timezone
 from time import monotonic
 
-from ..clients import base_url, request
-from ..contracts import PowerSupplyReading
-from ..domain import instant
-from ..power_supply import checked_supply
+from ...sdk import PowerSupplyReading, base_url, checked_supply, instant, request
 
 
 def wall_clock():

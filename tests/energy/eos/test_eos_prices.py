@@ -7,12 +7,13 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.clients import EOS, reading
-from custom_components.eos_energiezentrale.energy.contracts import BatteryReading, Measurement
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
+from custom_components.eos_energiezentrale.energy.sdk.states import reading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading, Measurement
 from custom_components.eos_energiezentrale.energy.eos.prices import (
     EOSPrices, PRICE_MAX_AGE_S, price_intervals,
 )
-from custom_components.eos_energiezentrale.energy.failures import BackendError
+from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
 from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
 from custom_components.eos_energiezentrale.energy.measurements.diagnostics import source_diagnostics
 from custom_components.eos_energiezentrale.energy.views.status import view_state
@@ -32,7 +33,7 @@ def cache(value=30, when=NOW):
 
 
 def test_client_uses_raw_fee_inclusive_series_without_interpolation_or_extra_taxes():
-    with patch('custom_components.eos_energiezentrale.energy.clients.request', return_value=series()) as call:
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request', return_value=series()) as call:
         rows = EOS('http://eos').electricity_prices(NOW)
     query = parse_qs(urlsplit(call.call_args.args[0]).query)
     assert urlsplit(call.call_args.args[0]).path == '/v1/prediction/series'

@@ -5,7 +5,7 @@ vehicle until the departure; the comparison estimates charging at full power fro
 """
 from datetime import timedelta
 
-from ..domain import instant, number
+from ..sdk.values import instant, number
 
 # Forecast charge power below this counts as a pause.
 CHARGING_W = 100

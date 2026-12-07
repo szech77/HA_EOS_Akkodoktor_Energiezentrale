@@ -8,8 +8,9 @@ from datetime import date, datetime, timedelta
 import json
 import re
 
-from ..domain import instant, number
-from ..failures import BackendError
+from ..sdk.values import instant, number
+from ..sdk.failures import BackendError
+from ..adapters.storage import save_json
 
 BLOCKS = ('flow', 'plan')
 # Live tiles without parameters. Most show the snapshot as it is; cheapest window, PV tomorrow and
@@ -104,9 +105,7 @@ def load_layout(path):
 
 
 def save_layout(path, layout):
-    pending = path.with_suffix('.tmp')
-    pending.write_text(json.dumps(layout, ensure_ascii=False), encoding='utf-8')
-    pending.replace(path)
+    save_json(path, layout)
 
 
 def periods(layout):

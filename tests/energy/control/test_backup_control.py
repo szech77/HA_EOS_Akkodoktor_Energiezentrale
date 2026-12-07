@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import BatteryReading, PowerSupplyReading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading, PowerSupplyReading
 from custom_components.eos_energiezentrale.energy.control.controller import SUPPLY_GRACE_S
 from custom_components.eos_energiezentrale.energy.views.status import view_state
 from helpers.common import NOW

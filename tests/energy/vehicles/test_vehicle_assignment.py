@@ -249,7 +249,7 @@ def test_a_configured_but_missing_soc_still_blocks_charging(control):
 
 
 def test_invalid_choices_are_rejected(control):
-    from custom_components.eos_energiezentrale.energy.failures import BackendError
+    from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
     for point, choice in ((None, 'unknown'), (None, 3), ('other', GUEST)):
         with pytest.raises(BackendError):
             control.app.assign_vehicle(point, choice, NOW)
@@ -335,8 +335,8 @@ def test_the_wallbox_soc_serves_a_guest_vehicle():
 
 
 def test_the_eos_vehicle_capacity_is_only_written_when_given():
-    from custom_components.eos_energiezentrale.energy import clients
-    eos = clients.EOS('http://eos', 10)
+    from custom_components.eos_energiezentrale.energy.adapters import eos_api
+    eos = eos_api.EOS('http://eos', 10)
     with pytest.raises(ValueError):
         eos.set_vehicle_charging_limits('ev1', 11000, 1380, (0., 1.), True, capacity_wh=10)
     with pytest.raises(ValueError):
@@ -349,12 +349,12 @@ def test_the_eos_vehicle_capacity_is_only_written_when_given():
         if method == 'PUT':
             device.update(payload['ev1'])
         return {'devices': {'electric_vehicles': {'ev1': dict(device)}}}
-    original = clients.request
-    clients.request = request
+    original = eos_api.request
+    eos_api.request = request
     try:
         eos.set_vehicle_charging_limits('ev1', 11000, 1380, (0., 1.), True)
         assert [method for method, _ in calls] == ['GET']
         eos.set_vehicle_charging_limits('ev1', 11000, 1380, (0., 1.), True, capacity_wh=52000)
     finally:
-        clients.request = original
+        eos_api.request = original
     assert device['capacity_wh'] == 52000

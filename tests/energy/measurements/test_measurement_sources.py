@@ -5,12 +5,11 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.contracts import (
+from custom_components.eos_energiezentrale.energy.sdk.contracts import (
     BatteryReading, Measurement, PluginContractError,
 )
-from custom_components.eos_energiezentrale.energy.measurements.sources import (
-    checked_measurements, resolve_sources,
-)
+from custom_components.eos_energiezentrale.energy.sdk.measurements import checked_measurements
+from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
 from custom_components.eos_energiezentrale.energy.control.plugin_registry import (
     describe, PluginFactory, validate_class,
 )

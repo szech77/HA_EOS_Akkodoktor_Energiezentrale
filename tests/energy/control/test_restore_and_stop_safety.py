@@ -4,9 +4,9 @@ from datetime import timedelta
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import BatteryReading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
-from custom_components.eos_energiezentrale.energy.device_io import DeviceConfirmationError
+from custom_components.eos_energiezentrale.energy.sdk.device_io import DeviceConfirmationError
 import helpers.controller as requirements
 from helpers.common import NOW
 

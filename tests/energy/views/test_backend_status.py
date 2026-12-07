@@ -6,7 +6,8 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.views.status import IssueLog, failure_details, view_state
+from custom_components.eos_energiezentrale.energy.sdk.issues import IssueLog, failure_details
+from custom_components.eos_energiezentrale.energy.views.status import view_state
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from custom_components.eos_energiezentrale.energy.control.settings import settings_payload
 from custom_components.eos_energiezentrale.energy.eos.battery_profile import confirmed
@@ -146,16 +147,16 @@ def test_departure_form_input_uses_installation_timezone_and_rejects_nonexistent
 def test_http_debug_logs_operation_and_timing_without_urls_headers_or_bodies(monkeypatch, caplog):
     from io import BytesIO
     from unittest.mock import Mock
-    from custom_components.eos_energiezentrale.energy import clients
+    from custom_components.eos_energiezentrale.energy.sdk import http
     opened = Mock(return_value=BytesIO(b'{"private-reading":123}'))
-    monkeypatch.setattr(clients.OPENER,'open',opened)
-    caplog.set_level(logging.DEBUG,logger='custom_components.eos_energiezentrale.energy.clients')
-    result = clients.request('http://private-host/v1/config?token=test-secret',
+    monkeypatch.setattr(http.OPENER,'open',opened)
+    caplog.set_level(logging.DEBUG,logger='custom_components.eos_energiezentrale.energy.sdk.http')
+    result = http.request('http://private-host/v1/config?token=test-secret',
         headers={'Authorization':'Bearer test-secret'}, payload={'private-setting':'test-secret'})
     assert result == {'private-reading':123}
     opened.side_effect = TimeoutError('test-secret')
     with pytest.raises(TimeoutError):
-        clients.request('http://private-host/v1/config')
+        http.request('http://private-host/v1/config')
     assert 'eos_config' in caplog.text and 'elapsed_ms' in caplog.text and 'TimeoutError' in caplog.text
     for private in ('private-host','test-secret','private-reading','private-setting','Authorization'):
         assert private not in caplog.text

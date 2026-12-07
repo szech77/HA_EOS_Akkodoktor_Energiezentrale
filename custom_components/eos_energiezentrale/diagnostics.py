@@ -2,7 +2,7 @@
 
 
 from .energy.control.drivers import PLUGIN_ERRORS
-from .energy.views.status import IssueLog
+from .energy.sdk.issues import IssueLog
 from .const import DOMAIN
 
 

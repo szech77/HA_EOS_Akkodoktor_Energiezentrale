@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import PurePath
 
-from ..domain import instant, number
+from ..sdk.values import instant, number
 
 _LOGGER = logging.getLogger(__name__)
 

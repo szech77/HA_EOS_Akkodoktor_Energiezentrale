@@ -7,11 +7,13 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy import clients
-from custom_components.eos_energiezentrale.energy.clients import EOS, EOS_TIMEOUT_S, Influx, backend_timeout
+from custom_components.eos_energiezentrale.energy.sdk import http
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS, EOS_TIMEOUT_S
+from custom_components.eos_energiezentrale.energy.adapters.influx import Influx
+from custom_components.eos_energiezentrale.energy.sdk.http import backend_timeout
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.energy.control.settings import Configuration
-from custom_components.eos_energiezentrale.energy.views.status import (
+from custom_components.eos_energiezentrale.energy.sdk.issues import (
     EOS_ISSUE_GRACE_S, TransientGrace, failure_details,
 )
 from custom_components.eos_energiezentrale.flow.validation import validate_options
@@ -37,16 +39,16 @@ def timeouts_used(url, count=1):
         return Response()
 
     deadlines = []
-    run = clients.RequestDeadline.run
+    run = http.RequestDeadline.run
 
     def bounded(self, exchange, seconds):
         deadlines.append(seconds)
         return run(self, exchange, seconds)
 
-    with patch.object(clients.OPENER, 'open', side_effect=opened), \
-            patch.object(clients.RequestDeadline, 'run', bounded):
+    with patch.object(http.OPENER, 'open', side_effect=opened), \
+            patch.object(http.RequestDeadline, 'run', bounded):
         for _ in range(count):
-            clients.request(url)
+            http.request(url)
     return seen, deadlines
 
 
@@ -62,7 +64,7 @@ def test_eos_waits_ten_seconds_by_default_and_other_backends_keep_five():
 
 def test_the_configured_eos_timeout_applies_to_every_request_of_that_eos():
     eos = EOS('http://eos-configured:8503', 25)
-    with patch.object(clients, 'request', return_value={'status': 'alive'}) as request:
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request', return_value={'status': 'alive'}) as request:
         eos.health()
     request.assert_called_once_with('http://eos-configured:8503/v1/health')
     seen, deadlines = timeouts_used('http://eos-configured:8503/v1/config')

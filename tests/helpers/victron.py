@@ -3,15 +3,15 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
-from custom_components.eos_energiezentrale.energy.device_io import (
+from custom_components.eos_energiezentrale.energy.sdk.contracts import UnsupportedFeature
+from custom_components.eos_energiezentrale.energy.sdk.device_io import (
     DeviceConfirmationError, DeviceNotReady, ScopedHardwareAdapter,
 )
 from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
 from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
-from custom_components.eos_energiezentrale.energy.sanitiser import battery_reading
+from custom_components.eos_energiezentrale.energy.sdk.sanitiser import battery_reading
 
 
 class HA:
@@ -166,7 +166,7 @@ class VictronContract:
 
     def test_unconfirmed_limit_stops_before_setting_a_new_grid_target(self):
         self.ha.ignore.add('number.charge')
-        with patch('custom_components.eos_energiezentrale.energy.device_io.monotonic',side_effect=[0,6]):
+        with patch('custom_components.eos_energiezentrale.energy.sdk.device_io.monotonic',side_effect=[0,6]):
             with self.assertRaises(DeviceConfirmationError):self.driver.apply(self.command('grid_charge',2000,0),{})
         self.assertEqual(self.ha.writes,[('number.charge',40)])
 

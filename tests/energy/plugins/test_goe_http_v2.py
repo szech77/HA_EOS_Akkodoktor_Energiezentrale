@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import PluginContractError, UnsupportedFeature
+from custom_components.eos_energiezentrale.energy.sdk.contracts import PluginContractError, UnsupportedFeature
 from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.plugins.goe_http_v2 import GoEAPIError
 from custom_components.eos_energiezentrale.energy.vehicles.limits import (
@@ -594,7 +594,7 @@ def test_a_failed_or_incomplete_status_answer_is_read_again_once():
 
 @pytest.mark.parametrize('outage', ['power', 'down'])
 def test_a_charge_command_without_a_complete_reading_changes_nothing(outage):
-    from custom_components.eos_energiezentrale.energy.failures import DeviceReadError
+    from custom_components.eos_energiezentrale.energy.sdk.failures import DeviceReadError
     with api() as (driver, server), \
             patch('custom_components.eos_energiezentrale.energy.plugins.goe_http_v2.sleep'):
         server.data.update(car=2, frc=2, alw=True, amp=16)

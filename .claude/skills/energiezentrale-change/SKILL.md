@@ -18,7 +18,8 @@ Referenzen nur laden, wenn der Änderungsumfang sie betrifft.
 ## Ablauf
 1. Branch/Diff prüfen (`git status -sb`, `git diff --stat origin/main...`); fremde Änderungen erhalten.
 2. Nur betroffene Stellen lesen. Struktur: `custom_components/eos_energiezentrale/` (HA-Schicht),
-   `energy/` (HA-freier Kern, Plugin-API direkt darunter, Fachpakete darunter), `tests/` spiegelt das.
+   `energy/` (HA-freier Kern: `sdk/` Plugin-API, `model/`, Fachpakete, `adapters/`, `plugins/`),
+   `tests/` spiegelt das; Importregeln prüft `tests/tooling/test_architecture.py`.
 3. Ändern; Fehlerfälle und Grenzen zuerst bedenken, dann den Normalfall.
 4. Tests ergänzen: zuerst den Test, der das Problem/Verhalten zeigt; gezielt laufen lassen.
 5. Changelog `New Version` und betroffene Doku im selben Schritt anpassen.

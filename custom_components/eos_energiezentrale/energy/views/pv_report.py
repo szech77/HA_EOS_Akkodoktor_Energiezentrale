@@ -5,7 +5,7 @@ Only the future is forecast (from ``now``); past bins show measured production o
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from ..domain import instant, number
+from ..sdk.values import instant, number
 
 
 def _period(report, local):

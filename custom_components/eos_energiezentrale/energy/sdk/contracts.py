@@ -4,9 +4,18 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import ClassVar, Mapping
 
-from .domain import BatteryCommand
-
 API_VERSION = 2
+
+
+@dataclass(frozen=True)
+class BatteryCommand:
+    mode: str
+    charge_w: float = 0
+    discharge_w: float = 0
+    min_soc: float | None = None
+    max_soc: float | None = None
+    net_demand_w: float | None = None
+    required_discharge_w: float = 0
 
 
 @dataclass(frozen=True)
@@ -65,8 +74,8 @@ class InverterDriver(ABC):
     ids: Mapping[str, str]
 
     def read(self, states: dict, now: datetime) -> InverterReading:
-        from .measurements.sources import checked_measurements
-        from .plugin_diagnostics import checked_plugin_read
+        from .measurements import checked_measurements
+        from .diagnostics import checked_plugin_read
         def collect():
             value = self._read(states, now)
             if not isinstance(value, InverterReading):
@@ -150,8 +159,8 @@ class BatteryDriver(ABC):
 
     def read(self, states: dict, now: datetime) -> BatteryReading:
         from .sanitiser import battery_reading
-        from .measurements.sources import checked_measurements
-        from .plugin_diagnostics import checked_plugin_read
+        from .measurements import checked_measurements
+        from .diagnostics import checked_plugin_read
         def collect():
             raw = self._read(states,now)
             result = battery_reading(raw,now,soc_max_age=self.soc_max_age)
@@ -190,8 +199,8 @@ class WallboxDriver(ABC):
 
     def read(self, states: dict, now: datetime) -> WallboxReading:
         from .sanitiser import wallbox_reading
-        from .measurements.sources import checked_measurements
-        from .plugin_diagnostics import checked_plugin_read
+        from .measurements import checked_measurements
+        from .diagnostics import checked_plugin_read
         def collect():
             raw = self._read(states,now)
             result = wallbox_reading(raw,now)

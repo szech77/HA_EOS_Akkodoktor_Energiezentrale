@@ -3,9 +3,10 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from custom_components.eos_energiezentrale.energy import clients
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.control.drivers import Fronius
+from custom_components.eos_energiezentrale.energy.sdk import http
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
+from custom_components.eos_energiezentrale.energy.plugins.fronius import Fronius
 
 from helpers.http import FixtureHandler, transport
 
@@ -17,7 +18,7 @@ class TransportTests(unittest.TestCase):
         with transport(eos=(FixtureHandler, {"routes": routes, "requests": []}),
                        capture=(FixtureHandler, {"routes": {"/capture": (200, {}, b"{}")}, "requests": redirected})):
             with self.assertRaises(HTTPError) as failure:
-                clients.request("http://eos/v1/energy-management/plan",
+                http.request("http://eos/v1/energy-management/plan",
                                 headers={"Authorization": "Bearer test-credential"})
             self.assertEqual(failure.exception.code, 302)
             failure.exception.close()
@@ -25,19 +26,19 @@ class TransportTests(unittest.TestCase):
 
     def test_eos_rejects_invalid_and_oversized_response_bodies(self):
         endpoint = "/v1/energy-management/plan"
-        oversized = b'{"value":"' + b"x" * clients.MAX_RESPONSE + b'"}'
+        oversized = b'{"value":"' + b"x" * http.MAX_RESPONSE + b'"}'
         for body in (b"this is not JSON", oversized):
             with self.subTest(size=len(body)):
                 with transport(eos=(FixtureHandler, {"routes": {endpoint: (200, {}, body)}, "requests": []})):
                     with self.assertRaises(ValueError):
-                        clients.EOS("http://eos").plan()
+                        EOS("http://eos").plan()
 
     def test_eos_times_out_when_response_body_stalls(self):
         endpoint = "/v1/energy-management/plan"
         routes = {endpoint: (200, {"Content-Length": "2"}, b"")}
         with transport(eos=(FixtureHandler, {"routes": routes, "requests": [], "stall_body": True})):
             with self.assertRaises(TimeoutError):
-                clients.EOS("http://eos").plan()
+                EOS("http://eos").plan()
 
 class DeviceBoundaryTests(unittest.TestCase):
     def test_fronius_return_to_auto_requires_device_acknowledgement(self):
@@ -46,7 +47,7 @@ class DeviceBoundaryTests(unittest.TestCase):
         selector = driver.ids["mode"]
         active = {selector: {"state": "Block Discharging"}}
         ha.state.return_value = active[selector]
-        with patch("custom_components.eos_energiezentrale.energy.device_io.monotonic", side_effect=iter(range(0, 30, 6))):
+        with patch("custom_components.eos_energiezentrale.energy.sdk.device_io.monotonic", side_effect=iter(range(0, 30, 6))):
             with self.assertRaises(ValueError):
                 driver.release(active)
         self.assertIn((selector, "Auto"), [call.args for call in ha.set.call_args_list])
@@ -59,7 +60,7 @@ class DeviceBoundaryTests(unittest.TestCase):
         readings = {driver.ids["pv_limit"]: {"state": "0", "attributes": attrs},
                     driver.ids["discharge_limit"]: {"state": "4760", "attributes": attrs}}
         ha.state.side_effect = readings.__getitem__
-        with patch("custom_components.eos_energiezentrale.energy.device_io.monotonic", side_effect=iter(range(0, 30, 6))):
+        with patch("custom_components.eos_energiezentrale.energy.sdk.device_io.monotonic", side_effect=iter(range(0, 30, 6))):
             with self.assertRaises(ValueError):
                 driver.apply(BatteryCommand("limits", 0, 0), mode)
         self.assertIn((driver.ids["discharge_limit"], 0), [call.args for call in ha.set.call_args_list])

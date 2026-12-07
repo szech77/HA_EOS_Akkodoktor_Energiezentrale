@@ -3,10 +3,10 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.plugins import _modbus_tcp
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
-from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
+from custom_components.eos_energiezentrale.energy.plugins._transport import modbus_tcp as _modbus_tcp
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.sdk.contracts import UnsupportedFeature
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
 from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS, INVERTER_DRIVERS
 from custom_components.eos_energiezentrale.energy.plugins import huawei_modbus
 

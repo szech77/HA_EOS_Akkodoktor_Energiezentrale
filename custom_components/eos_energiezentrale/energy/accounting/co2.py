@@ -5,7 +5,7 @@ It is valued with the CO2 intensity of the grid in that hour: the hourly mean of
 intensity sensor (e.g. Electricity Maps), otherwise the configured fixed factor. Battery energy
 that was charged from the grid avoids nothing. Feed-in is not credited.
 """
-from ..domain import number
+from ..sdk.values import number
 
 # Accepted intensity readings in g CO2-eq per kWh; anything else is a faulty reading.
 INTENSITY_RANGE = (0., 3000.)

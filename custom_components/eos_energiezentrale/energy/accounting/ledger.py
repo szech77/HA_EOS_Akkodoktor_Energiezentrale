@@ -11,8 +11,9 @@ from copy import deepcopy
 from contextlib import closing
 from datetime import date, datetime, time, timedelta, timezone
 
-from ..domain import energy_balance, instant, number
-from ..failures import BackendError
+from ..model.domain import energy_balance
+from ..sdk.values import instant, number
+from ..sdk.failures import BackendError
 from .estimates import FIELDS, MAX_GAP_SECONDS, interpolate, repair, known_rate
 from ..measurements.estimates import estimate_sources
 from .base_prices import checked_history, fixed_grid_price, reprice_grid
@@ -248,7 +249,7 @@ class Accounting:
             self.eos_error = None
         except (ValueError, OSError, TimeoutError, KeyError, TypeError) as error:
             self.eos_error = "unavailable"
-            from ..views.status import failure_details
+            from ..sdk.issues import failure_details
             self.eos_failure_details = failure_details(error)
 
     def record_curves(self, curves, reason):
@@ -280,7 +281,7 @@ class Accounting:
             self.pv_error = None
         except (ValueError, OSError, TimeoutError, KeyError, TypeError) as error:
             self.pv_error = "unavailable"
-            from ..views.status import failure_details
+            from ..sdk.issues import failure_details
             self.pv_failure_details = failure_details(error)
 
     def pv_price(self, when=None):

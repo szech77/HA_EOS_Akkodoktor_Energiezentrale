@@ -7,9 +7,9 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.contracts import InverterDriver, PluginContractError
+from custom_components.eos_energiezentrale.energy.sdk.contracts import InverterDriver, PluginContractError
 from custom_components.eos_energiezentrale.energy.control.devices import device_rows, DeviceSite
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
 from custom_components.eos_energiezentrale.energy.control.drivers import INVERTER_DRIVERS
 from custom_components.eos_energiezentrale.energy.control.plugin_registry import validate_class
 

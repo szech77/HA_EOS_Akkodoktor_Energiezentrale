@@ -8,7 +8,8 @@ Display only; never a control input.
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from ..domain import energy_balance, instant, number
+from ..model.domain import energy_balance
+from ..sdk.values import instant, number
 from ..measurements.estimates import brackets
 
 SOURCES = ('pv', 'battery', 'grid', 'unknown')

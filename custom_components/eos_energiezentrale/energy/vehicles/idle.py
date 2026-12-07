@@ -9,10 +9,8 @@ returning one of ``IDLE_REASONS``.
 VEHICLE_IDLE_S = 180
 IDLE_W = 30
 AREA = 'vehicle_idle'
-IDLE_REASONS = frozenset({
-    'vehicle_complete', 'vehicle_waiting', 'access_control', 'load_management', 'ocpp', 'grid_monitoring',
-    'unbalanced_load', 'charger_overtemperature', 'charger_error', 'charger_logic', 'simulating_unplug',
-    'phase_switch', 'min_pause', 'reconnect_delay', 'adapter', 'unknown'})
+from ..sdk.failures import IDLE_REASONS  # noqa: E402
+
 
 
 class IdleReleaseWatch:

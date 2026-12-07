@@ -1,5 +1,5 @@
 """Bounded EOS computation status, including timestamp-only older health APIs."""
-from ..domain import instant
+from ..sdk.values import instant
 
 
 class EOSRunStatus:

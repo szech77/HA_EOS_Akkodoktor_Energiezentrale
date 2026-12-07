@@ -7,10 +7,14 @@ from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-from custom_components.eos_energiezentrale.energy.clients import EOS, Influx
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand, next_departure
-from custom_components.eos_energiezentrale.energy.control.drivers import BatteryReading, Fronius, NRGkick
-from custom_components.eos_energiezentrale.energy.measurements.history import forecast_rows, influx_series
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
+from custom_components.eos_energiezentrale.energy.adapters.influx import Influx
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
+from custom_components.eos_energiezentrale.energy.control.charge_plans import next_departure
+from custom_components.eos_energiezentrale.energy.sdk import BatteryReading
+from custom_components.eos_energiezentrale.energy.plugins.fronius import Fronius
+from custom_components.eos_energiezentrale.energy.plugins.nrgkick import NRGkick
+from custom_components.eos_energiezentrale.energy.adapters.history import forecast_rows, influx_series
 from custom_components.eos_energiezentrale.energy.control.settings import Configuration, daily_settings
 
 from helpers.common import instruction, NOW, temporary_project_directory
@@ -218,7 +222,7 @@ class ControllerRequirements(ControllerCase):
         self.box.phase.assert_called_once_with(1, fresh)
 
     def test_absent_consumers_do_not_block_storage_or_reduce_house_consumption(self):
-        from custom_components.eos_energiezentrale.energy.control.drivers import NoWallbox
+        from custom_components.eos_energiezentrale.energy.plugins.none import NoWallbox
         self.config.options.update(wallbox_type="none",heat_entity="",car_soc_entity="")
         self.config.wallbox=NoWallbox(self.ha,{})
         self.ha.states.return_value={key:value for key,value in self.states().items() if key not in {"sensor.heat","sensor.soc"}}
@@ -440,7 +444,7 @@ class DataAndConfigurationRequirements(unittest.TestCase):
     def test_nrgkick_cannot_enable_with_unconfirmed_current(self):
         ha = Mock()
         driver = NRGkick(ha, {})
-        with patch("custom_components.eos_energiezentrale.energy.entity_wallbox.confirmed_state", side_effect=ValueError("No acknowledgement")):
+        with patch("custom_components.eos_energiezentrale.energy.sdk.entity_wallbox.confirmed_state", side_effect=ValueError("No acknowledgement")):
             with self.assertRaises(ValueError):
                 driver.charge(6.2, wallbox(phases=1))
         ha.set.assert_called_once_with(driver.ids["current"], 6.2)
@@ -460,7 +464,7 @@ class DataAndConfigurationRequirements(unittest.TestCase):
         driver = Fronius(ha, {})
         selector = driver.ids["mode"]
         ha.state.return_value = {"state":"Auto"}
-        with patch("custom_components.eos_energiezentrale.energy.device_io.monotonic", side_effect=iter(range(0, 30, 6))):
+        with patch("custom_components.eos_energiezentrale.energy.sdk.device_io.monotonic", side_effect=iter(range(0, 30, 6))):
             with self.assertRaises(ValueError):
                 driver.apply(BatteryCommand("grid_charge", charge_w=3000), {selector: {"state":"Auto"}})
         ha.set.assert_called_once_with(selector, "Charge from Grid")
@@ -493,7 +497,7 @@ class DataAndConfigurationRequirements(unittest.TestCase):
 
     def test_influx_respects_measurement_units_and_rejects_unsafe_entity(self):
         client = Influx("http://influx:8086", "homeassistant", "reader", "secret")
-        with patch("custom_components.eos_energiezentrale.energy.clients.request", side_effect=[{"results":[{}]},
+        with patch("custom_components.eos_energiezentrale.energy.adapters.influx.request", side_effect=[{"results":[{}]},
                    {"results":[{"series":[{"values":[[NOW.isoformat(),1.5],[NOW.isoformat(),None]]}]}]}]) as http:
             self.assertEqual(client.history("sensor.power",[("W",1),("kW",1000)]), [[NOW.isoformat(),1500]])
             query = parse_qs(urlsplit(http.call_args.args[0]).query)
@@ -520,7 +524,7 @@ class DataAndConfigurationRequirements(unittest.TestCase):
                 entity = query.split('"entity_id"=\'')[1].split("'")[0]
                 return {"results":[{"series":[{"values":list(zip(stamps, samples[entity]))}]}]} if entity in samples else {"results":[{}]}
 
-            with patch("custom_components.eos_energiezentrale.energy.clients.request", side_effect=respond):
+            with patch("custom_components.eos_energiezentrale.energy.adapters.influx.request", side_effect=respond):
                 first, second = influx_series(config)
         self.assertEqual((first["house"], first["battery"], first["car_soc"]), (950, -800, 45))
         self.assertEqual(second["house_total"], 5200)
@@ -553,10 +557,10 @@ class DataAndConfigurationRequirements(unittest.TestCase):
         eos = EOS("http://eos:8503")
         vehicle = {"min_soc_percentage":80, "max_soc_percentage":80, "min_soc_deadline_datetime":NOW.isoformat()}
         response = {"devices":{"electric_vehicles":{"ev1":vehicle}}}
-        with patch("custom_components.eos_energiezentrale.energy.clients.request", return_value=response) as http:
+        with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", return_value=response) as http:
             eos.set_vehicle_goal("ev1",80,NOW)
             http.assert_called_once()
-        with patch("custom_components.eos_energiezentrale.energy.clients.request", return_value=response):
+        with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", return_value=response):
             with self.assertRaises(ValueError):
                 eos.set_vehicle_goal("ev1",70,NOW)
 

@@ -9,12 +9,10 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.configuration_logging import configuration_failure
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
-from custom_components.eos_energiezentrale.energy.device_io import DeviceConfirmationError, DeviceNotReady
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.control.drivers import (
-    BATTERY_DRIVERS, INVERTER_DRIVERS, WALLBOX_DRIVERS,
-)
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.sdk.device_io import DeviceConfirmationError, DeviceNotReady
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS, INVERTER_DRIVERS, WALLBOX_DRIVERS
 
 from helpers.common import NOW
 from helpers.deye_modbus import deye
@@ -106,7 +104,7 @@ def test_battery_unconfirmed_modes_are_logged_and_success_resolves(kind,operatio
         ha.rows[driver.ids['mode']]['state']='Charge from Grid' if operation=='release' else 'Auto'
     def run():
         return driver.apply(BatteryCommand('limits'),ha.rows) if operation=='apply' else driver.release(ha.rows)
-    with patch.object(ha,'set'),patch('custom_components.eos_energiezentrale.energy.device_io.monotonic',side_effect=[0,6]):
+    with patch.object(ha,'set'),patch('custom_components.eos_energiezentrale.energy.sdk.device_io.monotonic',side_effect=[0,6]):
         with pytest.raises(DeviceConfirmationError): run()
     issue=driver.telemetry_status[0]
     assert issue['details']['parameter']=='mode' and issue['details']['stage']=='write_confirmation'
@@ -145,7 +143,7 @@ def test_wallbox_charge_pause_and_phase_failures_have_operation_context(caplog):
     params,ha=generic_wallbox();params.update(phases='number.phases',phase_switching=True)
     ha.rows['number.phases']=row(3)
     driver=WALLBOX_DRIVERS['generic'](ha,params);state=driver.read(ha.rows,NOW)
-    with patch.object(ha,'set'),patch('custom_components.eos_energiezentrale.energy.device_io.monotonic',side_effect=[0,6]):
+    with patch.object(ha,'set'),patch('custom_components.eos_energiezentrale.energy.sdk.device_io.monotonic',side_effect=[0,6]):
         with pytest.raises(DeviceConfirmationError): driver.charge(7,state)
     assert driver.telemetry_status[0]['details']['parameter']=='current'
     assert driver.telemetry_status[0]['scope'].endswith('/charge')

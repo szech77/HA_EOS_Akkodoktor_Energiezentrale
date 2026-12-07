@@ -6,7 +6,7 @@ import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
-from custom_components.eos_energiezentrale.energy.contracts import BatteryReading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading
 from custom_components.eos_energiezentrale.energy.control.settings import Configuration
 from custom_components.eos_energiezentrale.flow.validation import validate_options
 from helpers.common import NOW, instruction, temporary_project_directory

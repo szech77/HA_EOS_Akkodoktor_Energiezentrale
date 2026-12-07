@@ -22,7 +22,8 @@ still change the result; afterwards the decision is kept for the plug-in.
 from datetime import datetime
 import json
 
-from ..domain import instant
+from ..sdk.values import instant
+from ..adapters.storage import save_json
 
 GUEST = 'guest'
 DEFAULT_WINDOW_S = 300
@@ -55,9 +56,7 @@ def load_assignments(path):
 
 
 def save_assignments(path, value):
-    pending = path.with_suffix('.tmp')
-    pending.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False), encoding='utf-8')
-    pending.replace(path)
+    save_json(path, value)
 
 
 def checked_window(value):

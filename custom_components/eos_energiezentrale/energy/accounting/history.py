@@ -8,7 +8,8 @@ from bisect import bisect_right
 from datetime import datetime, time, timedelta, timezone
 
 from .ledger import Accounting, add, empty
-from ..domain import house_only, instant, number
+from ..model.domain import house_only
+from ..sdk.values import instant, number
 from .estimates import MAX_GAP_SECONDS, interpolate, repair
 from .base_prices import dynamic_price_required
 

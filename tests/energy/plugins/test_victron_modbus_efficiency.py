@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError, ModbusTCP
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError, ModbusTCP
 from custom_components.eos_energiezentrale.energy.plugins import victron_modbus
 from helpers.common import NOW
 from helpers.fronius_modbus import inverter

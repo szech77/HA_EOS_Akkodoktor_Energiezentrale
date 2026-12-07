@@ -136,7 +136,7 @@ def test_soc_report_beyond_the_age_limit_is_no_charging_basis_and_warns(control)
 
 
 def test_diagnostics_use_the_same_vehicle_soc_age_limit_as_control(control):
-    from custom_components.eos_energiezentrale.energy.measurements.sources import CAR_SOC_MAX_AGE_S
+    from custom_components.eos_energiezentrale.energy.sdk.measurements import CAR_SOC_MAX_AGE_S
     from helpers.controller import state
     for age, available in ((7200, True), (CAR_SOC_MAX_AGE_S + 1, False)):
         rows = control.states(when=NOW)

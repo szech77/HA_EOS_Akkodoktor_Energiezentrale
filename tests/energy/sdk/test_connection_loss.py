@@ -3,8 +3,8 @@ import errno
 import socket
 from urllib.error import URLError
 
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
-from custom_components.eos_energiezentrale.energy.failures import HardwareAPIError, connection_lost
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.sdk.failures import HardwareAPIError, connection_lost
 
 
 def wrapped(outer, inner):

@@ -4,9 +4,9 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
-from custom_components.eos_energiezentrale.energy.contracts import PluginContractError
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.sdk.contracts import PluginContractError
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
 from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 
 from helpers.common import NOW
@@ -200,7 +200,7 @@ def test_pv_support_uses_a_shared_deficit_instead_of_allowing_each_battery_the_w
 
 
 def test_forced_export_requires_opt_in_and_does_not_charge_any_battery():
-    from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
+    from custom_components.eos_energiezentrale.energy.sdk.contracts import UnsupportedFeature
     with site(True) as (driver,primary,_pv,battery):
         with pytest.raises(UnsupportedFeature):
             driver.apply(BatteryCommand('grid_discharge',discharge_w=2000,min_soc=20,max_soc=90),{})

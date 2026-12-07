@@ -5,7 +5,7 @@ from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
 from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting, checked_settings
-from custom_components.eos_energiezentrale.energy.clients import EOS
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 
 from helpers.accounting import sample
 from helpers.common import NOW, temporary_project_directory
@@ -286,7 +286,7 @@ class EnergyAccountingRequirements(TestCase):
                 self.ledger.report(values,NOW)
 
     def test_invalid_settings_name_the_rejected_field_without_the_submitted_value(self):
-        from custom_components.eos_energiezentrale.energy.failures import BackendError
+        from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
         for values, reason, fields in (({"charge_efficiency":0}, 'out_of_range', ['charge_efficiency']),
                                        ({"pv_price_source":"private"}, 'invalid_type', ['pv_price_source']),
                                        ({"initial_price_ct":5000}, 'out_of_range', ['initial_price_ct']),
@@ -298,7 +298,7 @@ class EnergyAccountingRequirements(TestCase):
 
     def test_eos_capacity_and_efficiency_are_read_without_writing_configuration(self):
         from unittest.mock import patch
-        with patch('custom_components.eos_energiezentrale.energy.clients.request',return_value={"devices":{"batteries":{"battery1":{"capacity_wh":11059,"charging_efficiency":.95,"discharging_efficiency":.96}}}}) as request:
+        with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',return_value={"devices":{"batteries":{"battery1":{"capacity_wh":11059,"charging_efficiency":.95,"discharging_efficiency":.96}}}}) as request:
             values=EOS('http://eos:8503').battery_accounting('battery1')
         # Without a battery profile there are no curves; the constant values stay in use.
         self.assertEqual(values,{"capacity_wh":11059,"charge_efficiency":.95,"discharge_efficiency":.96,
@@ -335,9 +335,9 @@ class EnergyAccountingRequirements(TestCase):
     def test_influx_range_is_validated_before_interpolating_query(self):
         from urllib.parse import parse_qs,urlsplit
         from unittest.mock import patch
-        from custom_components.eos_energiezentrale.energy.clients import Influx
+        from custom_components.eos_energiezentrale.energy.adapters.influx import Influx
         client=Influx('http://influx:8086','homeassistant','','')
-        with patch('custom_components.eos_energiezentrale.energy.clients.request',return_value={"results":[{}]}) as request:
+        with patch('custom_components.eos_energiezentrale.energy.adapters.influx.request',return_value={"results":[{}]}) as request:
             client.history('sensor.pv',[("W",1)],start='2026-11-01T00:00:00+00:00',end='2026-12-01T00:00:00+00:00')
             query=parse_qs(urlsplit(request.call_args.args[0]).query)['q'][0]
             self.assertIn("time >= '2026-11-01T00:00:00+00:00'",query)
@@ -376,7 +376,7 @@ class EnergyAccountingRequirements(TestCase):
     def test_eos_fixed_feed_in_tariff_is_converted_from_eur_to_cent(self):
         from unittest.mock import patch
         tariff={"feedintariff":{"provider":"FeedInTariffFixed","feedintarifffixed":{"feed_in_tariff_amt_kwh":{"windows":[{"start_time":"00:00:00.000000","duration":"1 day","value":.082}]}}}}
-        with patch('custom_components.eos_energiezentrale.energy.clients.request',return_value=tariff) as request:
+        with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',return_value=tariff) as request:
             values=EOS('http://eos:8503').feedin_accounting(NOW)
         self.assertAlmostEqual(values["constant_ct"],8.2)
         request.assert_called_once_with('http://eos:8503/v1/config')
@@ -420,7 +420,7 @@ class EnergyAccountingRequirements(TestCase):
         from unittest.mock import patch
         start=NOW.replace(minute=0,second=0,microsecond=0)
         series={"data":{start.isoformat():.000082,(start+timedelta(minutes=15)).isoformat():-.00001}}
-        with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=[{"feedintariff":{"provider":"FeedInTariffImport"}},series]):
+        with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=[{"feedintariff":{"provider":"FeedInTariffImport"}},series]):
             tariff=EOS('http://eos:8503').feedin_accounting(start)
         self.ledger.configure({"pv_price_source":"eos"});self.ledger.pv_tariff=tariff
         self.assertAlmostEqual(self.ledger.pv_price(start.isoformat()),8.2)
@@ -445,7 +445,7 @@ class TariffCostBasisRequirements(TestCase):
             "feed_in_tariff_amt_kwh":{"windows":[{"start_time":"00:00:00.000000",
                 "duration":"1 day","end_time":None,"day_of_week":None,"date":None,
                 "month":None,"locale":None,"value":.082}]}}}}
-        with patch("custom_components.eos_energiezentrale.energy.clients.request",return_value=configuration):
+        with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request",return_value=configuration):
             tariff=EOS("http://eos:8503").feedin_accounting(NOW)
         self.assertAlmostEqual(tariff["constant_ct"],8.2)
         with temporary_project_directory() as directory:

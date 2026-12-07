@@ -11,7 +11,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
-from .energy.failures import BackendError
+from .energy.sdk.failures import BackendError
 from .energy.views.localization import load_language
 
 STATIC_URL = "/eos-energiezentrale-static"

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting, checked_settings
-from custom_components.eos_energiezentrale.energy.failures import BackendError
+from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
 from custom_components.eos_energiezentrale.energy.accounting.report_values import report_values
 from custom_components.eos_energiezentrale.energy.accounting.base_prices import (
     fixed_grid_price, dynamic_price_required,

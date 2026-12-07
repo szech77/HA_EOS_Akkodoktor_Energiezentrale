@@ -7,8 +7,8 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.configuration_logging import configuration_failure
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
-from custom_components.eos_energiezentrale.energy.device_io import DeviceConfirmationError, DeviceNotReady
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.sdk.device_io import DeviceConfirmationError, DeviceNotReady
 from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
 from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 from helpers.common import NOW
@@ -158,7 +158,7 @@ def test_entity_wrong_ess_mode_and_unconfirmed_controls_are_logged(entity_driver
     assert driver.telemetry_status[0]['details']['parameter']=='ess_mode'
     case.ha.rows['select.ess']['state']='optimized_no_battery_life'
     case.ha.ignore.add('number.charge')
-    with patch('custom_components.eos_energiezentrale.energy.device_io.monotonic',side_effect=[0,6]):
+    with patch('custom_components.eos_energiezentrale.energy.sdk.device_io.monotonic',side_effect=[0,6]):
         with pytest.raises(DeviceConfirmationError): driver.apply(case.command('grid_charge',2000,0),{})
     issue=driver.telemetry_status[0]
     assert issue['details']['stage']=='write_confirmation' and issue['details']['parameter']=='charge_limit'

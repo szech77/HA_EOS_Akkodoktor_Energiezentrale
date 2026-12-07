@@ -6,12 +6,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from ..clients import ENTITY, EOS, EOS_TIMEOUT_S, Influx
-from ..domain import instant, number
+from ..sdk.states import ENTITY
+from ..adapters.eos_api import EOS, EOS_TIMEOUT_S
+from ..adapters.influx import Influx
+from ..sdk.values import instant, number
 from .drivers import BATTERY_DRIVERS, WALLBOX_DRIVERS
-from ..failures import BackendError
+from ..sdk.failures import BackendError
 from .resources import validate_resources
 from .charge_plans import validate_calendar, validate_plans
+from ..adapters.storage import save_json
 
 DAILY = {"schedule": "off", "departure": "", "departure_time": "07:30",
          "weekdays": [0, 1, 2, 3, 4], "target_soc": 80, "pv_target_soc": 80,
@@ -117,9 +120,7 @@ def changed_settings(previous, changes, interval):
 
 
 def save(path, value):
-    pending = path.with_suffix(".tmp")
-    pending.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-    pending.replace(path)
+    save_json(path, value)
 
 
 def influx_credential(options, environment=None):
@@ -138,7 +139,7 @@ def influx_credential(options, environment=None):
 
 class Configuration:
     def __init__(self, options, ha, directory):
-        from ..power_supply import validate_supply_options
+        from ..sdk.power_supply import validate_supply_options
         validate_supply_options(options)
         options={**options,'vehicle_resource':options.get('vehicle_resource','')}
         self.options = options

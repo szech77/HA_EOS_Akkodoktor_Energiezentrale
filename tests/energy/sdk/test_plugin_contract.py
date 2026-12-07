@@ -10,16 +10,17 @@ from types import MappingProxyType
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import (
+from custom_components.eos_energiezentrale.energy.sdk.contracts import (
     BatteryDriver, BatteryFeatures, PluginContractError, PluginField, PluginInfo, WallboxDriver,
-    WallboxFeatures, WallboxReading)
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.failures import PluginParameterError
-from custom_components.eos_energiezentrale.energy.plugin_parameters import parameters
+    WallboxFeatures, WallboxReading,
+)
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
+from custom_components.eos_energiezentrale.energy.sdk.failures import PluginParameterError
+from custom_components.eos_energiezentrale.energy.sdk.parameters import parameters
 from custom_components.eos_energiezentrale.energy.control.plugin_registry import (
     PluginFactory, load_plugins, validate_class,
 )
-from custom_components.eos_energiezentrale.energy.sanitiser import battery_command, wallbox_reading
+from custom_components.eos_energiezentrale.energy.sdk.sanitiser import battery_command, wallbox_reading
 from helpers.common import temporary_project_directory
 
 NOW = datetime(2026, 12, 6, 12, tzinfo=timezone.utc)

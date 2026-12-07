@@ -4,7 +4,7 @@ Both integrations expose the same victron-mqtt sensor/number/select contracts.
 Keep budgets, freshness checks and confirmed release identical for both sources.
 No dependency on HA's private integration modules or another MQTT connection.
 """
-from ..contracts import PluginInfo
+from ..sdk import PluginInfo
 from .victron_ha import VictronHA
 
 

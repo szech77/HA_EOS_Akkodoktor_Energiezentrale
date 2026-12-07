@@ -5,7 +5,8 @@ import re
 
 import holidays
 
-from ..failures import BackendError
+from ..sdk.failures import BackendError
+from ..sdk.values import instant
 
 STATES = {'', 'BW', 'BY', 'BE', 'BB', 'HB', 'HH', 'HE', 'MV', 'NI', 'NW', 'RP', 'SL', 'SN', 'ST', 'SH', 'TH'}
 
@@ -129,3 +130,24 @@ def plan_view(settings, now, zone):
                        'next_departure': date.isoformat() if date else None,
                        'selected': goal == (row['target_soc'], date) if date else False})
     return result
+
+
+def next_departure(settings, now, zone):
+    if settings.get('charge_plans') is not None:
+        goal = selected_goal(settings, now, zone)
+        return goal[1] if goal else None
+    if settings["schedule"] == "once":
+        value = instant(settings["departure"])
+        return value if value and value > now else None
+    if settings["schedule"] != "weekly":
+        return None
+    hour, minute = map(int, settings["departure_time"].split(":"))
+    local = now.astimezone(zone)
+    for offset in range(8):
+        day = local.date() + timedelta(days=offset)
+        if day.weekday() in settings["weekdays"]:
+            candidate = datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone)
+            normalized = candidate.astimezone(timezone.utc).astimezone(zone)
+            if normalized.astimezone(timezone.utc) > now.astimezone(timezone.utc):
+                return normalized
+    return None

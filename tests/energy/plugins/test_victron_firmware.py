@@ -4,8 +4,8 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.diagnostics import device_diagnostics
-from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
-from custom_components.eos_energiezentrale.energy.failures import PluginParameterError
+from custom_components.eos_energiezentrale.energy.plugins._transport.modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.sdk.failures import PluginParameterError
 from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 from helpers.victron_modbus import gx, command, target
 from helpers.common import NOW

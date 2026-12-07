@@ -4,7 +4,7 @@ from copy import deepcopy
 from threading import Event, Lock
 from unittest.mock import patch
 
-from custom_components.eos_energiezentrale.energy.clients import EOS
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 import pytest
 
 
@@ -31,7 +31,7 @@ def test_two_clients_updating_vehicles_do_not_overwrite_each_other():
                 raise TimeoutError("test did not release first request")
         return result
 
-    with patch("custom_components.eos_energiezentrale.energy.clients.request", side_effect=fake_request):
+    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", side_effect=fake_request):
         client1, client2 = EOS("http://same-eos"), EOS("http://SAME-EOS:80/")
         with ThreadPoolExecutor(max_workers=2) as workers:
             first = workers.submit(client1.set_vehicle_goal, "ev1", 70, None)
@@ -63,14 +63,14 @@ def test_two_clients_updating_vehicles_do_not_overwrite_each_other():
 
 def test_failed_update_does_not_prevent_subsequent_writes():
     client1, client2 = EOS("http://same-eos"), EOS("http://same-eos")
-    with patch("custom_components.eos_energiezentrale.energy.clients.request", side_effect=OSError("offline")):
+    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", side_effect=OSError("offline")):
         try:
             client1.set_vehicle_goal("ev1", 70, None)
         except OSError:
             pass
         else:
             raise AssertionError("expected an unavailable EOS")
-    with patch("custom_components.eos_energiezentrale.energy.clients.request", return_value={"devices": {"electric_vehicles": {
+    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", return_value={"devices": {"electric_vehicles": {
         "ev1": {"min_soc_percentage": 70, "max_soc_percentage": 70,
                 "min_soc_deadline_datetime": None, "min_soc_max_duration_h": None}}}}):
         client2.set_vehicle_goal("ev1", 70, None)
@@ -89,7 +89,7 @@ def test_a_slow_eos_instance_does_not_block_another_instance():
                 raise TimeoutError("test did not release slow EOS")
         return deepcopy(configured)
 
-    with patch("custom_components.eos_energiezentrale.energy.clients.request", side_effect=request):
+    with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request", side_effect=request):
         with ThreadPoolExecutor(max_workers=2) as workers:
             slow = workers.submit(EOS("http://slow-eos").set_vehicle_goal, "ev1", 70, None)
             try:
@@ -111,7 +111,7 @@ def test_socket_limits_and_absence_preserve_other_vehicles_and_positive_rating()
         if method=='PUT':
             configuration['devices']['electric_vehicles']=deepcopy(payload)
         return deepcopy(configuration)
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=request):
         eos=EOS('http://eos')
         eos.set_vehicle_charging_limits('ev1',2300,1380,(0.,.6,1.),True)
         ev=configuration['devices']['electric_vehicles']['ev1']
@@ -127,7 +127,7 @@ def test_socket_limits_and_absence_preserve_other_vehicles_and_positive_rating()
 
 
 def test_unconfirmed_socket_limit_is_rejected():
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',return_value={
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',return_value={
             'devices':{'electric_vehicles':{'ev1':{'max_charge_power_w':11000}}}}),pytest.raises(ValueError):
         EOS('http://eos').set_vehicle_charging_limits('ev1',2300,1380,(0.,1.),True)
 
@@ -140,7 +140,7 @@ def test_combined_storage_capacity_and_power_sync_preserves_other_resources_and_
     def request(_url,*,method='GET',payload=None):
         if method=='PUT': config['devices']['batteries']=deepcopy(payload)
         return deepcopy(config)
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',side_effect=request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',side_effect=request):
         EOS('http://eos').set_battery_limits('pool',20,90,30000,charge,discharge)
     pool=config['devices']['batteries']['pool']
     assert pool['capacity_wh']==30000
@@ -152,5 +152,5 @@ def test_combined_storage_capacity_and_power_sync_preserves_other_resources_and_
 
 def test_unconfirmed_group_capacity_is_rejected():
     configured={'devices':{'batteries':{'pool':{'capacity_wh':10000}}}}
-    with patch('custom_components.eos_energiezentrale.energy.clients.request',return_value=configured),pytest.raises(ValueError):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',return_value=configured),pytest.raises(ValueError):
         EOS('http://eos').set_battery_limits('pool',20,90,30000,8000,9000)

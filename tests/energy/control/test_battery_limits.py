@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.clients import EOS
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.energy.control.settings import Configuration, daily_settings
 from helpers.common import NOW, temporary_project_directory
@@ -74,7 +74,7 @@ class BatteryLimitsRequirements(unittest.TestCase):
     def test_invalid_pairs_never_reach_network(self):
         for minimum, maximum in ((-1,90), (20,101), (90,90), (95,90), (True,90), (20.5,90)):
             with self.subTest(minimum=minimum, maximum=maximum):
-                with patch("custom_components.eos_energiezentrale.energy.clients.request") as http:
+                with patch("custom_components.eos_energiezentrale.energy.adapters.eos_api.request") as http:
                     with self.assertRaises(ValueError):
                         EOS("http://eos").set_battery_limits("battery1", minimum, maximum)
                     http.assert_not_called()

@@ -5,10 +5,10 @@ from homeassistant.helpers import selector
 
 from ..const import DEFAULTS
 from ..energy.control.drivers import BATTERY_DRIVERS, WALLBOX_DRIVERS
-from ..energy.plugin_parameters import parameters
+from ..energy.sdk.parameters import parameters
 from .translations import _translations, flow_language
 from ..configuration_logging import configuration_failure, configuration_success
-from ..energy.failures import PluginParameterError
+from ..energy.sdk.failures import PluginParameterError
 
 
 def plugin_configuration_error(plugin, error):

@@ -10,18 +10,18 @@ from uuid import uuid4
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import (
-    BatteryReading, PluginContractError, PluginInfo, UnsupportedFeature, WallboxFeatures, WallboxReading,
+from custom_components.eos_energiezentrale.energy.sdk.contracts import (
+    BatteryReading, PluginContractError, PluginInfo, UnsupportedFeature, WallboxFeatures,
+    WallboxReading,
 )
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.control.drivers import (
-    BATTERY_DRIVERS, NRGkick, WALLBOX_DRIVERS,
-)
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS, WALLBOX_DRIVERS
+from custom_components.eos_energiezentrale.energy.plugins.nrgkick import NRGkick
 from custom_components.eos_energiezentrale.energy.control.plugin_registry import (
     describe, load_plugins, PluginFactory, validate_class,
 )
 from custom_components.eos_energiezentrale.energy.plugins.generic_wallbox import GenericWallbox
-from custom_components.eos_energiezentrale.energy.sanitiser import battery_reading, wallbox_reading
+from custom_components.eos_energiezentrale.energy.sdk.sanitiser import battery_reading, wallbox_reading
 
 from helpers.common import NOW, temporary_project_directory
 import helpers.controller as requirements
@@ -40,7 +40,7 @@ class PluginRequirements(unittest.TestCase):
         with temporary_project_directory() as directory:
             package='plugin_fixture_'+uuid4().hex
             folder=directory/package;folder.mkdir();(folder/'__init__.py').write_text('')
-            common='from custom_components.eos_energiezentrale.energy.plugins.nrgkick import NRGkick\nfrom custom_components.eos_energiezentrale.energy.contracts import PluginInfo\n'
+            common='from custom_components.eos_energiezentrale.energy.plugins.nrgkick import NRGkick\nfrom custom_components.eos_energiezentrale.energy.sdk.contracts import PluginInfo\n'
             (folder/'good.py').write_text(common+'class TestBox(NRGkick):\n info=PluginInfo("discovered","Discovered wallbox","wallbox")\nPLUGINS=(TestBox,)\n')
             (folder/'broken.py').write_text('PLUGINS=(object,)')
             sys.path.insert(0,str(directory));importlib.invalidate_caches()
@@ -122,7 +122,7 @@ class PluginRequirements(unittest.TestCase):
         ha.rows['input_boolean.ev_enable']=row('on')
         box=WALLBOX_DRIVERS['generic'](ha,params)
         reading=box.read(ha.rows,NOW)
-        with patch('custom_components.eos_energiezentrale.energy.entity_wallbox.datetime') as clock:
+        with patch('custom_components.eos_energiezentrale.energy.sdk.entity_wallbox.datetime') as clock:
             clock.now.return_value=NOW
             self.assertFalse(box.phase(1,reading))
         self.assertEqual(ha.commands,[('input_boolean.ev_enable',False)])
@@ -170,7 +170,7 @@ class CapabilityRegulation(unittest.TestCase):
 
 class BatteryFreshnessRequirements(unittest.TestCase):
     def test_individual_battery_values_require_their_own_fresh_timestamp(self):
-        from custom_components.eos_energiezentrale.energy.sanitiser import battery_reading
+        from custom_components.eos_energiezentrale.energy.sdk.sanitiser import battery_reading
         from datetime import timedelta
         value=BatteryReading(70,1000,500,NOW,NOW-timedelta(seconds=120),NOW+timedelta(seconds=1))
         result=battery_reading(value,NOW)
@@ -179,7 +179,7 @@ class BatteryFreshnessRequirements(unittest.TestCase):
         self.assertIsNone(result.discharge)
 
     def test_missing_or_naive_battery_timestamps_fail_closed_at_plugin_boundary(self):
-        from custom_components.eos_energiezentrale.energy.sanitiser import battery_reading
+        from custom_components.eos_energiezentrale.energy.sdk.sanitiser import battery_reading
         value=BatteryReading(70,1000,500,None,NOW.replace(tzinfo=None),None)
         result=battery_reading(value,NOW)
         self.assertEqual((result.soc,result.charge,result.discharge),(None,None,None))
@@ -204,7 +204,7 @@ class ScopedHardwareRequirements(unittest.TestCase):
         self.assertEqual(ha.commands,[('input_number.ev_current',6.2),('input_boolean.ev_enable',True)])
 
     def test_unbound_adapter_cannot_access_any_entity(self):
-        from custom_components.eos_energiezentrale.energy.device_io import ScopedHardwareAdapter
+        from custom_components.eos_energiezentrale.energy.sdk.device_io import ScopedHardwareAdapter
         adapter=ScopedHardwareAdapter(Mock())
         with self.assertRaises(PermissionError):
             adapter.state('sensor.anything')
@@ -217,14 +217,14 @@ class StuckSwitchHA(EntityHA):
 
 
 def test_unavailable_enable_switch_never_reports_a_successful_stop():
-    from custom_components.eos_energiezentrale.energy.device_io import DeviceConfirmationError
+    from custom_components.eos_energiezentrale.energy.sdk.device_io import DeviceConfirmationError
     params,ha=generic_wallbox()
     ha=StuckSwitchHA(ha.rows)
     box=GenericWallbox(ha,params)
     ha.rows['input_boolean.ev_enable']=row('unavailable')
     sample=box.read(ha.rows,NOW)
     assert not sample.enabled and sample.status=='unknown'
-    with patch('custom_components.eos_energiezentrale.energy.device_io.sleep'),pytest.raises(DeviceConfirmationError):
+    with patch('custom_components.eos_energiezentrale.energy.sdk.device_io.sleep'),pytest.raises(DeviceConfirmationError):
         box.pause(sample)
     assert ha.commands==[('input_boolean.ev_enable',False)]
 
@@ -258,7 +258,7 @@ def test_an_unavailable_switch_is_confirmed_briefly_to_keep_polls_short():
     ha=StuckSwitchHA(ha.rows)
     box=GenericWallbox(ha,params)
     ha.rows['input_boolean.ev_enable']=row('unavailable')
-    with patch('custom_components.eos_energiezentrale.energy.entity_wallbox.confirmed_state',
+    with patch('custom_components.eos_energiezentrale.energy.sdk.entity_wallbox.confirmed_state',
                side_effect=ValueError('unconfirmed')) as confirm,pytest.raises(ValueError):
         box.pause(box.read(ha.rows,NOW))
     assert confirm.call_args.kwargs['timeout']==1

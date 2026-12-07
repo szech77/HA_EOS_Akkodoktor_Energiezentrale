@@ -4,7 +4,8 @@ import sqlite3
 from contextlib import closing
 from datetime import timedelta
 
-from ..domain import house_only, instant, number
+from ..model.domain import house_only
+from ..sdk.values import instant, number
 
 
 def forecast_vehicle_resource(solution):

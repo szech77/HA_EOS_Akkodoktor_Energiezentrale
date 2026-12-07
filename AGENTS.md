@@ -112,7 +112,11 @@ Referenzen: [Dependabot-Konfiguration](https://docs.github.com/en/code-security/
 
 ## Architektur und Sicherheitsgrenzen
 
-- Die Regelungslogik liegt in `custom_components/eos_energiezentrale/energy`.
+- Die Regelungslogik liegt in `custom_components/eos_energiezentrale/energy`
+  (Ports & Adapters, Pakete siehe `CONTRIBUTING.md`). Plugins importieren nur
+  `energy/sdk` und `plugins/_transport`; `tests/tooling/test_architecture.py`
+  prüft die Importregeln und wird nicht abgeschwächt, sondern die Abhängigkeit
+  korrigiert.
   Der HA-Adapter führt synchrone Arbeit im Executor aus; Polling,
   Steuerbefehle, Einstellungen und Stoppen bleiben serialisiert. Kein
   blockierender HTTP-, Datei- oder SQLite-Zugriff im HA-Eventloop.

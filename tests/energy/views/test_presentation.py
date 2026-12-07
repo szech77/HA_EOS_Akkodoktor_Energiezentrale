@@ -3,7 +3,7 @@ from datetime import timedelta
 import unittest
 
 from custom_components.eos_energiezentrale.energy.views.presentation import heat_utilization, power_references
-from custom_components.eos_energiezentrale.energy.contracts import WallboxFeatures
+from custom_components.eos_energiezentrale.energy.sdk.contracts import WallboxFeatures
 from custom_components.eos_energiezentrale.flow.validation import validate_options
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from helpers.common import NOW

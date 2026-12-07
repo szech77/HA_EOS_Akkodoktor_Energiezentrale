@@ -6,7 +6,7 @@ Gilt vor jeder anderen Abwägung. Bei Zweifel: blockieren, protokollieren, nachf
 - Keine Zugangsdaten, Tokens, IPs/Hostnamen von Nutzern, Seriennummern oder privaten Messwerte in
   Code, Tests, Logs, Fixtures, Commits, PRs, Issues oder Berichten. Testdaten sind synthetisch.
 - Nutzerdaten (Logs, Diagnosen) bleiben lokal; Namen von Testern nicht in die Doku.
-- Fehlermeldungen geben strukturierte Gründe aus `energy/failures.py` zurück, nie Rohantworten
+- Fehlermeldungen geben strukturierte Gründe aus `energy/sdk/failures.py` zurück, nie Rohantworten
   oder Eingabewerte. Die Schwärzung in SARIF-Berichten (`tools/security_sarif.py`) bleibt.
 
 ## Steuerung

@@ -204,23 +204,31 @@ echte Sekunden zu warten.
 custom_components/eos_energiezentrale/
 ├── __init__.py, config_flow.py, coordinator.py, diagnostics.py, Plattformen (sensor.py …)
 ├── flow/         Hilfsmodule des Config-Flows: Formulare, Menüs, Übersetzungen, Validierung
-└── energy/       HA-freier Regelungskern
-    ├── contracts.py, domain.py, failures.py, sanitiser.py, clients.py, device_io.py,
-    │   entity_wallbox.py, power_supply.py, plugin_parameters.py, plugin_diagnostics.py
-    │                 stabile Plugin-API (Pfade bleiben für eigene Plugins gleich)
-    ├── control/      Controller, Flotte, Geräte, Plugin-Erkennung, Einstellungen
+└── energy/       HA-freier Kern (Ports & Adapters); im Wurzelordner nur Pakete
+    ├── sdk/          öffentliche Plugin-API: Verträge, Fehler, Prüfungen, HTTP, Zustände, Werte
+    ├── model/        reine Fachentscheidungen ohne Ein-/Ausgabe
+    ├── control/      Controller, Flotte, Geräte, Plugin-Registry, Einstellungen, Ladeziele
     ├── vehicles/     Zuordnung, Ladegrenzen, Leerlaufhinweise, SoC-Projektion
-    ├── measurements/ Messquellen, Schätzungen, Verbrauch, Historie
+    ├── measurements/ Messquellen, Schätzungen, Verbrauch
     ├── eos/          EOS-Preise, -Messwerte, -Status, -Inbetriebnahme, Geräteprofile
     ├── accounting/   Energiebilanz, Tarife, Ersparnis, CO2, Berichtswerte
     ├── views/        reine Anzeigedaten und Backend-Status für das Panel
-    ├── plugins/      Geräte-Plugins; private Transporte als `_`-Module (nicht als Plugin geladen)
+    ├── adapters/     EOS- und InfluxDB-Client, atomares Speichern, lokale Historie
+    ├── plugins/      Geräte-Plugins; `_transport/` enthält gemeinsame Transporte (kein Plugin)
     ├── i18n/         Panel-Sprachpakete
     └── web/          Panel (Loader, Brücke, gebautes Vue-Bundle)
 ```
 
 Home Assistant verlangt die Plattform- und Flow-Dateien im Wurzelordner der Integration;
 neue Fachlogik gehört in das passende Paket unter `energy/`, nicht in den Wurzelordner.
+`tests/tooling/test_architecture.py` prüft die Importregeln statisch:
+
+- `energy/` importiert weder `homeassistant` noch die HA-Schicht der Integration.
+- `sdk/` ist in sich geschlossen; Plugins importieren nur `energy.sdk` und `energy.plugins`
+  (z. B. `_transport`). Eigene Plugins verwenden `from ..sdk import …`.
+- `model/` hängt nur von `sdk/` ab.
+- Konkrete Plugins kennt nur `control.plugin_registry`; alle anderen nutzen die Registry.
+- `views/` liest nur und importiert weder `control/`, Plugins noch EOS-/Influx-Clients.
 
 ### Teststruktur
 
@@ -229,10 +237,10 @@ tests/
 ├── conftest.py   Netzwerkschutz und gemeinsam genutzte Fixtures
 ├── helpers/      Testdaten, Emulatoren und Vertrags-Mixins; enthält selbst keine Tests
 ├── fixtures/     statische Testdaten
-├── energy/       Regelungskern, nach Fachbereich: control, vehicles, measurements,
-│                 eos, accounting, views, plugins; Plugin-API-Tests direkt darunter
+├── energy/       Regelungskern, gespiegelt zum Quellbaum: sdk, model, control, vehicles,
+│                 measurements, eos, accounting, views, adapters, plugins
 ├── integration/  Home-Assistant-Schnittstellen (Config-Flow, Entitäten, Frontend)
-├── tooling/      Release-, Sicherheits- und Repository-Werkzeuge aus tools/
+├── tooling/      Release-, Sicherheits- und Repository-Werkzeuge, Architekturregeln
 └── js/           node --test für Panel-Brücke und Loader (backend.cjs ruft das Backend)
 ```
 

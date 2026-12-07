@@ -21,7 +21,7 @@ fitted into the total; short telemetry delays after a switch are estimated:
 """
 from datetime import timedelta
 
-from ..domain import number
+from ..sdk.values import number
 
 TOLERANCE_W = 300
 TOLERANCE_RATIO = .1
@@ -217,7 +217,7 @@ def apply_balance(live, balance, car_enabled=True, heat_enabled=True):
     consumer had to be estimated. Accounting uses the complete balance with
     its marked estimates (``live['balance']``).
     """
-    from ..domain import house_only
+    from ..model.domain import house_only
     live['balance'] = balance
     measured = number(live.get('house_total'))
     live['house_total_measured'] = measured

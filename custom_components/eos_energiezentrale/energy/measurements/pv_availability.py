@@ -1,7 +1,7 @@
 """PV warning delays and labelled overnight display, never control inputs."""
 from datetime import timedelta
 
-from ..clients import PV_IDLE_MAX_AGE_S, reading, report_time
+from ..sdk.states import PV_IDLE_MAX_AGE_S, reading, report_time
 
 
 class PVAvailability:

@@ -17,8 +17,7 @@ from ocpp.exceptions import OCPPError as ProtocolError
 from ocpp.v16 import ChargePoint, call, call_result
 from ocpp.v16.enums import Action
 
-from ..domain import instant, number
-from ..failures import HardwareAPIError
+from ...sdk import HardwareAPIError, instant, number
 
 
 _LOGGER = logging.getLogger(__name__)

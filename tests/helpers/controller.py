@@ -10,10 +10,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import Measurement, WallboxReading
+from custom_components.eos_energiezentrale.energy.sdk.contracts import Measurement, WallboxReading
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
-from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.control.drivers import BatteryReading, Fronius
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryCommand
+from custom_components.eos_energiezentrale.energy.sdk import BatteryReading
+from custom_components.eos_energiezentrale.energy.plugins.fronius import Fronius
 from custom_components.eos_energiezentrale.energy.control.fleet import create_controller, reserved_grid
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from custom_components.eos_energiezentrale.energy.views.status import view_state

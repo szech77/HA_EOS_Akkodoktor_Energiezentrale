@@ -1,4 +1,4 @@
-from ..contracts import WallboxDriver, WallboxFeatures, WallboxReading, PluginInfo
+from ..sdk import PluginInfo, WallboxDriver, WallboxFeatures, WallboxReading
 
 class NoWallbox(WallboxDriver):
     info = PluginInfo("none","No vehicle","wallbox")

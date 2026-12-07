@@ -19,7 +19,8 @@
 - Sicherheitsgrenzen: dass etwas *nicht* gesendet/geloggt/gespeichert wird.
 
 ## Struktur
-- `tests/energy/<bereich>/`, `tests/integration/`, `tests/tooling/`, `tests/js/`.
+- `tests/energy/<paket>/` spiegelt `energy/<paket>/` (sdk, model, control, …, adapters, plugins);
+  `tests/integration/`, `tests/tooling/` (inkl. Architekturregeln), `tests/js/`.
 - Hilfen nur aus `tests/helpers/`; nie aus einer Testdatei importieren (ein importierter
   `TestCase` läuft sonst doppelt). Basisklassen ohne Tests (`ControllerCase`, `FleetCase`),
   gemeinsame Verträge als Mixin ohne `TestCase` (`VictronContract`).

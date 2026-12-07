@@ -3,13 +3,11 @@ import json
 from pathlib import Path
 import pytest
 
-from custom_components.eos_energiezentrale.energy.control.drivers import (
-    BATTERY_DRIVERS, INVERTER_DRIVERS, WALLBOX_DRIVERS,
-)
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS, INVERTER_DRIVERS, WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.flow.plugin_forms import (
     plugin_object, configured, plugin_configuration_error,
 )
-from custom_components.eos_energiezentrale.energy.failures import PluginParameterError
+from custom_components.eos_energiezentrale.energy.sdk.failures import PluginParameterError
 
 from helpers.common import ROOT
 

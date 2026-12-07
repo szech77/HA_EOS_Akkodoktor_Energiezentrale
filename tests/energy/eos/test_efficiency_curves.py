@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
-from custom_components.eos_energiezentrale.energy.clients import EOS
+from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 from custom_components.eos_energiezentrale.energy.eos.efficiency_curves import (
     checked_curve, CurveError, efficiency, lookup, summary,
 )
@@ -99,7 +99,7 @@ class FakeEOS:
 
 
 def accounting_values(fake):
-    with patch('custom_components.eos_energiezentrale.energy.clients.request', side_effect=fake.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request', side_effect=fake.request):
         return EOS('http://eos:8503').battery_accounting('battery1')
 
 
@@ -144,7 +144,7 @@ def ledger():
 
 
 def refresh(ledger, fake):
-    with patch('custom_components.eos_energiezentrale.energy.clients.request', side_effect=fake.request):
+    with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request', side_effect=fake.request):
         ledger.last_eos_attempt = None
         ledger.refresh_eos(EOS('http://eos:8503'), 'battery1', NOW)
 

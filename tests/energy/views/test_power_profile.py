@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.measurements.history import History
+from custom_components.eos_energiezentrale.energy.adapters.history import History
 from custom_components.eos_energiezentrale.energy.views.power_profile import day_bounds, power_profile
 
 ZONE = 'Europe/Berlin'

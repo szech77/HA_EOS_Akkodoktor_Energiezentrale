@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.contracts import BatteryFeatures
+from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryFeatures
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings, load_control_scope
 from helpers.common import NOW
 import helpers.controller as requirements

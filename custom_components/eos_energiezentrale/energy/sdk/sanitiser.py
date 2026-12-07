@@ -4,7 +4,7 @@ from datetime import datetime
 from math import isfinite
 
 from .contracts import BatteryReading, WallboxReading, PluginContractError
-from .domain import BatteryCommand
+from .contracts import BatteryCommand
 
 
 def bounded(value, low, high):
