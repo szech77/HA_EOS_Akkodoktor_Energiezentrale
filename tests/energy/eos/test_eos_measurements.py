@@ -8,9 +8,10 @@ import pytest
 
 from custom_components.eos_energiezentrale.energy.clients import EOS
 from custom_components.eos_energiezentrale.energy.contracts import BatteryReading
-from custom_components.eos_energiezentrale.energy.eos_measurements import (
-    KEYS_INTERVAL_S, SYNC_INTERVAL_S, MeasurementSync, Sample, device_samples)
-from custom_components.eos_energiezentrale.energy.status import EOS_ISSUE_GRACE_S, view_state
+from custom_components.eos_energiezentrale.energy.eos.measurements import (
+    KEYS_INTERVAL_S, SYNC_INTERVAL_S, MeasurementSync, Sample, device_samples,
+)
+from custom_components.eos_energiezentrale.energy.views.status import EOS_ISSUE_GRACE_S, view_state
 from helpers.common import NOW
 from helpers.http import FixtureHandler, transport
 import helpers.controller as requirements

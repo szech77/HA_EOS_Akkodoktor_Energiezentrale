@@ -11,9 +11,9 @@ from homeassistant.helpers import config_validation as cv
 from .adapter import HomeAssistantAdapter
 from .const import DEFAULTS, DOMAIN
 from .coordinator import EnergyCoordinator
-from .energy.fleet import create_controller
+from .energy.control.fleet import create_controller
 from .frontend import async_register_frontend, async_remove_panel
-from .validation import validate_options
+from .flow.validation import validate_options
 from .configuration_logging import configuration_failure, configuration_success
 
 _LOGGER = logging.getLogger(__name__)

@@ -2,7 +2,7 @@
 import logging
 
 from .const import DOMAIN
-from .energy.status import IssueLog, failure_details
+from .energy.views.status import IssueLog, failure_details
 
 _LOGGER = logging.getLogger(__name__)
 

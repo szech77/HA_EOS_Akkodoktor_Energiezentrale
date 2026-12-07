@@ -6,9 +6,11 @@ import pytest
 
 from custom_components.eos_energiezentrale.energy.clients import reading
 from custom_components.eos_energiezentrale.energy.contracts import Measurement
-from custom_components.eos_energiezentrale.energy.measurement_sources import checked_measurements, resolve_sources
+from custom_components.eos_energiezentrale.energy.measurements.sources import (
+    checked_measurements, resolve_sources,
+)
 from custom_components.eos_energiezentrale.energy.plugin_diagnostics import entity_reading
-from custom_components.eos_energiezentrale.energy.status import view_state
+from custom_components.eos_energiezentrale.energy.views.status import view_state
 from helpers.common import NOW
 import helpers.controller as requirements
 from helpers.controller import state
@@ -83,7 +85,7 @@ def test_missing_pv_after_small_value_keeps_labelled_display_without_becoming_co
 
 
 def test_pv_failure_after_production_gets_five_minutes_warning_delay_without_sliding():
-    from custom_components.eos_energiezentrale.energy.pv_availability import PVAvailability
+    from custom_components.eos_energiezentrale.energy.measurements.pv_availability import PVAvailability
     tracker=PVAvailability()
     tracker.observe({'sensor.pv':state(3000)},'sensor.pv',NOW)
     for seconds in (60,120,359,360):
@@ -98,7 +100,7 @@ def test_pv_failure_after_production_gets_five_minutes_warning_delay_without_sli
 
 
 def test_fronius_modbus_missing_mppt_value_stays_invalid_but_recent_night_value_delays_warning():
-    from custom_components.eos_energiezentrale.energy.pv_availability import PVAvailability
+    from custom_components.eos_energiezentrale.energy.measurements.pv_availability import PVAvailability
     from helpers.fronius_modbus import inverter
     tracker=PVAvailability()
     with inverter() as (driver,server):
@@ -118,7 +120,7 @@ def test_fronius_modbus_missing_mppt_value_stays_invalid_but_recent_night_value_
 
 
 def test_pv_warning_delay_does_not_hide_bad_units_or_reuse_zero_after_real_production():
-    from custom_components.eos_energiezentrale.energy.pv_availability import PVAvailability
+    from custom_components.eos_energiezentrale.energy.measurements.pv_availability import PVAvailability
     tracker=PVAvailability()
     tracker.observe({'sensor.pv':state(2)},'sensor.pv',NOW)
     invalid={'unavailable':['solar'],'sources':{'solar':{'source':{'name':'PV'},
@@ -131,7 +133,7 @@ def test_pv_warning_delay_does_not_hide_bad_units_or_reuse_zero_after_real_produ
 
 
 def test_expired_small_pv_value_does_not_get_another_five_minute_extension():
-    from custom_components.eos_energiezentrale.energy.pv_availability import PVAvailability
+    from custom_components.eos_energiezentrale.energy.measurements.pv_availability import PVAvailability
     tracker=PVAvailability()
     rows={'sensor.pv':state(2)}
     tracker.observe(rows,'sensor.pv',NOW)

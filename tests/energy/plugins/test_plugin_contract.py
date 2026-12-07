@@ -16,8 +16,9 @@ from custom_components.eos_energiezentrale.energy.contracts import (
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
 from custom_components.eos_energiezentrale.energy.failures import PluginParameterError
 from custom_components.eos_energiezentrale.energy.plugin_parameters import parameters
-from custom_components.eos_energiezentrale.energy.plugin_registry import (
-    PluginFactory, load_plugins, validate_class)
+from custom_components.eos_energiezentrale.energy.control.plugin_registry import (
+    PluginFactory, load_plugins, validate_class,
+)
 from custom_components.eos_energiezentrale.energy.sanitiser import battery_command, wallbox_reading
 from helpers.common import temporary_project_directory
 

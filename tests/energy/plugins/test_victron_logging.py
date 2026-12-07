@@ -7,10 +7,10 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.configuration_logging import configuration_failure
-from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
 from custom_components.eos_energiezentrale.energy.device_io import DeviceConfirmationError, DeviceNotReady
-from custom_components.eos_energiezentrale.energy.devices import DeviceSite
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 from helpers.common import NOW
 from helpers.victron_modbus import gx, command
 import helpers.victron as shared

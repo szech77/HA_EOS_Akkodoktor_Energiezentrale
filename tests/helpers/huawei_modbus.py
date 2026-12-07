@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 from unittest.mock import patch
 
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 from custom_components.eos_energiezentrale.energy.plugins import huawei_modbus
 
 from helpers.fronius_modbus import inverter

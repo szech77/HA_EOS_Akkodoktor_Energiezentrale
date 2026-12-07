@@ -65,7 +65,7 @@ class InverterDriver(ABC):
     ids: Mapping[str, str]
 
     def read(self, states: dict, now: datetime) -> InverterReading:
-        from .measurement_sources import checked_measurements
+        from .measurements.sources import checked_measurements
         from .plugin_diagnostics import checked_plugin_read
         def collect():
             value = self._read(states, now)
@@ -150,7 +150,7 @@ class BatteryDriver(ABC):
 
     def read(self, states: dict, now: datetime) -> BatteryReading:
         from .sanitiser import battery_reading
-        from .measurement_sources import checked_measurements
+        from .measurements.sources import checked_measurements
         from .plugin_diagnostics import checked_plugin_read
         def collect():
             raw = self._read(states,now)
@@ -190,7 +190,7 @@ class WallboxDriver(ABC):
 
     def read(self, states: dict, now: datetime) -> WallboxReading:
         from .sanitiser import wallbox_reading
-        from .measurement_sources import checked_measurements
+        from .measurements.sources import checked_measurements
         from .plugin_diagnostics import checked_plugin_read
         def collect():
             raw = self._read(states,now)

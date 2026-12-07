@@ -4,12 +4,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.charge_plans import selected_late, validate_plans
+from custom_components.eos_energiezentrale.energy.control.charge_plans import selected_late, validate_plans
 from custom_components.eos_energiezentrale.energy.domain import instant
 from custom_components.eos_energiezentrale.energy.failures import BackendError
-from custom_components.eos_energiezentrale.energy.late_charging import (BUFFER_S, MARGIN, LateCharging, charge_power,
-                                                                        latest_start)
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.control.late_charging import (
+    BUFFER_S, MARGIN, LateCharging, charge_power, latest_start,
+)
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from helpers.common import NOW
 import helpers.controller as requirements
 

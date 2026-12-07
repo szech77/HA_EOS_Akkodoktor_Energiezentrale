@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy import savings
-from custom_components.eos_energiezentrale.energy.accounting import Accounting
+from custom_components.eos_energiezentrale.energy.accounting.ledger import savings
+from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 from helpers.accounting import sample
 from helpers.common import NOW, temporary_project_directory
 

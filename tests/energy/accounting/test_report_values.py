@@ -3,8 +3,8 @@ from copy import deepcopy
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.accounting import empty
-from custom_components.eos_energiezentrale.energy.report_values import report_values
+from custom_components.eos_energiezentrale.energy.accounting.ledger import empty
+from custom_components.eos_energiezentrale.energy.accounting.report_values import report_values
 
 
 def amount(kwh, cost, unknown=0, source='grid', estimated=0):
@@ -73,8 +73,8 @@ def test_combined_report_keeps_unpriced_consumption_unknown_and_empty_periods_em
 
 
 def test_balance_combines_consumers_feed_in_storage_and_base_price_without_double_counting():
-    from custom_components.eos_energiezentrale.energy.accounting import empty
-    from custom_components.eos_energiezentrale.energy.report_values import report_values
+    from custom_components.eos_energiezentrale.energy.accounting.ledger import empty
+    from custom_components.eos_energiezentrale.energy.accounting.report_values import report_values
 
     def amount(**sources):
         result = empty()

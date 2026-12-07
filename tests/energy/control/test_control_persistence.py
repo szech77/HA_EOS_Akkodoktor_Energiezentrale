@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.controller import Controller
-from custom_components.eos_energiezentrale.energy.settings import Configuration
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration
 from helpers.common import temporary_project_directory
 
 
@@ -40,7 +40,7 @@ class ControlPersistenceRequirements(unittest.TestCase):
         with temporary_project_directory() as directory:
             config = Configuration(dict(DEFAULTS),Mock(),directory)
             app = Controller(Mock(),config)
-            with patch('custom_components.eos_energiezentrale.energy.settings.save',side_effect=OSError('disk full')):
+            with patch('custom_components.eos_energiezentrale.energy.control.settings.save',side_effect=OSError('disk full')):
                 with self.assertRaises(OSError):
                     app.set_armed(True)
             self.assertFalse(app.armed)
@@ -53,7 +53,7 @@ class ControlPersistenceRequirements(unittest.TestCase):
             app = Controller(Mock(),config)
             app.set_armed(True)
             app.owned = True
-            with (patch('custom_components.eos_energiezentrale.energy.settings.save',side_effect=OSError('disk full')),
+            with (patch('custom_components.eos_energiezentrale.energy.control.settings.save',side_effect=OSError('disk full')),
                   patch.object(app,'release') as release):
                 with self.assertRaises(OSError):
                     app.set_armed(False)

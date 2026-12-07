@@ -7,9 +7,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.accounting import Accounting
+from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 from custom_components.eos_energiezentrale.energy.clients import EOS
-from custom_components.eos_energiezentrale.energy.efficiency_curves import (
+from custom_components.eos_energiezentrale.energy.eos.efficiency_curves import (
     checked_curve, CurveError, efficiency, lookup, summary,
 )
 
@@ -158,7 +158,7 @@ def charge(ledger, watts):
 
 
 def test_charging_at_low_power_stores_less_energy_than_at_medium_power(ledger, caplog):
-    caplog.set_level(logging.INFO, 'custom_components.eos_energiezentrale.energy.accounting')
+    caplog.set_level(logging.INFO, 'custom_components.eos_energiezentrale.energy.accounting.ledger')
     refresh(ledger, FakeEOS())
     assert ledger.effective()['curves']['inverter'] is not None
     assert charge(ledger, 500) == pytest.approx(0.92 * 0.975)
@@ -183,7 +183,7 @@ def test_discharging_withdraws_more_stored_energy_at_low_power(ledger):
 
 
 def test_incomplete_curves_are_logged_once_and_shown_with_their_reason(ledger, caplog):
-    caplog.set_level(logging.INFO, 'custom_components.eos_energiezentrale.energy.accounting')
+    caplog.set_level(logging.INFO, 'custom_components.eos_energiezentrale.energy.accounting.ledger')
     refresh(ledger, FakeEOS(inverters={}))
     assert ledger.effective()['curves']['inverter'] is None
     assert charge(ledger, 500) == pytest.approx(0.975)

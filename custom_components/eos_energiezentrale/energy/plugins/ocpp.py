@@ -68,7 +68,7 @@ class OCPPWallbox(WallboxDriver):
 
     def _ensure_server(self):
         # Constructors/configuration validation must not bind ports or load schemas.
-        from .._ocpp_server import Server, OCPPError
+        from ._ocpp_server import Server, OCPPError
         if self.server is None:
             self.server = Server(self.settings)
         password = self.settings['password'] or os.environ.get(self.settings['password_env'] or '', '')
@@ -120,7 +120,7 @@ class OCPPWallbox(WallboxDriver):
     @plugin_operation('charge')
     def _charge(self, amps, state):
         from ocpp.v16 import call
-        from .._ocpp_server import OCPPError
+        from ._ocpp_server import OCPPError
         server = self._ensure_server()
         with server.changed:
             idle = (server.transaction is None and server.status != 'Preparing' and server.limit == amps
@@ -167,7 +167,7 @@ class OCPPWallbox(WallboxDriver):
     @plugin_operation('keepalive')
     def _hold(self, amps, state):
         # Only renew while the reading is valid; stale data must not extend a limit.
-        from .._ocpp_server import utc_now
+        from ._ocpp_server import utc_now
         if (not self.server or not state.enabled or state.watts is None or state.sample is None
                 or not 0 <= (utc_now()-state.sample).total_seconds() < 120
                 or state.status not in ('connected','charging')):

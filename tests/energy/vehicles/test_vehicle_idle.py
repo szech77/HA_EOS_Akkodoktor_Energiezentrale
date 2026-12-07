@@ -5,10 +5,10 @@ import logging
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.controller import PLAN_HOLD_S
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
-from custom_components.eos_energiezentrale.energy.status import view_state
-from custom_components.eos_energiezentrale.energy.vehicle_idle import VEHICLE_IDLE_S
+from custom_components.eos_energiezentrale.energy.control.controller import PLAN_HOLD_S
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.views.status import view_state
+from custom_components.eos_energiezentrale.energy.vehicles.idle import VEHICLE_IDLE_S
 from helpers.common import NOW
 import helpers.controller as requirements
 
@@ -86,7 +86,7 @@ def test_no_notice_when_control_is_released(case):
 
 
 def test_the_notice_is_logged_once_with_its_cause_through_the_issue_log(case, caplog):
-    from custom_components.eos_energiezentrale.energy.status import IssueLog
+    from custom_components.eos_energiezentrale.energy.views.status import IssueLog
     released = fast_charging(case)
     case.box.idle_reason.return_value = 'access_control'
     log = IssueLog(logging.getLogger('test.vehicle_idle'))
@@ -114,7 +114,7 @@ def plan_charging(case):
 
 
 def test_a_running_plan_based_charge_is_not_paused_while_eos_replans(case, caplog):
-    caplog.set_level(logging.INFO, 'custom_components.eos_energiezentrale.energy.controller')
+    caplog.set_level(logging.INFO, 'custom_components.eos_energiezentrale.energy.control.controller')
     charging = plan_charging(case)
     case.box.pause.reset_mock()
     # A changed goal needs a new EOS plan; the old generation is no longer accepted.

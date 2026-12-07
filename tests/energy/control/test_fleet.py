@@ -8,10 +8,10 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import Measurement
-from custom_components.eos_energiezentrale.energy.fleet import (
+from custom_components.eos_energiezentrale.energy.control.fleet import (
     create_controller, reserved_grid, vehicle_options,
 )
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 
 from helpers.common import DEFAULTS, instruction, NOW, temporary_project_directory
 from helpers.controller import definitions, FleetCase, LocalHA
@@ -182,7 +182,7 @@ class FleetRequirements(FleetCase):
         self.assertEqual([row['charge_plan_view'][0]['id'] for row in payload],['work','trip'])
 
     def test_shared_pv_gap_defers_warning_and_keeps_only_display_value(self):
-        from custom_components.eos_energiezentrale.energy.status import view_state
+        from custom_components.eos_energiezentrale.energy.views.status import view_state
         app,ha,opts,_=self.setup_fleet()
         ha.rows[opts['pv_entity']]['state']='2'
         app.tick(NOW,0)

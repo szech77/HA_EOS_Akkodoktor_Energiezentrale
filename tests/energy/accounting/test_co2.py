@@ -3,11 +3,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy import co2
-from custom_components.eos_energiezentrale.energy.accounting import Accounting
+from custom_components.eos_energiezentrale.energy.accounting.ledger import co2
+from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 from custom_components.eos_energiezentrale.energy.clients import reading
 from custom_components.eos_energiezentrale.energy.failures import BackendError
-from custom_components.eos_energiezentrale.energy.overview_layout import tile_values
+from custom_components.eos_energiezentrale.energy.views.overview_layout import tile_values
 
 HOUR = 1_765_000_800  # a full hour (epoch seconds)
 

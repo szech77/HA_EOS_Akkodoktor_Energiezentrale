@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.charge_view import charge_plan
+from custom_components.eos_energiezentrale.energy.views.charge import charge_plan
 
 NOW = datetime(2026, 11, 18, 14, 0, tzinfo=timezone.utc)
 LIMITS = {'capacity_wh': 50000, 'efficiency': 1, 'maximum_w': 11000, 'max_current_a': 16, 'phases': None}

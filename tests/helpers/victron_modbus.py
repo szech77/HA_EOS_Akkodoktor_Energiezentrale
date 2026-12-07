@@ -3,7 +3,7 @@ from contextlib import contextmanager
 import struct
 
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 
 from helpers.fronius_modbus import inverter
 

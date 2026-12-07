@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.accounting import Accounting, empty
-from custom_components.eos_energiezentrale.energy.source_estimates import estimate_sources
+from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting, empty
+from custom_components.eos_energiezentrale.energy.measurements.estimates import estimate_sources
 
 START = datetime(2026, 11, 18, tzinfo=timezone.utc)
 

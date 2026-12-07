@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
 from .energy.failures import BackendError
-from .energy.localization import load_language
+from .energy.views.localization import load_language
 
 STATIC_URL = "/eos-energiezentrale-static"
 PANEL_URL = "eos-energiezentrale"

@@ -3,7 +3,9 @@ from dataclasses import replace
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.controller import VEHICLE_POWER_GAP_S, WALLBOX_READ_HOLD_S
+from custom_components.eos_energiezentrale.energy.control.controller import (
+    VEHICLE_POWER_GAP_S, WALLBOX_READ_HOLD_S,
+)
 
 from helpers.controller import case, plan_charging, tick
 

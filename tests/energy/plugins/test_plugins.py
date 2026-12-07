@@ -14,8 +14,10 @@ from custom_components.eos_energiezentrale.energy.contracts import (
     BatteryReading, PluginContractError, PluginInfo, UnsupportedFeature, WallboxFeatures, WallboxReading,
 )
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS, NRGkick, WALLBOX_DRIVERS
-from custom_components.eos_energiezentrale.energy.plugin_registry import (
+from custom_components.eos_energiezentrale.energy.control.drivers import (
+    BATTERY_DRIVERS, NRGkick, WALLBOX_DRIVERS,
+)
+from custom_components.eos_energiezentrale.energy.control.plugin_registry import (
     describe, load_plugins, PluginFactory, validate_class,
 )
 from custom_components.eos_energiezentrale.energy.plugins.generic_wallbox import GenericWallbox
@@ -70,7 +72,7 @@ class PluginRequirements(unittest.TestCase):
         first=ModuleType('first');first.PLUGINS=(NRGkick,)
         second=ModuleType('second');second.PLUGINS=(NRGkick,)
         package=SimpleNamespace(__path__=[])
-        with patch('custom_components.eos_energiezentrale.energy.plugin_registry.import_module',side_effect=[package,first,second]),patch('custom_components.eos_energiezentrale.energy.plugin_registry.pkgutil.iter_modules',return_value=[SimpleNamespace(name='first',ispkg=False),SimpleNamespace(name='second',ispkg=False)]):
+        with patch('custom_components.eos_energiezentrale.energy.control.plugin_registry.import_module',side_effect=[package,first,second]),patch('custom_components.eos_energiezentrale.energy.control.plugin_registry.pkgutil.iter_modules',return_value=[SimpleNamespace(name='first',ispkg=False),SimpleNamespace(name='second',ispkg=False)]):
             _,boxes,errors=load_plugins('fixture')
         self.assertIs(boxes['nrgkick'].plugin_class,NRGkick)
         self.assertIn('second',errors)

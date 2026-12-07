@@ -9,10 +9,12 @@ import pytest
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from custom_components.eos_energiezentrale.energy import clients
 from custom_components.eos_energiezentrale.energy.clients import EOS, EOS_TIMEOUT_S, Influx, backend_timeout
-from custom_components.eos_energiezentrale.energy.controller import Controller
-from custom_components.eos_energiezentrale.energy.settings import Configuration
-from custom_components.eos_energiezentrale.energy.status import EOS_ISSUE_GRACE_S, TransientGrace, failure_details
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration
+from custom_components.eos_energiezentrale.energy.views.status import (
+    EOS_ISSUE_GRACE_S, TransientGrace, failure_details,
+)
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 from helpers.common import NOW, temporary_project_directory
 
 

@@ -1,5 +1,5 @@
 """External scanner contracts: preserve actionable locations, redact secret values."""
-from contextlib import redirect_stdout
+from contextlib import chdir, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -33,7 +33,8 @@ class SecurityReportingRequirements(TestCase):
         self.assertNotIn("sensitive-", json.dumps(output))
 
     def test_direct_requirements_and_transitive_dependencies_remain_actionable(self):
-        with temporary_project_directory() as root:
+        # The scan runs from the repository root; report locations are relative to it.
+        with temporary_project_directory() as root, chdir(root):
             requirements = root / "requirements.txt"
             requirements.write_text("# dependency\nExample_Pkg[sarif]==1.0\n", encoding="utf-8")
             vulnerabilities = [{"id": "GHSA-example", "fix_versions": ["2.0"]}]
@@ -98,7 +99,7 @@ class SecurityReportingRequirements(TestCase):
                          "config%20dir/file.yaml")
 
     def test_dependency_versions_with_epoch_and_local_build_tags_are_preserved(self):
-        with temporary_project_directory() as root:
+        with temporary_project_directory() as root, chdir(root):
             requirements = root / "requirements.txt"
             requirements.write_text("example==1!2.0+local\n", encoding="utf-8")
             output = pip_audit({"dependencies": [{"name": "example", "version": "1!2.0+local",

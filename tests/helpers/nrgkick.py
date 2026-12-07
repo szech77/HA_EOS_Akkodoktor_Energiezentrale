@@ -5,7 +5,7 @@ import json
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
-from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 
 
 class API(ThreadingHTTPServer):

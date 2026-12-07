@@ -13,9 +13,11 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from weakref import WeakValueDictionary
 
 from .domain import instant, number
-from ._eos_battery import accounting_values,confirmed,limits_patch,matches,profiled,updated_collection
+from .eos.battery_profile import (
+    accounting_values, confirmed, limits_patch, matches, profiled, updated_collection,
+)
 from .failures import BackendError
-from .efficiency_curves import CurveError, battery_curves, inverter_curves
+from .eos.efficiency_curves import CurveError, battery_curves, inverter_curves
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -250,7 +252,7 @@ class EOS:
 
     def electricity_prices(self, now):
         """Raw prediction slots, with EOS fees applied; independent of optimization readiness."""
-        from .eos_prices import price_intervals
+        from .eos.prices import price_intervals
         query = urlencode({'key': 'elecprice_marketprice_wh', 'processing': 'raw', 'dropna': 'false',
                            'start_datetime': (now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)).isoformat(),
                            'end_datetime': (now + timedelta(hours=3)).isoformat()})

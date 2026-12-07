@@ -7,8 +7,8 @@ from unittest.mock import Mock, patch
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from custom_components.eos_energiezentrale.energy.clients import EOS
-from custom_components.eos_energiezentrale.energy.controller import Controller
-from custom_components.eos_energiezentrale.energy.settings import Configuration, daily_settings
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration, daily_settings
 from helpers.common import NOW, temporary_project_directory
 from helpers.http import FixtureHandler, transport
 

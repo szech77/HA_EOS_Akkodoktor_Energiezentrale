@@ -10,7 +10,7 @@ import ipaddress
 from math import floor
 from time import monotonic
 
-from .._modbus_tcp import ModbusTCP, ModbusError, checked_host
+from ._modbus_tcp import ModbusTCP, ModbusError, checked_host
 from ..contracts import (BatteryDriver, BatteryFeatures, BatteryReading, InverterDriver,
                          InverterReading, PluginInfo, PluginField, Measurement)
 from ..plugin_parameters import parameters

@@ -13,7 +13,7 @@ import struct
 import time
 from time import monotonic
 
-from .._modbus_tcp import ModbusTCP,ModbusError,checked_host
+from ._modbus_tcp import ModbusTCP, ModbusError, checked_host
 from ..contracts import BatteryDriver,BatteryFeatures,BatteryReading,Measurement,PluginField,PluginInfo
 from ..plugin_parameters import parameters
 from ..plugin_diagnostics import plugin_operation

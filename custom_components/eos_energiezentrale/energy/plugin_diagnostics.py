@@ -2,7 +2,10 @@
 from datetime import datetime, timezone
 from functools import wraps
 from .contracts import BatteryReading, WallboxReading, PluginInfo
-from .status import DEVICE_FAILURE_GAP_S, DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details, transient_failure
+from .views.status import (
+    DEVICE_FAILURE_GAP_S, DEVICE_READ_GRACE_S, IssueLog, TransientGrace, failure_details,
+    transient_failure,
+)
 from .clients import reading, report_time, measurement_max_age
 from .domain import number
 from .failures import brief_device_failure
@@ -148,7 +151,7 @@ def checked_plugin_read(plugin, now, collect):
         else:
             item = raw.measurements.get(key)
             value, stamp = getattr(item, 'value', None), getattr(item, 'sample', None)
-            from .measurement_sources import SOURCES
+            from .measurements.sources import SOURCES
             age = SOURCES[key][3] if key in SOURCES else 120
         age = measurement_max_age(key, value, age)
         reason = ('not_reported' if value is None else

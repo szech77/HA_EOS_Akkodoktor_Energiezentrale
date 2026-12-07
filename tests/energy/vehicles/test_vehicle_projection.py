@@ -4,7 +4,9 @@ from datetime import timedelta
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.vehicle_projection import average_power, projected_vehicle_soc
+from custom_components.eos_energiezentrale.energy.vehicles.projection import (
+    average_power, projected_vehicle_soc,
+)
 from helpers.common import NOW
 
 SETTINGS = dict(capacity_wh=10000, charging_efficiency=1, pv=True, fast=False, pv_target_soc=80, reserve_w=0)

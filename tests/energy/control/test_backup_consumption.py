@@ -7,8 +7,8 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import BatteryReading, Measurement, PowerSupplyReading
-from custom_components.eos_energiezentrale.energy.measurement_sources import resolve_sources
-from custom_components.eos_energiezentrale.energy.status import view_state
+from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
+from custom_components.eos_energiezentrale.energy.views.status import view_state
 from helpers.common import NOW
 from helpers.plugins import provider
 from helpers.controller import state
@@ -17,7 +17,7 @@ from helpers.controller import state
 @pytest.fixture(autouse=True)
 def frozen_wall_clock():
     # The Solar API timestamp is checked against the real request completion.
-    with patch('custom_components.eos_energiezentrale.energy._fronius_backup.wall_clock', return_value=NOW):
+    with patch('custom_components.eos_energiezentrale.energy.plugins._fronius_backup.wall_clock', return_value=NOW):
         yield
 
 
@@ -91,7 +91,7 @@ def test_multiple_fronius_inverters_provide_combined_ac_when_grid_meter_is_down(
     from helpers.fronius_site import site
     from helpers.power_supply import api
     with site() as (driver, primary, _, _), patch(
-        'custom_components.eos_energiezentrale.energy._fronius_backup.request', return_value=api(True)):
+        'custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=api(True)):
         primary.meters.clear()
         sample = driver.read({}, NOW)
         assert sample.measurements['inverter_ac'].value == 1700
@@ -100,13 +100,13 @@ def test_multiple_fronius_inverters_provide_combined_ac_when_grid_meter_is_down(
 
 
 def test_device_list_requires_ac_from_every_configured_inverter():
-    from custom_components.eos_energiezentrale.energy.devices import DeviceSite
+    from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
     from helpers.plugins import primary
     from helpers.fronius_modbus import inverter
     from helpers.fronius_site import pv_only, ac
     from helpers.power_supply import api
     with inverter() as (_, main), inverter() as (_, roof), patch(
-        'custom_components.eos_energiezentrale.energy._fronius_backup.request', return_value=api(True)):
+        'custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request', return_value=api(True)):
         pv_only(roof)
         main.meters.clear()
         devices = DeviceSite(None, [primary(main), {'id':'roof','name':'Roof','kind':'inverter',

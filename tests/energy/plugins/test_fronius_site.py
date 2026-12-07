@@ -4,10 +4,10 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
 from custom_components.eos_energiezentrale.energy.contracts import PluginContractError
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 
 from helpers.common import NOW
 from helpers.fronius_site import ac, site
@@ -279,7 +279,7 @@ def test_group_controller_passes_individual_bounds_and_requests_combined_eos_cap
 
 
 def test_accounting_uses_the_configured_total_capacity_even_before_eos_sync():
-    from custom_components.eos_energiezentrale.energy.accounting import Accounting
+    from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
     from helpers.common import temporary_project_directory
     from zoneinfo import ZoneInfo
     with temporary_project_directory() as directory:

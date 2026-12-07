@@ -8,10 +8,10 @@ from custom_components.eos_energiezentrale.const import DEFAULTS
 from custom_components.eos_energiezentrale.energy.contracts import (
     BatteryReading, Measurement, PluginContractError,
 )
-from custom_components.eos_energiezentrale.energy.measurement_sources import (
+from custom_components.eos_energiezentrale.energy.measurements.sources import (
     checked_measurements, resolve_sources,
 )
-from custom_components.eos_energiezentrale.energy.plugin_registry import (
+from custom_components.eos_energiezentrale.energy.control.plugin_registry import (
     describe, PluginFactory, validate_class,
 )
 from custom_components.eos_energiezentrale.energy.plugins.fronius import Fronius

@@ -1,8 +1,8 @@
 """Diagnostics without credentials, network locations or household history."""
 
 
-from .energy.drivers import PLUGIN_ERRORS
-from .energy.status import IssueLog
+from .energy.control.drivers import PLUGIN_ERRORS
+from .energy.views.status import IssueLog
 from .const import DOMAIN
 
 

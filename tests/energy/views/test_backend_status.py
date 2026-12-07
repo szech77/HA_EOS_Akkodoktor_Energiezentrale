@@ -6,12 +6,14 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.status import IssueLog, failure_details, view_state
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
-from custom_components.eos_energiezentrale.energy.settings import settings_payload
-from custom_components.eos_energiezentrale.energy._eos_battery import confirmed
-from custom_components.eos_energiezentrale.energy.report_values import amount_values, current_day_values
-from custom_components.eos_energiezentrale.energy.presentation import measured_pv_energy, mode_timeline
+from custom_components.eos_energiezentrale.energy.views.status import IssueLog, failure_details, view_state
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.control.settings import settings_payload
+from custom_components.eos_energiezentrale.energy.eos.battery_profile import confirmed
+from custom_components.eos_energiezentrale.energy.accounting.report_values import (
+    amount_values, current_day_values,
+)
+from custom_components.eos_energiezentrale.energy.views.presentation import measured_pv_energy, mode_timeline
 from helpers.common import NOW
 
 
@@ -93,7 +95,7 @@ def test_issue_history_is_bounded_and_critical_stop_is_error(caplog):
 
 
 def test_report_totals_merge_history_once_and_preserve_unknown_price_policy():
-    from custom_components.eos_energiezentrale.energy.accounting import empty
+    from custom_components.eos_energiezentrale.energy.accounting.ledger import empty
     first, old = empty(), empty()
     first.update(kwh=1,cost_eur=.2)
     old.update(kwh=5,cost_eur=1,cost_unknown_kwh=3,estimated_kwh=5)

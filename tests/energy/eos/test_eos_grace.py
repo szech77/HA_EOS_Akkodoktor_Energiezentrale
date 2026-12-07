@@ -3,9 +3,9 @@ from copy import deepcopy
 from datetime import timedelta
 import unittest
 from unittest.mock import Mock
-from custom_components.eos_energiezentrale.energy.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.settings import Configuration
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration
 from helpers.common import NOW, instruction, temporary_project_directory
 
 

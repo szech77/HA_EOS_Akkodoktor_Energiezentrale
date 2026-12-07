@@ -35,7 +35,7 @@ zum Beispiel `{"mode":"select.mein_speicher_modus"}` oder
 definierten Schlüssel und Entitätsdomänen. Kein frei ausführbarer Plugin-Code im UI.
 
 Neue Treiber implementieren `BatteryDriver` oder `WallboxDriver` in
-`custom_components/eos_energiezentrale/energy/drivers.py` und werden in der
+`custom_components/eos_energiezentrale/energy/control/drivers.py` und werden in der
 entsprechenden Registry sowie der Typauswahl registriert. Fachliche Tests ergänzen.
 
 ## Regelung

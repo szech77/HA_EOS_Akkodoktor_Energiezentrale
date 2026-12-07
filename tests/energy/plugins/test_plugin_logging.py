@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import (
     InverterDriver, InverterReading, Measurement, PluginInfo, WallboxDriver, WallboxFeatures, WallboxReading)
-from custom_components.eos_energiezentrale.energy.devices import DeviceSite
+from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
 from custom_components.eos_energiezentrale.energy.plugin_parameters import parameters
 from custom_components.eos_energiezentrale.configuration_logging import configuration_failure, configuration_success
 from helpers.plugins import storage
@@ -117,7 +117,7 @@ def test_device_site_reports_physical_child_without_exposing_configured_names(ca
 
 
 def test_wrapped_http_failure_keeps_status_without_exception_text():
-    from custom_components.eos_energiezentrale.energy.status import failure_details
+    from custom_components.eos_energiezentrale.energy.views.status import failure_details
     try:
         try:
             raise HTTPError('http://private-host',401,'test-secret',{},None)
@@ -147,7 +147,7 @@ def test_plugin_parameter_failure_logs_field_name_and_recovers_without_values(ca
 
 
 def test_nrgkick_missing_credential_is_logged_despite_unavailable_return(monkeypatch, caplog):
-    from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+    from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
     monkeypatch.delenv('EOS_TEST_MISSING_CREDENTIAL',raising=False)
     driver = WALLBOX_DRIVERS['nrgkick_local'](None,{'username':'private-user','password_env':'EOS_TEST_MISSING_CREDENTIAL'})
     assert driver.read({},NOW).status == 'unavailable'

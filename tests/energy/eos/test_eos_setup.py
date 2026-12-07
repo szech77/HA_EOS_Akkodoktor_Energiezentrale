@@ -8,10 +8,10 @@ from unittest.mock import Mock, patch
 import pytest
 
 from custom_components.eos_energiezentrale.energy.clients import EOS
-from custom_components.eos_energiezentrale.energy.eos_setup import EOSSetup, TTL, duration_seconds
+from custom_components.eos_energiezentrale.energy.eos.setup import EOSSetup, TTL, duration_seconds
 from custom_components.eos_energiezentrale.energy.failures import BackendError
-from custom_components.eos_energiezentrale.energy.settings import Configuration, save
-from custom_components.eos_energiezentrale.energy.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration, save
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from helpers.common import FIXTURES, instruction, NOW, temporary_project_directory
 
@@ -107,7 +107,7 @@ def eos_duration(value):
 @pytest.fixture
 def setup_backend():
     backend = Backend()
-    with patch('custom_components.eos_energiezentrale.energy.eos_setup.request', side_effect=backend.request):
+    with patch('custom_components.eos_energiezentrale.energy.eos.setup.request', side_effect=backend.request):
         yield EOSSetup(EOS('http://eos')), backend
 
 

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.eos_energiezentrale.coordinator import EnergyCoordinator
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from helpers.common import NOW
 import helpers.controller as requirements
 
@@ -57,7 +57,7 @@ def case():
 def test_the_plan_decision_is_logged_once_per_change(case, caplog):
     case.config.daily = daily_settings({'schedule': 'once', 'departure': DEPARTURE.isoformat(), 'target_soc': 70}, 20)
     case.app.set_armed(True)
-    with caplog.at_level(logging.INFO, logger='custom_components.eos_energiezentrale.energy.controller'):
+    with caplog.at_level(logging.INFO, logger='custom_components.eos_energiezentrale.energy.control.controller'):
         for offset in (0, 20, 134, 160):
             now = NOW + timedelta(seconds=offset)
             # EOS computes a new plan once, two minutes after the goal; until then it waits.

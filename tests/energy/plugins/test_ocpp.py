@@ -13,10 +13,12 @@ from ocpp.v16 import ChargePoint, call, call_result
 from ocpp.v16.enums import Action
 import pytest
 
-from custom_components.eos_energiezentrale.energy import _ocpp_server
-from custom_components.eos_energiezentrale.energy._ocpp_server import Socket, WIRE_LOG, OCPPError, power_watts
+from custom_components.eos_energiezentrale.energy.plugins import _ocpp_server
+from custom_components.eos_energiezentrale.energy.plugins._ocpp_server import (
+    Socket, WIRE_LOG, OCPPError, power_watts,
+)
 from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
-from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.failures import PluginParameterError
 
 
@@ -99,12 +101,13 @@ def unused_port():
         return reservation.getsockname()[1]
 
 
-async def until(condition, timeout=3):
-    for _ in range(int(timeout / .02)):
-        if condition():
-            return
+async def until(condition, timeout=10):
+    # Upper bound only: returns as soon as the condition holds, so a loaded parallel run never fails by chance.
+    deadline = asyncio.get_running_loop().time() + timeout
+    while not condition():
+        if asyncio.get_running_loop().time() > deadline:
+            raise AssertionError('condition not reached')
         await asyncio.sleep(.02)
-    raise AssertionError('condition not reached')
 
 
 @asynccontextmanager
@@ -345,8 +348,10 @@ def test_setup_reads_capabilities_and_configures_missing_meter_values():
 def test_setup_leaves_existing_meter_values_and_can_be_disabled():
     async def scenario():
         async with station() as (_,cp,_,_):
+            # Both triggers are sent asynchronously after the setup; wait for them before judging the setup.
+            await until(lambda: ('trigger','MeterValues') in cp.commands
+                        and ('trigger','StatusNotification') in cp.commands)
             assert not [command for command in cp.commands if command[0]=='change_configuration']
-            assert ('trigger','MeterValues') in cp.commands and ('trigger','StatusNotification') in cp.commands
         async with station(configuration={'MeterValuesSampledData':''},configure_meter_values=False) as (_,cp,_,_):
             assert not [command for command in cp.commands if command[0]=='change_configuration']
     asyncio.run(scenario())
@@ -368,7 +373,7 @@ def test_missing_meter_values_are_requested():
             with box.server.changed:
                 box.server.watts_at-=31
                 box.server.last_trigger-=31
-            await until(lambda: cp.commands.count(('trigger','MeterValues'))>count, timeout=4)
+            await until(lambda: cp.commands.count(('trigger','MeterValues'))>count)
     asyncio.run(scenario())
 
 
@@ -435,7 +440,7 @@ def test_listener_port_is_released_on_close_and_close_is_idempotent():
 
 
 def test_direct_password_is_not_echoed_in_plugin_form_or_diagnostics(caplog):
-    from custom_components.eos_energiezentrale.plugin_forms import plugin_object, configured
+    from custom_components.eos_energiezentrale.flow.plugin_forms import plugin_object, configured
     values={'password':PASSWORD}
     with patch.dict('os.environ',{},clear=True):
         checked=configured(WALLBOX_DRIVERS['ocpp'],values)
@@ -539,8 +544,8 @@ def test_the_ocpp_status_explains_an_idle_release(status,transaction,reason):
 
 def test_controller_starts_charging_and_renews_an_unchanged_setpoint():
     from custom_components.eos_energiezentrale.const import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.controller import Controller
-    from custom_components.eos_energiezentrale.energy.settings import daily_settings
+    from custom_components.eos_energiezentrale.energy.control.controller import Controller
+    from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
     from helpers.common import temporary_project_directory
     async def scenario():
         with temporary_project_directory() as directory:

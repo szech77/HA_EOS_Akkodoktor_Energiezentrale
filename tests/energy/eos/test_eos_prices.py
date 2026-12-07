@@ -9,11 +9,13 @@ import pytest
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from custom_components.eos_energiezentrale.energy.clients import EOS, reading
 from custom_components.eos_energiezentrale.energy.contracts import BatteryReading, Measurement
-from custom_components.eos_energiezentrale.energy.eos_prices import EOSPrices, PRICE_MAX_AGE_S, price_intervals
+from custom_components.eos_energiezentrale.energy.eos.prices import (
+    EOSPrices, PRICE_MAX_AGE_S, price_intervals,
+)
 from custom_components.eos_energiezentrale.energy.failures import BackendError
-from custom_components.eos_energiezentrale.energy.measurement_sources import resolve_sources
-from custom_components.eos_energiezentrale.energy.source_diagnostics import source_diagnostics
-from custom_components.eos_energiezentrale.energy.status import view_state
+from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
+from custom_components.eos_energiezentrale.energy.measurements.diagnostics import source_diagnostics
+from custom_components.eos_energiezentrale.energy.views.status import view_state
 from helpers.common import NOW
 from helpers.controller import state
 

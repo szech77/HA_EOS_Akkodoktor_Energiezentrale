@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from custom_components.eos_energiezentrale.energy.domain import energy_balance
-from custom_components.eos_energiezentrale.energy.source_diagnostics import source_diagnostics
+from custom_components.eos_energiezentrale.energy.measurements.diagnostics import source_diagnostics
 
 NOW = datetime(2026, 11, 18, 17, 50, tzinfo=timezone.utc)
 
@@ -69,7 +69,9 @@ def test_empty_snapshot_is_safe():
 
 
 def test_balance_values_and_estimates_replace_the_measured_split():
-    from custom_components.eos_energiezentrale.energy.consumption import ConsumptionBalance, apply_balance
+    from custom_components.eos_energiezentrale.energy.measurements.consumption import (
+        ConsumptionBalance, apply_balance,
+    )
     data = snapshot()
     balance = ConsumptionBalance()
     apply_balance(data['live'], balance.update(data['live'], NOW))

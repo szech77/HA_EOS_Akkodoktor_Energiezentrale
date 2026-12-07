@@ -6,8 +6,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.vehicle_assignment import (
-    GUEST, Assignments, checked_window, connected_state)
+from custom_components.eos_energiezentrale.energy.vehicles.assignment import (
+    GUEST, Assignments, checked_window, connected_state,
+)
 from helpers.common import NOW
 
 
@@ -199,7 +200,7 @@ def tick(control, seconds, *, soc=.4, grid=0):
 
 
 def test_a_guest_vehicle_charges_fast_without_a_soc_and_gets_no_eos_goal(control):
-    from custom_components.eos_energiezentrale.energy.settings import daily_settings
+    from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
     departure = NOW + timedelta(hours=4)
     control.config.daily = daily_settings({'fast': True, 'schedule': 'once', 'departure': departure.isoformat(),
                                            'target_soc': 70}, 20)
@@ -225,7 +226,7 @@ def test_a_guest_vehicle_charges_fast_without_a_soc_and_gets_no_eos_goal(control
 
 
 def test_pv_charging_without_a_soc_has_no_target_limit(control):
-    from custom_components.eos_energiezentrale.energy.settings import daily_settings
+    from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
     control.config.daily = daily_settings({'pv': True, 'pv_target_soc': 10}, 20)
     control.config.options['car_soc_entity'] = ''
     control.app.home_car['car_soc_entity'] = ''
@@ -239,7 +240,7 @@ def test_pv_charging_without_a_soc_has_no_target_limit(control):
 
 
 def test_a_configured_but_missing_soc_still_blocks_charging(control):
-    from custom_components.eos_energiezentrale.energy.settings import daily_settings
+    from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
     control.config.daily = daily_settings({'fast': True}, 20)
     control.app.set_armed(True)
     tick(control, 0, soc=None)
@@ -265,7 +266,7 @@ def fleet_rows():
 
 def test_vehicle_rows_without_a_wallbox_are_vehicles_but_no_charging_points():
     from helpers.common import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import vehicle_options
+    from custom_components.eos_energiezentrale.energy.control.fleet import vehicle_options
     options = {**DEFAULTS, 'vehicles': json.dumps(fleet_rows())}
     assert [identity for identity, _ in vehicle_options(options)] == ['first']
     rows = vehicle_options(options, include_vehicles=True)
@@ -281,7 +282,7 @@ def test_vehicle_rows_without_a_wallbox_are_vehicles_but_no_charging_points():
 
 def test_a_vehicle_without_wallbox_is_detected_at_the_wallbox_and_brings_its_soc_and_capacity():
     from helpers.common import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import create_controller
+    from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
     from helpers.common import temporary_project_directory
     from helpers.controller import LocalHA
     with temporary_project_directory() as directory:

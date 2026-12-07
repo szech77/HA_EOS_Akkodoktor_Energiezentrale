@@ -1125,7 +1125,7 @@ Messwerte und heben keine Sicherheitsbedingungen der Regelung auf. Das Wetter
 bleibt bei seiner bisherigen optionalen HA-Wetterquelle.
 
 Der Vertrag ist in `energy/contracts.py`, die zentrale Prüfung in `energy/sanitiser.py`,
-die Erkennung in `energy/plugin_registry.py` definiert. API-Version 2 verlangt:
+die Erkennung in `energy/control/plugin_registry.py` definiert. API-Version 2 verlangt:
 
 - Eine konkrete Unterklasse von `BatteryDriver`, `WallboxDriver` oder `InverterDriver`.
 - `info = PluginInfo(identifier, name, kind, api_version=2)` mit stabiler ID,
@@ -1149,7 +1149,7 @@ Standardmäßig sendet es nichts; ein Plugin kann damit etwa ein Fahrzeug neu st
 das trotz Freigabe von selbst aufgehört hat (siehe go-e `simulate_unplugging`).
 Ebenfalls optional ist `idle_reason(self)` ohne Geräteabfrage: Es erklärt, warum ein
 freigegebenes, angeschlossenes Fahrzeug keinen Strom aufnimmt, mit einer festen Ursache
-aus `energy/vehicle_idle.py` (`IDLE_REASONS`) oder `None`. Die Energiezentrale nutzt
+aus `energy/vehicles/idle.py` (`IDLE_REASONS`) oder `None`. Die Energiezentrale nutzt
 sie nur für den Hinweis „Fahrzeug lädt trotz Freigabe nicht“; Fehler darin ändern die
 Regelung nicht.
 Ein optionales `close(self)` beendet nach bestätigter Geräterückgabe beim Entladen

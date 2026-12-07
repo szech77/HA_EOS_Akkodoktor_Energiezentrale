@@ -198,6 +198,30 @@ Gerät erreicht. Wartezeiten von Gerätebestätigungen über die Modulkonstanten
 Plugins (z. B. `CONFIRM_S`, `REQUEST_TIMEOUT_S`) per `monkeypatch` verkürzen statt
 echte Sekunden zu warten.
 
+### Quellstruktur
+
+```text
+custom_components/eos_energiezentrale/
+├── __init__.py, config_flow.py, coordinator.py, diagnostics.py, Plattformen (sensor.py …)
+├── flow/         Hilfsmodule des Config-Flows: Formulare, Menüs, Übersetzungen, Validierung
+└── energy/       HA-freier Regelungskern
+    ├── contracts.py, domain.py, failures.py, sanitiser.py, clients.py, device_io.py,
+    │   entity_wallbox.py, power_supply.py, plugin_parameters.py, plugin_diagnostics.py
+    │                 stabile Plugin-API (Pfade bleiben für eigene Plugins gleich)
+    ├── control/      Controller, Flotte, Geräte, Plugin-Erkennung, Einstellungen
+    ├── vehicles/     Zuordnung, Ladegrenzen, Leerlaufhinweise, SoC-Projektion
+    ├── measurements/ Messquellen, Schätzungen, Verbrauch, Historie
+    ├── eos/          EOS-Preise, -Messwerte, -Status, -Inbetriebnahme, Geräteprofile
+    ├── accounting/   Energiebilanz, Tarife, Ersparnis, CO2, Berichtswerte
+    ├── views/        reine Anzeigedaten und Backend-Status für das Panel
+    ├── plugins/      Geräte-Plugins; private Transporte als `_`-Module (nicht als Plugin geladen)
+    ├── i18n/         Panel-Sprachpakete
+    └── web/          Panel (Loader, Brücke, gebautes Vue-Bundle)
+```
+
+Home Assistant verlangt die Plattform- und Flow-Dateien im Wurzelordner der Integration;
+neue Fachlogik gehört in das passende Paket unter `energy/`, nicht in den Wurzelordner.
+
 ### Teststruktur
 
 ```text

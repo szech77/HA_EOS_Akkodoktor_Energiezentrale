@@ -2,9 +2,9 @@
 from datetime import timedelta
 import unittest
 
-from custom_components.eos_energiezentrale.energy.presentation import heat_utilization, power_references
+from custom_components.eos_energiezentrale.energy.views.presentation import heat_utilization, power_references
 from custom_components.eos_energiezentrale.energy.contracts import WallboxFeatures
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from helpers.common import NOW
 
@@ -39,7 +39,7 @@ class PowerRingRequirements(unittest.TestCase):
 
 
 def test_node_problems_map_notices_to_flow_nodes_and_vehicles():
-    from custom_components.eos_energiezentrale.energy.presentation import node_problems
+    from custom_components.eos_energiezentrale.energy.views.presentation import node_problems
     notices = [
         {'code':'sources_unavailable', 'severity':'warning', 'scope':'system', 'measurements':['solar', 'house_total']},
         {'code':'battery_read', 'severity':'error', 'scope':'system'},
@@ -57,7 +57,7 @@ def test_node_problems_map_notices_to_flow_nodes_and_vehicles():
 
 def test_plan_events_list_changes_milestones_and_prices_in_time_order():
     from datetime import datetime, timedelta, timezone
-    from custom_components.eos_energiezentrale.energy.presentation import plan_events
+    from custom_components.eos_energiezentrale.energy.views.presentation import plan_events
     now = datetime(2026, 11, 18, 13, 32, tzinfo=timezone.utc)
     at = lambda minutes: (now + timedelta(minutes=minutes)).isoformat()
     forecast = [{'time':at(15*i), 'end':at(15*(i+1)), 'price':24.1 if i >= 50 else 30.4,
@@ -87,7 +87,7 @@ def test_plan_events_list_changes_milestones_and_prices_in_time_order():
 
 def test_plan_events_skip_short_mode_blips_and_describe_the_forecast_battery_effect():
     from datetime import datetime, timedelta, timezone
-    from custom_components.eos_energiezentrale.energy.presentation import battery_effect, plan_events
+    from custom_components.eos_energiezentrale.energy.views.presentation import battery_effect, plan_events
     now = datetime(2026, 11, 19, 4, 55, tzinfo=timezone.utc)
     at = lambda minutes: (now + timedelta(minutes=minutes)).isoformat()
     # Night: grid charging until 05:15, then the battery holds; PV charging starts at 08:00.

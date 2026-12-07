@@ -8,8 +8,8 @@ from unittest.mock import Mock, patch
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
-from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
-from custom_components.eos_energiezentrale.energy.plugin_registry import describe
+from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.plugin_registry import describe
 from custom_components.eos_energiezentrale.energy.plugins.nrgkick_local import NRGkickAPIError
 
 from helpers.common import instruction, NOW, temporary_project_directory
@@ -195,7 +195,7 @@ def test_invalid_configuration_fails_before_network_access(params):
 @pytest.mark.parametrize('already_enabled',[False,True])
 def test_two_native_devices_share_grid_headroom_without_ha_wallbox_entities(already_enabled):
     from helpers.common import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import create_controller
+    from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
     from helpers.controller import definitions, LocalHA
     with api() as (_,first),api() as (_,second),temporary_project_directory() as directory:
         devices=(first,second)
@@ -251,7 +251,7 @@ def test_two_native_devices_share_grid_headroom_without_ha_wallbox_entities(alre
 
 def test_duplicate_direct_device_is_rejected_without_network_access():
     from helpers.common import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import vehicle_options
+    from custom_components.eos_energiezentrale.energy.control.fleet import vehicle_options
     from helpers.controller import definitions
     vehicles=definitions()
     for index,vehicle in enumerate(vehicles):
@@ -264,7 +264,7 @@ def test_duplicate_direct_device_is_rejected_without_network_access():
 
 @pytest.mark.parametrize('phases,grid,amps,watts',[(1,1,10,2300),(3,7,16,11040),(3,1,13,2990)])
 def test_socket_limits_translate_to_eos_power_and_discrete_rates(phases,grid,amps,watts):
-    from custom_components.eos_energiezentrale.energy.vehicle_limits import charging_profile
+    from custom_components.eos_energiezentrale.energy.vehicles.limits import charging_profile
     with api(phase_switching=True) as (driver,server):
         server.info['connector'].update(phase_count=phases,max_current=amps)
         server.info['grid']['phases']=grid
@@ -278,7 +278,7 @@ def test_socket_limits_translate_to_eos_power_and_discrete_rates(phases,grid,amp
 
 
 def test_missing_socket_limits_never_make_an_active_eos_profile():
-    from custom_components.eos_energiezentrale.energy.vehicle_limits import charging_profile
+    from custom_components.eos_energiezentrale.energy.vehicles.limits import charging_profile
     with api() as (driver,server):
         server.info['grid'].pop('voltage')
         profile=charging_profile(driver.read({},NOW),driver,{'max_current_a':16},{'phase_auto':False},True)
@@ -289,9 +289,9 @@ def test_missing_socket_limits_never_make_an_active_eos_profile():
 def native_controller(driver):
     from types import SimpleNamespace
     from zoneinfo import ZoneInfo
-    from custom_components.eos_energiezentrale.energy.controller import Controller
+    from custom_components.eos_energiezentrale.energy.control.controller import Controller
     from custom_components.eos_energiezentrale.energy.contracts import BatteryReading
-    from custom_components.eos_energiezentrale.energy.settings import daily_settings
+    from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
     from helpers.controller import OPTIONS, ControllerCase
     with temporary_project_directory() as directory:
         ha,eos,battery=Mock(),Mock(),Mock()

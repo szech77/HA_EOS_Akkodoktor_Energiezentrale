@@ -3,8 +3,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.history import History
-from custom_components.eos_energiezentrale.energy.power_profile import day_bounds, power_profile
+from custom_components.eos_energiezentrale.energy.measurements.history import History
+from custom_components.eos_energiezentrale.energy.views.power_profile import day_bounds, power_profile
 
 ZONE = 'Europe/Berlin'
 # 2026-11-18 00:00 local time (UTC+1).

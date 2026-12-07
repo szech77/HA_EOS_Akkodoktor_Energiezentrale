@@ -9,10 +9,10 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.configuration_logging import configuration_failure
-from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
 from custom_components.eos_energiezentrale.energy.device_io import DeviceConfirmationError, DeviceNotReady
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import (
+from custom_components.eos_energiezentrale.energy.control.drivers import (
     BATTERY_DRIVERS, INVERTER_DRIVERS, WALLBOX_DRIVERS,
 )
 

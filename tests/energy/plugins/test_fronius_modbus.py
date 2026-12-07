@@ -7,10 +7,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError, ModbusTCP
+from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError, ModbusTCP
 from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 
 from helpers.common import NOW
 from helpers.fronius_modbus import inverter
@@ -396,10 +396,10 @@ def test_missing_grid_meter_keeps_house_unknown_and_pv_available():
 
 def test_three_empty_sensor_fields_use_the_real_plugin_in_controller_and_accounting():
     import helpers.controller as requirements
-    from custom_components.eos_energiezentrale.energy.accounting import Accounting
+    from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
     from custom_components.eos_energiezentrale.const import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.settings import Configuration
-    from custom_components.eos_energiezentrale.validation import validate_options
+    from custom_components.eos_energiezentrale.energy.control.settings import Configuration
+    from custom_components.eos_energiezentrale.flow.validation import validate_options
     fixture=requirements.ControllerCase();fixture.setUp()
     try:
         with inverter() as (driver,server):

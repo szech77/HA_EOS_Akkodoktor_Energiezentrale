@@ -6,7 +6,7 @@ and https://manuals.fronius.com/html/4204102649/en-US.html .
 from math import floor, isfinite
 import struct
 
-from .._modbus_tcp import ModbusTCP, ModbusError, checked_host
+from ._modbus_tcp import ModbusTCP, ModbusError, checked_host
 from ..contracts import BatteryDriver, BatteryFeatures, BatteryReading, PluginField, PluginInfo, Measurement
 from ..plugin_parameters import parameters
 
@@ -47,7 +47,7 @@ class FroniusModbus(BatteryDriver):
     def __init__(self, ha, params):
         values = parameters(self.configuration, params)
         host = checked_host(values["host"])
-        from .._fronius_backup import FroniusBackup
+        from ._fronius_backup import FroniusBackup
         self.backup = (FroniusBackup(values['backup_api_url'] or 'http://'+('['+host+']' if ':' in host else host))
                        if values['backup_detection_enabled'] else None)
         for key, maximum in (("port", 65535), ("unit_id", 247), ("grid_meter_unit_id", 247)):
@@ -73,14 +73,14 @@ class FroniusModbus(BatteryDriver):
         self.original_grid = None
         self.discovered = False
         self.site = None
-        from .._fronius_site import FroniusSite, capacity
+        from ._fronius_site import FroniusSite, capacity
         primary_capacity=capacity(values['battery_capacity_wh'],optional=True)
         if values['additional_inverters']:
             self.site=FroniusSite(self,values['additional_inverters'],primary_capacity,type(self))
 
     @property
     def device_key(self):
-        from .._fronius_site import endpoint
+        from ._fronius_site import endpoint
         host,port,unit=endpoint(self)
         return f'modbus:{host}:{port}:{unit}'
 

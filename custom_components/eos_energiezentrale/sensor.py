@@ -4,7 +4,7 @@ from datetime import datetime
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 
 from .energy.domain import instant
-from .energy.overview_layout import DEFAULT_ENTITIES, entity_items, tile_key
+from .energy.views.overview_layout import DEFAULT_ENTITIES, entity_items, tile_key
 from .entity import EnergyEntity
 
 SENSORS = {

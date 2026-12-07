@@ -5,7 +5,7 @@ from urllib.error import HTTPError
 
 from custom_components.eos_energiezentrale.energy import clients
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import Fronius
+from custom_components.eos_energiezentrale.energy.control.drivers import Fronius
 
 from helpers.http import FixtureHandler, transport
 

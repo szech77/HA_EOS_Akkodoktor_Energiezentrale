@@ -7,8 +7,8 @@ import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import (
     BatteryReading, PluginInfo, WallboxDriver, WallboxFeatures, WallboxReading)
-from custom_components.eos_energiezentrale.energy.controller import READ_HOLD_S, WALLBOX_READ_HOLD_S
-from custom_components.eos_energiezentrale.energy.status import DEVICE_READ_GRACE_S
+from custom_components.eos_energiezentrale.energy.control.controller import READ_HOLD_S, WALLBOX_READ_HOLD_S
+from custom_components.eos_energiezentrale.energy.views.status import DEVICE_READ_GRACE_S
 from helpers.common import NOW
 from helpers.controller import case, plan_charging, reading, tick  # noqa: F401 (fixture)
 
@@ -151,7 +151,7 @@ def test_a_fleet_keeps_its_storage_command_through_a_brief_storage_outage():
     import json
     from unittest.mock import Mock
     from helpers.common import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import create_controller
+    from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
     from helpers.common import instruction, temporary_project_directory
     from helpers.controller import LocalHA, definitions
     with temporary_project_directory() as directory:

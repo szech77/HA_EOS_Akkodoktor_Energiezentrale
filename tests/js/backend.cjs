@@ -5,12 +5,12 @@ const python=[process.env.PYTHON,path.join(root,'.venv/Scripts/python.exe'),path
   .find(value=>value&&fs.existsSync(value))??'python';
 const script=`import json,sys
 from datetime import datetime,timezone
-from custom_components.eos_energiezentrale.energy.report_values import amount_values,current_day_values
-from custom_components.eos_energiezentrale.energy.status import view_state
-from custom_components.eos_energiezentrale.energy.presentation import daily_pv_forecast,plan_events,node_problems
-from custom_components.eos_energiezentrale.energy.charge_view import charge_plan
-from custom_components.eos_energiezentrale.energy.pv_view import pv_effects,pv_hours,pv_now,weather_days
-from custom_components.eos_energiezentrale.energy.source_diagnostics import source_diagnostics
+from custom_components.eos_energiezentrale.energy.accounting.report_values import amount_values,current_day_values
+from custom_components.eos_energiezentrale.energy.views.status import view_state
+from custom_components.eos_energiezentrale.energy.views.presentation import daily_pv_forecast,plan_events,node_problems
+from custom_components.eos_energiezentrale.energy.views.charge import charge_plan
+from custom_components.eos_energiezentrale.energy.views.pv import pv_effects,pv_hours,pv_now,weather_days
+from custom_components.eos_energiezentrale.energy.measurements.diagnostics import source_diagnostics
 args=json.load(sys.stdin)
 now=datetime.fromtimestamp(args.get('now',0)/1000,timezone.utc)
 op=args['operation']
@@ -28,11 +28,11 @@ elif op=='nodeProblems': result=node_problems(args['data'],args.get('vehicles',[
 elif op=='sourceDiagnostics': result=source_diagnostics(args['data'],now)
 elif op=='overviewValues':
     from zoneinfo import ZoneInfo
-    from custom_components.eos_energiezentrale.energy.overview_layout import live_values,tile_values,validate_layout
+    from custom_components.eos_energiezentrale.energy.views.overview_layout import live_values,tile_values,validate_layout
     layout=validate_layout(args['data']);local=now.astimezone(ZoneInfo(args.get('zone','Europe/Berlin')))
     result={**live_values(layout,args.get('snapshot',{}),now),**tile_values(layout,args.get('reports',{}),args.get('previous'),local)}
 elif op=='balancedDiagnostics':
-    from custom_components.eos_energiezentrale.energy.consumption import ConsumptionBalance,apply_balance
+    from custom_components.eos_energiezentrale.energy.measurements.consumption import ConsumptionBalance,apply_balance
     data=args['data'];data['live']=apply_balance(dict(data['live']),ConsumptionBalance().update(data['live'],now))
     result=source_diagnostics(data,now)
 else: raise ValueError('Unknown test operation')

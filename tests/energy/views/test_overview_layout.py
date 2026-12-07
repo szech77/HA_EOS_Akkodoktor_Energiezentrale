@@ -6,9 +6,10 @@ from custom_components.eos_energiezentrale.energy.failures import BackendError
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from custom_components.eos_energiezentrale.energy.overview_layout import (
-    MAX_ITEMS, consumer_options, default_layout, live_values, load_layout, periods, previous_date, previous_periods,
-    save_layout, tile_key, tile_values, validate_layout)
+from custom_components.eos_energiezentrale.energy.views.overview_layout import (
+    MAX_ITEMS, consumer_options, default_layout, live_values, load_layout, periods, previous_date,
+    previous_periods, save_layout, tile_key, tile_values, validate_layout,
+)
 
 
 def test_the_default_is_the_previous_start_page():

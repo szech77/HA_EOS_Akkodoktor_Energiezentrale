@@ -1,7 +1,7 @@
 """Hold a charging-related source jump, not a general historical time alignment."""
 from datetime import timedelta
 import unittest
-from custom_components.eos_energiezentrale.energy.alignment import ChargeTransitionDisplay
+from custom_components.eos_energiezentrale.energy.control.alignment import ChargeTransitionDisplay
 from helpers.common import NOW
 
 

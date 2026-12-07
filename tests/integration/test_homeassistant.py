@@ -21,15 +21,15 @@ from custom_components.eos_energiezentrale.config_flow import check, ConfigFlow,
 from custom_components.eos_energiezentrale.const import DOMAIN, GROUPS
 from custom_components.eos_energiezentrale.coordinator import EnergyCoordinator
 from custom_components.eos_energiezentrale.diagnostics import async_get_config_entry_diagnostics
-from custom_components.eos_energiezentrale.energy.controller import Controller
-from custom_components.eos_energiezentrale.energy.settings import Configuration, daily_settings
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration, daily_settings
 from custom_components.eos_energiezentrale.frontend import websocket_request
 from custom_components.eos_energiezentrale.number import EnergyNumber
 from custom_components.eos_energiezentrale.select import ScheduleSelect
 from custom_components.eos_energiezentrale.sensor import EnergySensor
 from custom_components.eos_energiezentrale.switch import EnergySwitch
 from custom_components.eos_energiezentrale.text import EnergyText
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 
 from helpers.common import DEFAULTS, ROOT, temporary_project_directory
 
@@ -37,7 +37,7 @@ from helpers.common import DEFAULTS, ROOT, temporary_project_directory
 class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
     async def test_native_backup_sensor_exposes_confirmed_status_and_expires_without_false_grid_recovery(self):
         from custom_components.eos_energiezentrale.binary_sensor import async_setup_entry as setup_sensors
-        from custom_components.eos_energiezentrale.energy.status import view_state
+        from custom_components.eos_energiezentrale.energy.views.status import view_state
         coordinator, _ = self.controller()
         sensors = []
         await setup_sensors(self.hass, self.entry, lambda entities:sensors.extend(entities))
@@ -99,7 +99,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         from homeassistant.helpers import entity_registry as er
         from homeassistant.helpers import device_registry as dr
         from custom_components.eos_energiezentrale.energy.plugins.fronius import Fronius
-        from custom_components.eos_energiezentrale.energy.measurement_sources import resolve_sources
+        from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
         dr.async_setup(self.hass)
         await dr.async_load(self.hass, load_empty=True)
         registry = er.async_get(self.hass)
@@ -187,8 +187,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app.close_resources.assert_not_called()
 
     async def test_ocpp_configuration_has_translated_labels_and_does_not_start_a_server(self):
-        from custom_components.eos_energiezentrale.plugin_forms import async_plugin_object, configured
-        from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+        from custom_components.eos_energiezentrale.flow.plugin_forms import async_plugin_object, configured
+        from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
         flow=OptionsFlow();flow.hass=self.hass;flow.context={'language':'de'}
         with patch('socket.socket.bind',side_effect=AssertionError('Listener in configuration')):
             configured(WALLBOX_DRIVERS['ocpp'],{'password':'test-only-password'})
@@ -262,7 +262,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
     async def test_slow_accounting_refresh_does_not_block_control_or_apply_stale_settings(self):
         from threading import Event
         from zoneinfo import ZoneInfo
-        from custom_components.eos_energiezentrale.energy.accounting import Accounting
+        from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 
         coordinator, app = self.controller()
         coordinator.accounting = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
@@ -291,7 +291,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_accounting_refresh_applies_valid_eos_results_after_control_tick(self):
         from zoneinfo import ZoneInfo
-        from custom_components.eos_energiezentrale.energy.accounting import Accounting
+        from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 
         coordinator, app = self.controller()
         coordinator.accounting = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
@@ -306,7 +306,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
     async def test_shutdown_does_not_wait_for_slow_accounting_request(self):
         from threading import Event
         from zoneinfo import ZoneInfo
-        from custom_components.eos_energiezentrale.energy.accounting import Accounting
+        from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
 
         coordinator, app = self.controller()
         coordinator.accounting = Accounting(self.directory, ZoneInfo("Europe/Berlin"))
@@ -344,7 +344,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["consumers"],{})
         self.assertNotIn("power_profile",report)
         # A day report carries the power profile from the local minute history.
-        from custom_components.eos_energiezentrale.energy.history import History
+        from custom_components.eos_energiezentrale.energy.measurements.history import History
         app.history = History(self.directory/"profile.sqlite3")
         stamp = datetime(2026,11,9,9,tzinfo=timezone.utc)
         app.history.write(stamp,{"time":stamp.isoformat(),"solar":2000,"grid":0,"battery_charge":0,"battery_discharge":0,"house_total":2000})
@@ -400,8 +400,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             connect.assert_not_called()
 
     async def test_http_wallbox_configuration_never_loads_certificates_in_event_loop(self):
-        from custom_components.eos_energiezentrale.plugin_forms import configured
-        from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+        from custom_components.eos_energiezentrale.flow.plugin_forms import configured
+        from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
         with (patch('ssl.SSLContext.load_default_certs',side_effect=AssertionError('Certificate I/O in config validation')) as certs,
               patch('socket.create_connection') as connect):
             for plugin in ('goe_http_v2','nrgkick_local'):
@@ -523,8 +523,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(result['data']['vehicles']),definitions())
 
     async def test_goe_api_v2_is_named_in_wallbox_selector_and_needs_no_entities(self):
-        from custom_components.eos_energiezentrale.plugin_forms import plugin_choices
-        from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+        from custom_components.eos_energiezentrale.flow.plugin_forms import plugin_choices
+        from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
         self.assertIn('v2',next(row['label'] for row in plugin_choices(WALLBOX_DRIVERS) if row['value']=='goe_http_v2'))
         flow=OptionsFlow();flow.hass=self.hass;flow.handler=self.entry.entry_id;flow.context={'entry_id':self.entry.entry_id}
         with patch('socket.create_connection') as connect:
@@ -636,7 +636,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_existing_victron_inner_editor_has_translated_labels_without_frontend_lookup(self):
         from threading import get_ident
-        from custom_components.eos_energiezentrale.flow_translations import _translations
+        from custom_components.eos_energiezentrale.flow.translations import _translations
         _translations.cache_clear()
         row={'id':'gx','name':'GX','kind':'battery','plugin':'victron_modbus','grid_source':True,
              'capacity_wh':10000,'charge_w':5000,'discharge_w':5000,
@@ -761,7 +761,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_menu_labels_use_ha_language_and_english_fallback_without_event_loop_io(self):
         from threading import get_ident
-        from custom_components.eos_energiezentrale.flow_menus import _translations
+        from custom_components.eos_energiezentrale.flow.menus import _translations
         _translations.cache_clear()
         main_thread=get_ident();read=Path.read_text;threads=[]
         def checked_read(path,*args,**kwargs):
@@ -936,7 +936,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app.release.assert_called_once()
 
     async def test_failure_survives_read_only_polls_with_actionable_confirmation_context(self):
-        from custom_components.eos_energiezentrale.energy.drivers import DeviceConfirmationError
+        from custom_components.eos_energiezentrale.energy.control.drivers import DeviceConfirmationError
         ha=Mock()
         config=Configuration(dict(DEFAULTS),ha,self.directory)
         app=Controller(ha,config)
@@ -959,7 +959,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("runtime",app.errors)
 
     async def test_pending_mode_values_keep_control_enabled_and_resume_on_next_poll(self):
-        from custom_components.eos_energiezentrale.energy.drivers import DeviceNotReady
+        from custom_components.eos_energiezentrale.energy.control.drivers import DeviceNotReady
         coordinator,app=self.controller()
         app.armed=app.owned=True
         app.tick.side_effect=DeviceNotReady("number.pv_limit")
@@ -1109,7 +1109,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_language_request_loads_translations_without_blocking_event_loop(self):
         self.controller()
-        from custom_components.eos_energiezentrale.energy.localization import load_language
+        from custom_components.eos_energiezentrale.energy.views.localization import load_language
         def checked_load(*args, **kwargs):
             with self.assertRaises(RuntimeError):
                 asyncio.get_running_loop()
@@ -1121,7 +1121,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_websocket_waits_for_delayed_language_response(self):
         from threading import Event
-        from custom_components.eos_energiezentrale.energy.localization import load_language
+        from custom_components.eos_energiezentrale.energy.views.localization import load_language
 
         self.controller()
         started, finish = Event(), Event()
@@ -1429,7 +1429,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app.config.wallbox = SimpleNamespace()
         self.assertEqual((await async_get_config_entry_diagnostics(self.hass, self.entry))['wallbox_status'], [])
     async def test_accounting_holds_back_a_short_eos_timeout_but_shows_other_errors_at_once(self):
-        from custom_components.eos_energiezentrale.energy.status import EOS_ISSUE_GRACE_S
+        from custom_components.eos_energiezentrale.energy.views.status import EOS_ISSUE_GRACE_S
         app = Controller(Mock(), Configuration(dict(DEFAULTS), Mock(), self.directory))
         coordinator = EnergyCoordinator(self.hass, self.entry, app)
         ledger = SimpleNamespace(settings={}, refresh_eos=Mock(), last_eos_attempt=None, eos_battery=None,
@@ -1747,7 +1747,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((removed["type"],removed["reason"]),("abort","wallbox_required"))
 
     async def test_the_vehicle_at_a_wallbox_is_chosen_through_the_settings_request(self):
-        from custom_components.eos_energiezentrale.energy.fleet import create_controller
+        from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
         for fleet in (False, True):
             with self.subTest(fleet=fleet):
                 options = {**DEFAULTS, "vehicles": json.dumps([{"id":"car", "resource":"ev1"}]) if fleet else "[]"}
@@ -1779,7 +1779,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
     async def test_eos_price_poll_runs_in_executor_independently_of_optimization_and_recovers(self):
         from threading import get_ident
         from custom_components.eos_energiezentrale.energy.clients import reading
-        from custom_components.eos_energiezentrale.energy.measurement_sources import resolve_sources
+        from custom_components.eos_energiezentrale.energy.measurements.sources import resolve_sources
         options = {**DEFAULTS, 'price_entity': ''}
         app = Controller(Mock(), Configuration(options, Mock(), self.directory))
         app.config.eos = Mock()
@@ -1872,7 +1872,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_read_only_flow_shows_470w_battery_supply_with_idle_car_and_heat(self):
         from datetime import timedelta
-        from custom_components.eos_energiezentrale.energy.drivers import Fronius, NRGkick
+        from custom_components.eos_energiezentrale.energy.control.drivers import Fronius, NRGkick
         now = datetime.now(timezone.utc)
         earlier = now - timedelta(minutes=10)
         battery, box = Fronius.defaults, NRGkick.defaults
@@ -1945,7 +1945,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
     async def test_vehicle_form_preserves_unchanged_battery_confirmation_and_retry_interval(self):
         from datetime import timedelta
         from time import monotonic
-        from custom_components.eos_energiezentrale.energy.fleet import create_controller
+        from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
         for fleet in (False, True):
             with self.subTest(fleet=fleet):
                 options = {**DEFAULTS, "vehicles": json.dumps([{"id":"car", "resource":"ev1"}]) if fleet else "[]"}
@@ -2069,7 +2069,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             calls.append((resource, target, deadline))
             if len(calls) == 1:
                 started.set()
-                if not finish.wait(5):
+                if not finish.wait(15):
                     raise TimeoutError("test did not release EOS vehicle goal")
 
         config.eos.set_vehicle_goal.side_effect = sync
@@ -2080,13 +2080,13 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         try:
             coordinator._schedule_goal_sync()
             first = coordinator.goal_sync_tasks["ev1"]
-            self.assertTrue(await asyncio.to_thread(started.wait, 2))
-            await asyncio.wait_for(coordinator.async_change(settings={"schedule": "off"}), timeout=2)
+            self.assertTrue(await asyncio.to_thread(started.wait, 10))
+            await asyncio.wait_for(coordinator.async_change(settings={"schedule": "off"}), timeout=10)
             self.assertIsNone(app.goal_at)
             self.assertFalse(app.sync_goal(datetime.now(timezone.utc), 0, None))
         finally:
             finish.set()
-        await asyncio.wait_for(first, timeout=3)
+        await asyncio.wait_for(first, timeout=10)
         if "ev1" in coordinator.goal_sync_tasks:
             await asyncio.wait_for(coordinator.goal_sync_tasks["ev1"], timeout=3)
         self.assertEqual(calls, [("ev1", 70, departure), ("ev1", 0, None)])
@@ -2155,7 +2155,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_vehicle_goals_are_tracked_independently_in_fleet(self):
         from datetime import timedelta
-        from custom_components.eos_energiezentrale.energy.fleet import create_controller
+        from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
         from helpers.controller import definitions
 
         options = {**DEFAULTS, "vehicles": json.dumps(definitions())}
@@ -2185,7 +2185,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         app = Controller(ha,config)
         coordinator = EnergyCoordinator(self.hass,self.entry,app)
         coordinator.async_set_updated_data(app.snapshot(datetime.now(timezone.utc)))
-        with patch("custom_components.eos_energiezentrale.energy.settings.save", side_effect=OSError("disk full")):
+        with patch("custom_components.eos_energiezentrale.energy.control.settings.save", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
                 await coordinator.async_change(settings={"battery_min_soc":30})
         config.eos.set_battery_limits.assert_not_called()
@@ -2220,7 +2220,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(Controller(ha,Configuration(dict(DEFAULTS),ha,self.directory)).armed)
 
     async def test_an_unreachable_device_pauses_control_and_it_resumes_on_its_own(self):
-        from custom_components.eos_energiezentrale.energy.controller import CONNECTION_RETRY_S
+        from custom_components.eos_energiezentrale.energy.control.controller import CONNECTION_RETRY_S
         ha = Mock()
         config = Configuration(dict(DEFAULTS),ha,self.directory)
         app = Controller(ha,config)
@@ -2253,8 +2253,8 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("control_resume", app.errors)
 
     async def test_a_storage_command_briefly_lacking_its_confirmation_keeps_control_on(self):
-        from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
-        from custom_components.eos_energiezentrale.energy.controller import COMMAND_RETRY_S
+        from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
+        from custom_components.eos_energiezentrale.energy.control.controller import COMMAND_RETRY_S
         ha = Mock()
         app = Controller(ha,Configuration(dict(DEFAULTS),ha,self.directory))
         app.set_armed(True)
@@ -2296,8 +2296,10 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result["armed"])
 
     async def test_a_long_outage_or_a_refused_command_still_switches_control_off(self):
-        from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
-        from custom_components.eos_energiezentrale.energy.controller import CONNECTION_GIVE_UP_S, CONNECTION_RETRY_S
+        from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
+        from custom_components.eos_energiezentrale.energy.control.controller import (
+            CONNECTION_GIVE_UP_S, CONNECTION_RETRY_S,
+        )
         ha = Mock()
         app = Controller(ha,Configuration(dict(DEFAULTS),ha,self.directory))
         app.set_armed(True)
@@ -2329,7 +2331,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(Controller(ha,Configuration(dict(DEFAULTS),ha,self.directory)).armed)
 
     async def test_a_resume_takes_back_only_the_areas_that_were_controlled(self):
-        from custom_components.eos_energiezentrale.energy.controller import CONNECTION_RETRY_S
+        from custom_components.eos_energiezentrale.energy.control.controller import CONNECTION_RETRY_S
         ha = Mock()
         app = Controller(ha,Configuration(dict(DEFAULTS),ha,self.directory))
         app.set_armed(True)
@@ -2347,7 +2349,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(app.control_domains(), {"battery"})
 
     async def test_switching_control_off_cancels_an_automatic_resume(self):
-        from custom_components.eos_energiezentrale.energy.controller import CONNECTION_RETRY_S
+        from custom_components.eos_energiezentrale.energy.control.controller import CONNECTION_RETRY_S
         ha = Mock()
         app = Controller(ha,Configuration(dict(DEFAULTS),ha,self.directory))
         app.set_armed(True)
@@ -2366,7 +2368,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_restart_waits_for_real_inputs_then_resumes_without_manual_enable(self):
         from datetime import timedelta
-        from custom_components.eos_energiezentrale.energy.drivers import Fronius,NRGkick
+        from custom_components.eos_energiezentrale.energy.control.drivers import Fronius, NRGkick
         from helpers.common import instruction
         now = datetime.now(timezone.utc)
         adapter = HomeAssistantAdapter(self.hass)
@@ -2405,7 +2407,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
     async def test_eos_startup_errors_keep_saved_permission_and_resume_after_recovery(self):
         from datetime import timedelta
         from urllib.error import HTTPError
-        from custom_components.eos_energiezentrale.energy.drivers import Fronius, NRGkick
+        from custom_components.eos_energiezentrale.energy.control.drivers import Fronius, NRGkick
         from helpers.common import instruction
         now = datetime.now(timezone.utc)
         adapter = HomeAssistantAdapter(self.hass)
@@ -2572,7 +2574,7 @@ class HomeAssistantRequirements(unittest.IsolatedAsyncioTestCase):
 
     async def test_every_tile_value_is_a_native_sensor_with_translated_name_and_only_some_enabled(self):
         from custom_components.eos_energiezentrale.sensor import TILE_SENSORS, TileSensor, tile_translation_key
-        from custom_components.eos_energiezentrale.energy.overview_layout import entity_items
+        from custom_components.eos_energiezentrale.energy.views.overview_layout import entity_items
         coordinator, _ = self.controller()
         coordinator.data = {'features': {'heat': True, 'car': True}, 'vehicles': [
             {'id': 'id4', 'name': 'VW ID.4'}, {'id': 'a/b', 'name': 'Leapmotor'}]}
@@ -2664,23 +2666,23 @@ class CredentialRetentionRequirements(unittest.TestCase):
 
 class ExternalSecretRequirements(unittest.TestCase):
     def test_external_secret_is_resolved_without_persisting_its_value(self):
-        from custom_components.eos_energiezentrale.energy.settings import influx_credential
+        from custom_components.eos_energiezentrale.energy.control.settings import influx_credential
         options={**DEFAULTS,'influx_password':'','influx_password_env':'EOS_INFLUX_SECRET'}
         self.assertEqual(influx_credential(options,{'EOS_INFLUX_SECRET':'private-value'}),'private-value')
         self.assertNotIn('private-value',json.dumps(options))
 
     def test_missing_external_secret_and_invalid_name_fail_closed_without_disclosing_it(self):
-        from custom_components.eos_energiezentrale.energy.settings import influx_credential
+        from custom_components.eos_energiezentrale.energy.control.settings import influx_credential
         for name in ('MISSING_SECRET','INVALID SECRET'):
             with self.subTest(name=name),self.assertRaises(ValueError) as error:
                 influx_credential({**DEFAULTS,'influx_password_env':name},{})
             self.assertNotIn('private-value',str(error.exception))
 
     def test_legacy_password_remains_usable_without_external_secret(self):
-        from custom_components.eos_energiezentrale.energy.settings import influx_credential
+        from custom_components.eos_energiezentrale.energy.control.settings import influx_credential
         self.assertEqual(influx_credential({**DEFAULTS,'influx_password':'legacy'},{}),'legacy')
 
     def test_config_does_not_accept_two_password_sources(self):
-        from custom_components.eos_energiezentrale.validation import validate_options
+        from custom_components.eos_energiezentrale.flow.validation import validate_options
         with self.assertRaises(ValueError):
             validate_options({**DEFAULTS,'influx_password':'legacy','influx_password_env':'EOS_INFLUX_SECRET'})

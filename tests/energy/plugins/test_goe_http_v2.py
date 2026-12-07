@@ -7,9 +7,9 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import PluginContractError, UnsupportedFeature
-from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.plugins.goe_http_v2 import GoEAPIError
-from custom_components.eos_energiezentrale.energy.vehicle_limits import (
+from custom_components.eos_energiezentrale.energy.vehicles.limits import (
     charging_profile, reported_box, vehicle_box,
 )
 
@@ -238,7 +238,7 @@ def test_unconfirmed_phase_switch_times_out_without_enabling_the_vehicle():
 
 def test_the_same_direct_wallbox_cannot_be_assigned_to_two_vehicles():
     from custom_components.eos_energiezentrale.const import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import vehicle_options
+    from custom_components.eos_energiezentrale.energy.control.fleet import vehicle_options
     with api() as (driver,server):
         rows=[{'id':f'car{index}','resource':f'ev{index}','wallbox_type':'goe_http_v2',
                'wallbox_parameters':{'url':driver.url}} for index in (2,3)]
@@ -427,7 +427,7 @@ def test_a_failed_restart_while_holding_stops_charging():
 
 
 def test_plugins_cannot_bypass_the_hold_contract():
-    from custom_components.eos_energiezentrale.energy.plugin_registry import validate_class
+    from custom_components.eos_energiezentrale.energy.control.plugin_registry import validate_class
     from custom_components.eos_energiezentrale.energy.plugins.goe_http_v2 import GoEHTTPv2
 
     class Bypass(GoEHTTPv2):

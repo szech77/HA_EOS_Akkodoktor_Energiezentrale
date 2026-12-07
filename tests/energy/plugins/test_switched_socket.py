@@ -7,10 +7,10 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import WallboxReading
-from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.failures import PluginParameterError
 from custom_components.eos_energiezentrale.energy.plugins.switched_socket import SwitchedSocket
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from helpers.common import NOW
 import helpers.controller as requirements
 

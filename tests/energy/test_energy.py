@@ -8,17 +8,17 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 from custom_components.eos_energiezentrale.energy.clients import base_url, EOS, reading
-from custom_components.eos_energiezentrale.energy.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.energy.domain import (
     battery_command, BatteryCommand, current_for_power, current_instruction, estimate_soc, house_only,
     Instruction, next_departure, pv_budget,
 )
-from custom_components.eos_energiezentrale.energy.drivers import (
+from custom_components.eos_energiezentrale.energy.control.drivers import (
     BatteryReading, Fronius, NRGkick, WallboxReading,
 )
-from custom_components.eos_energiezentrale.energy.history import forecast_rows, History
-from custom_components.eos_energiezentrale.energy.localization import load_language, PACKS
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.measurements.history import forecast_rows, History
+from custom_components.eos_energiezentrale.energy.views.localization import load_language, PACKS
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 
 from helpers.common import instruction, LIMITS, NOW, ROOT, temporary_project_directory
 
@@ -168,7 +168,7 @@ class DriverTests(unittest.TestCase):
             NRGkick(ha, {"enable":"sensor.wrong_domain"})
 
     def test_fronius_waits_for_mode_dependent_limit_and_resumes_without_repeating_mode_write(self):
-        from custom_components.eos_energiezentrale.energy.drivers import DeviceNotReady
+        from custom_components.eos_energiezentrale.energy.control.drivers import DeviceNotReady
         ha=Mock()
         driver=Fronius(ha,{})
         command=BatteryCommand("block_discharge",4760)
@@ -183,7 +183,9 @@ class DriverTests(unittest.TestCase):
         ha.set.assert_not_called()
 
     def test_fronius_permanently_missing_limit_fails_after_bounded_wait(self):
-        from custom_components.eos_energiezentrale.energy.drivers import DeviceNotReady, DeviceConfirmationError
+        from custom_components.eos_energiezentrale.energy.control.drivers import (
+            DeviceNotReady, DeviceConfirmationError,
+        )
         ha=Mock()
         ha.state.return_value={"state":"unavailable"}
         driver=Fronius(ha,{})
@@ -276,8 +278,9 @@ class LanguageTests(unittest.TestCase):
         from dataclasses import fields
         from custom_components.eos_energiezentrale.energy.contracts import BatteryFeatures, WallboxFeatures
         keys.update("plugin.feature."+field.name for model in (BatteryFeatures,WallboxFeatures) for field in fields(model))
-        from custom_components.eos_energiezentrale.energy.status import (
-            CONTROL_STATUSES, BATTERY_LIMIT_STATUSES, CONNECTION_STATUSES, ERROR_MESSAGES)
+        from custom_components.eos_energiezentrale.energy.views.status import (
+            CONTROL_STATUSES, BATTERY_LIMIT_STATUSES, CONNECTION_STATUSES, ERROR_MESSAGES,
+        )
         keys.update('control.'+key for key in CONTROL_STATUSES)
         keys.update('settings.battery_limits_'+key for key in BATTERY_LIMIT_STATUSES)
         keys.update('status.'+key for key in CONNECTION_STATUSES)

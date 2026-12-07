@@ -1,7 +1,7 @@
 """Presentation retention never fills missing regulation or historical samples."""
 from datetime import timedelta
 import unittest
-from custom_components.eos_energiezentrale.energy.display import DisplayValues
+from custom_components.eos_energiezentrale.energy.views.display import DisplayValues
 from helpers.common import NOW
 
 

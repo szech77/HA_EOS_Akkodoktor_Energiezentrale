@@ -1,8 +1,8 @@
 """Current weather display, independent of energy control."""
 import unittest
 from datetime import datetime, timedelta, timezone
-from custom_components.eos_energiezentrale.energy.presentation import weather_display
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.energy.views.presentation import weather_display
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 from custom_components.eos_energiezentrale.const import DEFAULTS
 
 NOW = datetime(2026, 11, 9, 12, tzinfo=timezone.utc)

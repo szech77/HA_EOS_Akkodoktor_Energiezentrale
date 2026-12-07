@@ -6,11 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from helpers.common import NOW
 import helpers.controller as requirements
 
-LOGGER = 'custom_components.eos_energiezentrale.energy.controller'
+LOGGER = 'custom_components.eos_energiezentrale.energy.control.controller'
 
 
 @pytest.fixture

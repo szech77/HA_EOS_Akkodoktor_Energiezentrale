@@ -5,10 +5,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.accounting import Accounting, checked_settings
+from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting, checked_settings
 from custom_components.eos_energiezentrale.energy.failures import BackendError
-from custom_components.eos_energiezentrale.energy.report_values import report_values
-from custom_components.eos_energiezentrale.energy.base_prices import fixed_grid_price, dynamic_price_required
+from custom_components.eos_energiezentrale.energy.accounting.report_values import report_values
+from custom_components.eos_energiezentrale.energy.accounting.base_prices import (
+    fixed_grid_price, dynamic_price_required,
+)
 from helpers.common import temporary_project_directory
 
 
@@ -155,7 +157,7 @@ def test_fixed_price_needs_no_sensor_and_does_not_mark_measured_energy_estimated
 
 def test_report_reprices_grid_charging_and_estimates_legacy_battery_costs_without_changing_feed_in():
     import json
-    from custom_components.eos_energiezentrale.energy.accounting import empty
+    from custom_components.eos_energiezentrale.energy.accounting.ledger import empty
     zone = ZoneInfo('Europe/Berlin')
     start = datetime(2026, 11, 18, 12, tzinfo=zone)
     with temporary_project_directory() as directory:
@@ -245,7 +247,7 @@ def test_influx_fixed_price_reconstruction_does_not_query_an_unused_price_sensor
     from types import SimpleNamespace
     from datetime import timedelta
     from unittest.mock import Mock
-    from custom_components.eos_energiezentrale.energy.accounting_history import reconstruct
+    from custom_components.eos_energiezentrale.energy.accounting.history import reconstruct
     zone = ZoneInfo('Europe/Berlin')
     start = datetime(2026, 11, 18, tzinfo=zone)
     with temporary_project_directory() as directory:

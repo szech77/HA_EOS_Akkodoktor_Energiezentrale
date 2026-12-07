@@ -4,10 +4,10 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from custom_components.eos_energiezentrale.energy.clients import EOS
-from custom_components.eos_energiezentrale.energy.eos_status import EOSRunStatus
-from custom_components.eos_energiezentrale.energy.controller import Controller
-from custom_components.eos_energiezentrale.energy.settings import Configuration
-from custom_components.eos_energiezentrale.energy.status import view_state
+from custom_components.eos_energiezentrale.energy.eos.status import EOSRunStatus
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration
+from custom_components.eos_energiezentrale.energy.views.status import view_state
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from helpers.common import NOW, temporary_project_directory, instruction
 

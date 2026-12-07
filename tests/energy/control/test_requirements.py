@@ -9,9 +9,9 @@ from zoneinfo import ZoneInfo
 
 from custom_components.eos_energiezentrale.energy.clients import EOS, Influx
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand, next_departure
-from custom_components.eos_energiezentrale.energy.drivers import BatteryReading, Fronius, NRGkick
-from custom_components.eos_energiezentrale.energy.history import forecast_rows, influx_series
-from custom_components.eos_energiezentrale.energy.settings import Configuration, daily_settings
+from custom_components.eos_energiezentrale.energy.control.drivers import BatteryReading, Fronius, NRGkick
+from custom_components.eos_energiezentrale.energy.measurements.history import forecast_rows, influx_series
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration, daily_settings
 
 from helpers.common import instruction, NOW, temporary_project_directory
 from helpers.controller import ControllerCase, OPTIONS, state, wallbox
@@ -218,7 +218,7 @@ class ControllerRequirements(ControllerCase):
         self.box.phase.assert_called_once_with(1, fresh)
 
     def test_absent_consumers_do_not_block_storage_or_reduce_house_consumption(self):
-        from custom_components.eos_energiezentrale.energy.drivers import NoWallbox
+        from custom_components.eos_energiezentrale.energy.control.drivers import NoWallbox
         self.config.options.update(wallbox_type="none",heat_entity="",car_soc_entity="")
         self.config.wallbox=NoWallbox(self.ha,{})
         self.ha.states.return_value={key:value for key,value in self.states().items() if key not in {"sensor.heat","sensor.soc"}}
@@ -306,8 +306,8 @@ class ControllerRequirements(ControllerCase):
         self.config.daily = daily_settings({"fast": True}, 20)
         self.app.set_armed(True)
         self.box.charge.side_effect = ValueError("Wallbox did not confirm current")
-        with (patch("custom_components.eos_energiezentrale.energy.controller.datetime") as clock,
-              patch("custom_components.eos_energiezentrale.energy.controller.monotonic", return_value=0),
+        with (patch("custom_components.eos_energiezentrale.energy.control.controller.datetime") as clock,
+              patch("custom_components.eos_energiezentrale.energy.control.controller.monotonic", return_value=0),
               patch.object(self.app.stop_event, "wait", side_effect=lambda _: self.app.stop_event.set())):
             clock.now.return_value = NOW
             self.app.run()
@@ -325,8 +325,8 @@ class ControllerRequirements(ControllerCase):
     def test_a_storage_command_briefly_lacking_confirmation_keeps_control_on(self):
         self.app.set_armed(True)
         self.battery.apply.side_effect = self.battery.release.side_effect = TimeoutError("late answer")
-        with (patch("custom_components.eos_energiezentrale.energy.controller.datetime") as clock,
-              patch("custom_components.eos_energiezentrale.energy.controller.monotonic", return_value=0),
+        with (patch("custom_components.eos_energiezentrale.energy.control.controller.datetime") as clock,
+              patch("custom_components.eos_energiezentrale.energy.control.controller.monotonic", return_value=0),
               patch.object(self.app.stop_event, "wait", side_effect=lambda _: self.app.stop_event.set())):
             clock.now.return_value = NOW
             self.app.run()
@@ -354,8 +354,8 @@ class ControllerRequirements(ControllerCase):
         self.app.set_armed(True)
         self.box.charge.side_effect = OSError("Connection lost while setting current")
         self.box.pause.side_effect = OSError("Charger still offline")
-        with (patch("custom_components.eos_energiezentrale.energy.controller.datetime") as clock,
-              patch("custom_components.eos_energiezentrale.energy.controller.monotonic", return_value=0),
+        with (patch("custom_components.eos_energiezentrale.energy.control.controller.datetime") as clock,
+              patch("custom_components.eos_energiezentrale.energy.control.controller.monotonic", return_value=0),
               patch.object(self.app.stop_event, "wait", side_effect=lambda _: self.app.stop_event.set())):
             clock.now.return_value = NOW
             self.app.run()

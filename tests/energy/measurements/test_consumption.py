@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
-from custom_components.eos_energiezentrale.energy.consumption import ConsumptionBalance, split_vehicles
+from custom_components.eos_energiezentrale.energy.measurements.consumption import (
+    ConsumptionBalance, split_vehicles,
+)
 
 T0 = datetime(2026, 11, 18, 17, 0, tzinfo=timezone.utc)
 
@@ -114,8 +116,8 @@ def test_vehicle_split():
 
 def test_accounting_attributes_a_deviating_measured_total_without_unknown_share():
     from zoneinfo import ZoneInfo
-    from custom_components.eos_energiezentrale.energy.accounting import Accounting
-    from custom_components.eos_energiezentrale.energy.consumption import apply_balance
+    from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting
+    from custom_components.eos_energiezentrale.energy.measurements.consumption import apply_balance
     from helpers.common import temporary_project_directory
 
     def report(with_balance):

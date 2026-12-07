@@ -110,8 +110,8 @@ def test_each_vehicle_has_its_own_missing_value_timer():
 
 
 def test_soc_report_beyond_the_age_limit_is_no_charging_basis_and_warns(control):
-    from custom_components.eos_energiezentrale.energy.controller import CAR_SOC_MAX_AGE_S
-    from custom_components.eos_energiezentrale.energy.settings import daily_settings
+    from custom_components.eos_energiezentrale.energy.control.controller import CAR_SOC_MAX_AGE_S
+    from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
     from helpers.controller import state
     control.config.daily = daily_settings({'fast':True, 'target_soc':80}, 20)
     control.app.set_armed(True)
@@ -136,7 +136,7 @@ def test_soc_report_beyond_the_age_limit_is_no_charging_basis_and_warns(control)
 
 
 def test_diagnostics_use_the_same_vehicle_soc_age_limit_as_control(control):
-    from custom_components.eos_energiezentrale.energy.measurement_sources import CAR_SOC_MAX_AGE_S
+    from custom_components.eos_energiezentrale.energy.measurements.sources import CAR_SOC_MAX_AGE_S
     from helpers.controller import state
     for age, available in ((7200, True), (CAR_SOC_MAX_AGE_S + 1, False)):
         rows = control.states(when=NOW)

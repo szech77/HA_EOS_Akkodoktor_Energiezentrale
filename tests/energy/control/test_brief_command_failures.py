@@ -5,8 +5,8 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.energy import plugin_diagnostics
-from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
-from custom_components.eos_energiezentrale.energy.controller import COMMAND_RETRY_S
+from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.control.controller import COMMAND_RETRY_S
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
 from custom_components.eos_energiezentrale.energy.failures import brief_device_failure
 from helpers.common import NOW
@@ -83,7 +83,7 @@ def test_a_fleet_sends_its_storage_command_through_the_retry():
     import json
     from unittest.mock import Mock
     from helpers.common import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import create_controller
+    from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
     from helpers.common import instruction, temporary_project_directory
     from helpers.controller import LocalHA, definitions
     with temporary_project_directory() as directory:
@@ -125,8 +125,9 @@ def test_an_isolated_timeout_after_a_quiet_spell_starts_a_new_grace():
 
 
 def test_transient_grace_gap():
-    from custom_components.eos_energiezentrale.energy.status import (
-        DEVICE_FAILURE_GAP_S, DEVICE_READ_GRACE_S, TransientGrace)
+    from custom_components.eos_energiezentrale.energy.views.status import (
+        DEVICE_FAILURE_GAP_S, DEVICE_READ_GRACE_S, TransientGrace,
+    )
     grace, timeout = TransientGrace(DEVICE_READ_GRACE_S, DEVICE_FAILURE_GAP_S), {'exception': 'TimeoutError'}
     at = lambda seconds: NOW + timedelta(seconds=seconds)  # noqa: E731
     assert not grace.visible('apply', timeout, at(0))

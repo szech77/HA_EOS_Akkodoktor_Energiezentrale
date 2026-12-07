@@ -5,7 +5,7 @@ import struct
 from threading import Thread
 from unittest.mock import patch
 
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS
 
 from helpers.common import NOW
 
@@ -120,7 +120,7 @@ class Request(socketserver.BaseRequestHandler):
 def inverter(address=40342, export=False):
     # Separate Solar API simulation; the TCP server below serves SunSpec only.
     with Inverter(address) as server, patch(
-        'custom_components.eos_energiezentrale.energy._fronius_backup.request',
+        'custom_components.eos_energiezentrale.energy.plugins._fronius_backup.request',
         return_value={'Head':{'Status':{'Code':0}, 'Timestamp':NOW.isoformat()},
                       'Body':{'Data':{'Site':{'BackupMode':False}}}}):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)

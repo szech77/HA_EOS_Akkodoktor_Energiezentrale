@@ -3,10 +3,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.accounting import empty
-from custom_components.eos_energiezentrale.energy.power_profile import power_profile
-from custom_components.eos_energiezentrale.energy.pv_report import pv_forecast
-from custom_components.eos_energiezentrale.energy.report_values import report_values
+from custom_components.eos_energiezentrale.energy.accounting.ledger import empty
+from custom_components.eos_energiezentrale.energy.views.power_profile import power_profile
+from custom_components.eos_energiezentrale.energy.views.pv_report import pv_forecast
+from custom_components.eos_energiezentrale.energy.accounting.report_values import report_values
 
 ZONE = 'Europe/Berlin'
 # 2026-11-18 12:30 local time (UTC+1).
@@ -93,7 +93,7 @@ def test_pv_destinations_and_uncovered_supply_per_bin_and_period():
 
 
 def test_power_profile_splits_pv_destinations_and_battery_origin_per_hour():
-    from custom_components.eos_energiezentrale.energy.power_profile import battery_origin
+    from custom_components.eos_energiezentrale.energy.views.power_profile import battery_origin
     start = datetime(2026, 11, 17, 23, tzinfo=timezone.utc)
     hour = start.isoformat()
     report = {'consumers': {'house': {'bins': [{'time': hour, 'sources': {'battery': {'kwh': 2, 'pv_kwh': 1.5, 'grid_kwh': .5}}}]}}}

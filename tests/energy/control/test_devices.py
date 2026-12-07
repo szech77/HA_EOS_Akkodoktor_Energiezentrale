@@ -8,10 +8,10 @@ import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from custom_components.eos_energiezentrale.energy.contracts import InverterDriver, PluginContractError
-from custom_components.eos_energiezentrale.energy.devices import device_rows, DeviceSite
+from custom_components.eos_energiezentrale.energy.control.devices import device_rows, DeviceSite
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import INVERTER_DRIVERS
-from custom_components.eos_energiezentrale.energy.plugin_registry import validate_class
+from custom_components.eos_energiezentrale.energy.control.drivers import INVERTER_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.plugin_registry import validate_class
 
 from helpers.common import NOW
 from helpers.fronius_modbus import inverter
@@ -37,7 +37,7 @@ def test_mixed_storage_plugins_sum_capacity_soc_generation_and_house_balance():
 def test_mixed_storage_dispatch_respects_individual_soc_and_hardware_caps():
     extra,ha=storage()
     extra['charge_w']=10000  # Actual HA helper advertises only 2 kW.
-    with inverter() as (_,server),patch('custom_components.eos_energiezentrale.energy.devices.datetime') as clock:
+    with inverter() as (_,server),patch('custom_components.eos_energiezentrale.energy.control.devices.datetime') as clock:
         clock.now.return_value=NOW
         site=DeviceSite(ha,[primary(server),extra])
         site.apply(BatteryCommand('grid_charge',7000,min_soc=20,max_soc=90),ha.rows)
@@ -82,7 +82,7 @@ def test_missing_pv_or_stale_ac_is_not_a_complete_site_sum():
 
 def test_storage_failure_is_reported_and_releases_other_plugins():
     extra,ha=storage()
-    with inverter() as (_,server),patch('custom_components.eos_energiezentrale.energy.devices.datetime') as clock:
+    with inverter() as (_,server),patch('custom_components.eos_energiezentrale.energy.control.devices.datetime') as clock:
         clock.now.return_value=NOW
         site=DeviceSite(ha,[primary(server),extra])
         site.apply(BatteryCommand('grid_charge',3000,min_soc=20,max_soc=90),ha.rows)
@@ -95,7 +95,7 @@ def test_storage_failure_is_reported_and_releases_other_plugins():
 
 def test_mixed_pool_rejects_pv_support_above_eligible_hardware_power():
     extra,ha=storage()
-    with inverter() as (_,server),patch('custom_components.eos_energiezentrale.energy.devices.datetime') as clock:
+    with inverter() as (_,server),patch('custom_components.eos_energiezentrale.energy.control.devices.datetime') as clock:
         clock.now.return_value=NOW
         server.registers[server.base+6]=2000
         site=DeviceSite(ha,[primary(server),extra])
@@ -153,8 +153,8 @@ def test_inverter_plugins_cannot_bypass_sanitising_and_never_expose_commands():
 
 def test_storage_group_reports_summed_power_limits_to_control_and_eos(tmp_path):
     from unittest.mock import Mock
-    from custom_components.eos_energiezentrale.energy.controller import Controller
-    from custom_components.eos_energiezentrale.energy.settings import Configuration
+    from custom_components.eos_energiezentrale.energy.control.controller import Controller
+    from custom_components.eos_energiezentrale.energy.control.settings import Configuration
     first,_=storage()
     second=deepcopy(first)
     second.update(id='second',name='Second battery',capacity_wh=8000,charge_w=3000,discharge_w=2500,

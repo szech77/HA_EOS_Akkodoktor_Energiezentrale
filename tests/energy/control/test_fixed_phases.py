@@ -7,8 +7,8 @@ import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import WallboxReading
 from custom_components.eos_energiezentrale.energy.failures import BackendError
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
-from custom_components.eos_energiezentrale.energy.vehicle_limits import charging_profile, fixed_phases
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.vehicles.limits import charging_profile, fixed_phases
 from helpers.common import NOW
 import helpers.controller as requirements
 

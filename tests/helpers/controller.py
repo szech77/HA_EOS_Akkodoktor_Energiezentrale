@@ -11,13 +11,13 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import Measurement, WallboxReading
-from custom_components.eos_energiezentrale.energy.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import BatteryReading, Fronius
-from custom_components.eos_energiezentrale.energy.fleet import create_controller, reserved_grid
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
-from custom_components.eos_energiezentrale.energy.status import view_state
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.energy.control.drivers import BatteryReading, Fronius
+from custom_components.eos_energiezentrale.energy.control.fleet import create_controller, reserved_grid
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.views.status import view_state
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 
 from helpers.common import DEFAULTS, instruction, LIMITS, NOW, temporary_project_directory
 

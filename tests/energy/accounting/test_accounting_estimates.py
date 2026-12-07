@@ -8,8 +8,8 @@ from unittest import TestCase
 from unittest.mock import Mock,patch
 from zoneinfo import ZoneInfo
 
-from custom_components.eos_energiezentrale.energy.accounting import Accounting,empty
-from custom_components.eos_energiezentrale.energy.accounting_history import reconstruct
+from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting, empty
+from custom_components.eos_energiezentrale.energy.accounting.history import reconstruct
 from helpers.accounting import sample
 from helpers.common import NOW, temporary_project_directory
 

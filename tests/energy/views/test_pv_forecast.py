@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from custom_components.eos_energiezentrale.energy.presentation import daily_pv_forecast
+from custom_components.eos_energiezentrale.energy.views.presentation import daily_pv_forecast
 
 
 def test_forecast_splits_midnight_and_does_not_double_count_overlaps():

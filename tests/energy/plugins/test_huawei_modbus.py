@@ -3,11 +3,11 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy import _modbus_tcp
-from custom_components.eos_energiezentrale.energy._modbus_tcp import ModbusError
+from custom_components.eos_energiezentrale.energy.plugins import _modbus_tcp
+from custom_components.eos_energiezentrale.energy.plugins._modbus_tcp import ModbusError
 from custom_components.eos_energiezentrale.energy.contracts import UnsupportedFeature
 from custom_components.eos_energiezentrale.energy.domain import BatteryCommand
-from custom_components.eos_energiezentrale.energy.drivers import BATTERY_DRIVERS, INVERTER_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import BATTERY_DRIVERS, INVERTER_DRIVERS
 from custom_components.eos_energiezentrale.energy.plugins import huawei_modbus
 
 from helpers.common import NOW
@@ -86,7 +86,7 @@ def test_rejected_meter_request_is_a_partial_failure():
 
 
 def test_device_site_reads_huawei_as_grid_source():
-    from custom_components.eos_energiezentrale.energy.devices import DeviceSite
+    from custom_components.eos_energiezentrale.energy.control.devices import DeviceSite
     with huawei() as (_,_server,params):
         site=DeviceSite(None,[{'id':'huawei','name':'Huawei','kind':'battery','plugin':'huawei_modbus',
             'parameters':params,'charge_w':5000,'discharge_w':4500,'capacity_wh':10000,'grid_source':True}])

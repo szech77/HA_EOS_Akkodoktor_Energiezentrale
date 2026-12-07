@@ -7,8 +7,8 @@ from homeassistant.components.weather import WeatherEntityFeature
 from homeassistant.exceptions import HomeAssistantError
 
 from .energy.domain import instant, number
-from .energy.presentation import WEATHER_CONDITIONS, weather_source
-from .energy.status import failure_details
+from .energy.views.presentation import WEATHER_CONDITIONS, weather_source
+from .energy.views.status import failure_details
 
 
 def bounded(value, minimum, maximum):

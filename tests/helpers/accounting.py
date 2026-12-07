@@ -1,5 +1,5 @@
 """Shared test helpers (accounting); no tests are defined here."""
-from custom_components.eos_energiezentrale.energy.efficiency_curves import battery_curves, inverter_curves
+from custom_components.eos_energiezentrale.energy.eos.efficiency_curves import battery_curves, inverter_curves
 
 from helpers.common import NOW
 

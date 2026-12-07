@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.eos_energiezentrale.energy.clients import RequestDeadline
-from custom_components.eos_energiezentrale.energy.drivers import WALLBOX_DRIVERS
+from custom_components.eos_energiezentrale.energy.control.drivers import WALLBOX_DRIVERS
 from custom_components.eos_energiezentrale.energy.plugins.goe_http_v2 import GoEAPIError
 from custom_components.eos_energiezentrale.energy.plugins.nrgkick_local import NRGkickAPIError
 from helpers.common import NOW

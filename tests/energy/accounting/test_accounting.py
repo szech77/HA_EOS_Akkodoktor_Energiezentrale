@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
-from custom_components.eos_energiezentrale.energy.accounting import Accounting, checked_settings
+from custom_components.eos_energiezentrale.energy.accounting.ledger import Accounting, checked_settings
 from custom_components.eos_energiezentrale.energy.clients import EOS
 
 from helpers.accounting import sample
@@ -59,7 +59,7 @@ class EnergyAccountingRequirements(TestCase):
         self.assertAlmostEqual(self.ledger.stock["kwh"],0.)
 
     def test_discharged_energy_keeps_the_pv_and_grid_origin_of_its_charge(self):
-        from custom_components.eos_energiezentrale.energy.report_values import battery_origin
+        from custom_components.eos_energiezentrale.energy.accounting.report_values import battery_origin
         self.ledger.configure({"pv_price_ct":10})
         self.ledger.stock={"kwh":0.,"cost":0.,"unknown":0.}
         row=sample(solar=7500,grid=2500,battery_charge=10000,house_total=0,house=0,heat=0,car=0)
@@ -86,7 +86,7 @@ class EnergyAccountingRequirements(TestCase):
         self.assertAlmostEqual(origin["pv_direct"]["price_ct"],10)
 
     def test_stock_without_recorded_origin_is_reported_as_unknown_origin(self):
-        from custom_components.eos_energiezentrale.energy.report_values import report_values
+        from custom_components.eos_energiezentrale.energy.accounting.report_values import report_values
         self.ledger.stock={"kwh":9.,"cost":2.7,"unknown":0.}
         self.ledger.initial_pv_valued=True
         result=self.report_minute(solar=0,grid=0,battery_discharge=3600,battery_soc=90)
@@ -308,7 +308,7 @@ class EnergyAccountingRequirements(TestCase):
 
     def test_influx_reconstruction_clips_at_live_recording_without_double_counting(self):
         from types import SimpleNamespace
-        from custom_components.eos_energiezentrale.energy.accounting_history import reconstruct, merge_reconstruction
+        from custom_components.eos_energiezentrale.energy.accounting.history import reconstruct, merge_reconstruction
         start=datetime(2026,11,9,0,0,tzinfo=ZoneInfo("Europe/Berlin"))
         live_start=start+timedelta(minutes=2)
         self.ledger.observe(sample(live_start))
@@ -325,7 +325,7 @@ class EnergyAccountingRequirements(TestCase):
         self.assertAlmostEqual(result["consumers"]["house"]["total"]["kwh"],.09)
         self.assertAlmostEqual(result["consumers"]["house"]["total"]["seconds"],180)
         self.assertTrue(result["reconstructed"])
-        from custom_components.eos_energiezentrale.energy.report_values import report_values
+        from custom_components.eos_energiezentrale.energy.accounting.report_values import report_values
         total = report_values(result)['total']
         self.assertAlmostEqual(total['total']['kwh'], .18)
         self.assertAlmostEqual(total['total']['cost_eur'], .027)
@@ -356,7 +356,7 @@ class EnergyAccountingRequirements(TestCase):
 
     def test_hourly_tariff_remains_valid_between_historical_power_buckets(self):
         from types import SimpleNamespace
-        from custom_components.eos_energiezentrale.energy.accounting_history import reconstruct
+        from custom_components.eos_energiezentrale.energy.accounting.history import reconstruct
         start=datetime(2026,11,9,0,0,tzinfo=ZoneInfo("Europe/Berlin"))
         report=self.ledger.report({"period":"day","date":"2026-11-09"},start)
         config=SimpleNamespace(options={**{key+"_entity":"sensor."+key for key in ("pv","house","grid","price")},"heat_entity":"","wallbox_type":"none"},

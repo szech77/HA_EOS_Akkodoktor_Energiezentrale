@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import BatteryFeatures, BatteryReading, WallboxFeatures, WallboxReading
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
 from helpers.common import NOW
 
 
@@ -313,7 +313,7 @@ def test_shared_battery_budget_does_not_start_two_cars_on_the_same_small_surplus
         assert app.targets['first']==1380 and app.targets.get('second',0)==0
         command=app.battery_driver.apply.call_args.args[0]
         assert command.charge_w==0 and command.discharge_w==opts['battery_discharge_w']
-        from custom_components.eos_energiezentrale.energy.fleet import create_controller
+        from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
         restored=create_controller(ha,opts,directory)
         assert restored.config.daily['battery_pv_start'] is True
         assert restored.config.daily['battery_pv_min_soc']==40

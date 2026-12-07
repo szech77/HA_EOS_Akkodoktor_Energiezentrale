@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.pv_view import pv_effects, pv_hours, pv_now, weather_days
+from custom_components.eos_energiezentrale.energy.views.pv import pv_effects, pv_hours, pv_now, weather_days
 
 # 14:30 local time in Berlin (UTC+1).
 NOW = datetime(2026, 11, 18, 13, 30, tzinfo=timezone.utc)

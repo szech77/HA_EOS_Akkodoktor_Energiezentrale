@@ -6,8 +6,10 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.fleet import create_controller
-from custom_components.eos_energiezentrale.energy.history import forecast_rows,forecast_vehicle_resource
+from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
+from custom_components.eos_energiezentrale.energy.measurements.history import (
+    forecast_rows, forecast_vehicle_resource,
+)
 from helpers.common import NOW, instruction, temporary_project_directory
 from helpers.controller import LocalHA, definitions
 

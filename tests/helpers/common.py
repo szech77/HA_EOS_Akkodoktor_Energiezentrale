@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 import shutil
+import tempfile
 from uuid import uuid4
 
 from custom_components.eos_energiezentrale.const import DEFAULTS as PRODUCT_DEFAULTS
@@ -34,11 +35,14 @@ def instruction(when, mode="IDLE", factor=1):
 
 @contextmanager
 def temporary_project_directory():
-    path = Path.cwd() / (".test-" + uuid4().hex)
+    # Outside the repository: a synchronised folder (e.g. OneDrive) briefly locks fresh files, and the
+    # atomic replace of persisted settings then fails at random in parallel runs.
+    base = Path(tempfile.gettempdir()).resolve()
+    path = base / ("eos-test-" + uuid4().hex)
     path.mkdir()
     try:
         yield path
     finally:
-        if path.resolve().parent != Path.cwd().resolve():
-            raise ValueError("Test directory escaped the working directory")
+        if path.resolve().parent != base:
+            raise ValueError("Test directory escaped the temporary directory")
         shutil.rmtree(path)

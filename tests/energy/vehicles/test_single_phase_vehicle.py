@@ -7,12 +7,12 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import WallboxReading
-from custom_components.eos_energiezentrale.energy.fleet import vehicle_options
-from custom_components.eos_energiezentrale.energy.settings import daily_settings
-from custom_components.eos_energiezentrale.energy.vehicle_limits import (
+from custom_components.eos_energiezentrale.energy.control.fleet import vehicle_options
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
+from custom_components.eos_energiezentrale.energy.vehicles.limits import (
     charging_profile, reported_box, vehicle_box,
 )
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 
 from helpers.common import DEFAULTS, NOW
 import helpers.controller as requirements

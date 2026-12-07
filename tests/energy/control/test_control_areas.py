@@ -10,7 +10,7 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.eos_energiezentrale.energy.contracts import BatteryFeatures
-from custom_components.eos_energiezentrale.energy.settings import daily_settings, load_control_scope
+from custom_components.eos_energiezentrale.energy.control.settings import daily_settings, load_control_scope
 from helpers.common import NOW
 import helpers.controller as requirements
 
@@ -136,7 +136,7 @@ def test_persisted_scope_is_restored_and_older_control_file_changes_win(tmp_path
 
 
 def test_controller_restores_the_persisted_scope_and_owns_only_those_areas(control):
-    from custom_components.eos_energiezentrale.energy.controller import Controller
+    from custom_components.eos_energiezentrale.energy.control.controller import Controller
     control.config.control_scope = {'battery': False, 'vehicle': True}
     app = Controller(control.ha, control.config)
     assert app.restore_pending and app.holding == {'vehicle'}

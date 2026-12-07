@@ -5,10 +5,10 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.eos_energiezentrale.const import DEFAULTS
-from custom_components.eos_energiezentrale.energy.controller import Controller
+from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.energy.contracts import BatteryReading
-from custom_components.eos_energiezentrale.energy.settings import Configuration
-from custom_components.eos_energiezentrale.validation import validate_options
+from custom_components.eos_energiezentrale.energy.control.settings import Configuration
+from custom_components.eos_energiezentrale.flow.validation import validate_options
 from helpers.common import NOW, instruction, temporary_project_directory
 from helpers.controller import OPTIONS, ControllerCase
 

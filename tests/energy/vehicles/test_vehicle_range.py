@@ -5,9 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy.fleet import vehicle_options
-from custom_components.eos_energiezentrale.energy.source_diagnostics import source_diagnostics
-from custom_components.eos_energiezentrale.energy.vehicle_projection import car_range_view
+from custom_components.eos_energiezentrale.energy.control.fleet import vehicle_options
+from custom_components.eos_energiezentrale.energy.measurements.diagnostics import source_diagnostics
+from custom_components.eos_energiezentrale.energy.vehicles.projection import car_range_view
 from helpers.common import NOW
 import helpers.controller as requirements
 from helpers.controller import definitions
@@ -79,7 +79,7 @@ def test_each_vehicle_maps_its_own_range_sensor():
 
 def test_single_listed_vehicle_uses_the_source_sensor_end_to_end(tmp_path):
     from custom_components.eos_energiezentrale.const import DEFAULTS
-    from custom_components.eos_energiezentrale.energy.fleet import create_controller
+    from custom_components.eos_energiezentrale.energy.control.fleet import create_controller
     from helpers.controller import LocalHA
     options = {**DEFAULTS, 'vehicles': json.dumps(definitions()[:1]), 'heat_entity': '', 'car_range_entity': 'sensor.range'}
     ha = LocalHA(options)
@@ -98,7 +98,7 @@ def test_single_listed_vehicle_uses_the_source_sensor_end_to_end(tmp_path):
 
 
 def test_a_restart_keeps_the_learned_factor_while_the_soc_is_low(control):
-    from custom_components.eos_energiezentrale.energy.controller import Controller
+    from custom_components.eos_energiezentrale.energy.control.controller import Controller
     assert poll(control, 0, .4, 200)['live']['car_range_per_soc'] == pytest.approx(5)
     stored = json.loads((control.directory / 'range_factors.json').read_text(encoding='utf-8'))
     assert stored == {'vehicle': pytest.approx(5)}
@@ -109,7 +109,7 @@ def test_a_restart_keeps_the_learned_factor_while_the_soc_is_low(control):
 
 
 def test_range_factors_are_kept_per_vehicle_and_small_drifts_are_not_written(tmp_path):
-    from custom_components.eos_energiezentrale.energy.vehicle_projection import RangeFactors
+    from custom_components.eos_energiezentrale.energy.vehicles.projection import RangeFactors
     factors = RangeFactors(tmp_path)
     factors.learn('first', 5.0)
     factors.learn('second', 4.0)
@@ -128,7 +128,7 @@ def test_range_factors_are_kept_per_vehicle_and_small_drifts_are_not_written(tmp
 
 
 def test_unreadable_or_invalid_range_factors_are_ignored_and_logged(tmp_path, caplog):
-    from custom_components.eos_energiezentrale.energy.vehicle_projection import RangeFactors
+    from custom_components.eos_energiezentrale.energy.vehicles.projection import RangeFactors
     path = tmp_path / 'range_factors.json'
     path.write_text('{"first": -1, "second": "4", "third": 3.5, "4": true}', encoding='utf-8')
     assert RangeFactors(tmp_path).values == {'third': 3.5}
@@ -141,7 +141,7 @@ def test_unreadable_or_invalid_range_factors_are_ignored_and_logged(tmp_path, ca
 
 def test_a_failed_save_keeps_the_factor_and_is_logged_once(tmp_path, caplog):
     from unittest.mock import patch
-    from custom_components.eos_energiezentrale.energy.vehicle_projection import RangeFactors
+    from custom_components.eos_energiezentrale.energy.vehicles.projection import RangeFactors
     factors = RangeFactors(tmp_path)
     with caplog.at_level('INFO'):
         with patch('pathlib.Path.replace', side_effect=PermissionError()):
