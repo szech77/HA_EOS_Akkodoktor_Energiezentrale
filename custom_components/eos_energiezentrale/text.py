@@ -22,4 +22,4 @@ class EnergyText(EnergyEntity, TextEntity):
     async def async_set_value(self, value):
         if (self.coordinator.data or {}).get('settings', {}).get('charge_plans') is not None:
             raise ValueError('Edit charging goals in the vehicle panel')
-        await self.coordinator.async_change(settings={self.key: value})
+        await self.coordinator.async_change(settings={self.key: value}, source=self.change_source())

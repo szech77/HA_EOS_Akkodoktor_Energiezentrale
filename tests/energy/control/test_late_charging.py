@@ -1,5 +1,6 @@
 """Charging as late as possible: grid charging waits for the latest start, PV surplus does not."""
 from datetime import timedelta
+import logging
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -102,3 +103,14 @@ def test_after_the_latest_start_the_vehicle_charges_with_full_power(case):
     amps, _ = case.box.charge.call_args.args
     # Full power: the maximum current up to the 11 kW limit of the plan (15.9 A on three phases).
     assert amps == pytest.approx(11000 / 690, abs=.1)
+
+
+def test_the_late_charging_decision_is_logged_once_per_change_without_values(case, caplog):
+    caplog.set_level(logging.INFO, 'custom_components.eos_energiezentrale')
+    run(case, NOW + timedelta(hours=12))
+    assert caplog.text.count('Vehicle late charging decision: state=hold') == 1
+    run(case, NOW + timedelta(hours=3))
+    assert caplog.text.count('Vehicle late charging decision: state=charge') == 1
+    decisions = [record.getMessage() for record in caplog.records if 'late charging decision' in record.getMessage()]
+    # Only the state: no target, SoC or latest start time.
+    assert decisions == ['Vehicle late charging decision: state=hold', 'Vehicle late charging decision: state=charge']

@@ -34,6 +34,10 @@ from .energy.views.pv import pv_effects, pv_hours, pv_now, weather_days
 from .energy.views.status import view_state
 
 _LOGGER = logging.getLogger(__name__)
+# Charging switches whose state is logged on every change; other settings only by name,
+# since targets and departure times are personal planning data.
+LOGGED_SWITCHES = ('fast', 'pv', 'phase_auto', 'battery_pv_support', 'battery_pv_start')
+CHANGE_SOURCES = ('panel', 'entity:user', 'entity:automation', 'entity:system')
 
 
 class EnergyCoordinator(DataUpdateCoordinator):
@@ -205,7 +209,28 @@ class EnergyCoordinator(DataUpdateCoordinator):
             return ()
         return tuple(child for _, child, _ in self.app.controllers) if hasattr(self.app, "controllers") else (self.app,)
 
-    async def async_change(self, *, enabled=None, settings=None, control=None):
+    def vehicle_settings(self):
+        """Current daily settings per vehicle scope, for change logging."""
+        return {f'vehicle/{index}': dict(vehicle.config.daily)
+                for index, vehicle in enumerate(self.vehicle_controllers(), 1)}
+
+    @staticmethod
+    def log_settings_changes(before, after, source):
+        """Log changed switches with their state and other changed settings by name only."""
+        for scope, previous in before.items():
+            current = after.get(scope, {})
+            changed = sorted(key for key in previous.keys() | current.keys() if previous.get(key) != current.get(key))
+            for key in changed:
+                if key in LOGGED_SWITCHES:
+                    _LOGGER.info('Charging mode changed: mode=%s state=%s scope=%s source=%s',
+                                 key, 'on' if current.get(key) else 'off', scope, source)
+            others = [key for key in changed if key not in LOGGED_SWITCHES]
+            if others:
+                _LOGGER.info('Charging settings changed: keys=%s scope=%s source=%s', ','.join(others), scope, source)
+
+    async def async_change(self, *, enabled=None, settings=None, control=None, source='panel'):
+        if source not in CHANGE_SOURCES:
+            raise ValueError('Unknown change source')
         area = 'api/control' if enabled is not None or control is not None else 'api/settings'
         async with self.work_lock:
             if self.closing:
@@ -213,6 +238,7 @@ class EnergyCoordinator(DataUpdateCoordinator):
             def change(settings=settings):
                 with self.app.lock:
                     now = datetime.now(timezone.utc)
+                    before = self.vehicle_settings()
                     if settings is not None:
                         settings = settings_payload(settings, self.app.config.zone)
                     previous_goals = [(vehicle, desired_goal(vehicle, now))
@@ -258,6 +284,7 @@ class EnergyCoordinator(DataUpdateCoordinator):
                         if previous != desired_goal(vehicle, now):
                             vehicle.goal_sync_revision += 1
                             vehicle.goal_at = None
+                    self.log_settings_changes(before, self.vehicle_settings(), source)
                     return self.app.snapshot(datetime.now(timezone.utc))
             try:
                 result = await self.hass.async_add_executor_job(change)
@@ -268,6 +295,10 @@ class EnergyCoordinator(DataUpdateCoordinator):
                 result = await self.hass.async_add_executor_job(self.app.snapshot, datetime.now(timezone.utc))
                 self.async_set_updated_data(result)
                 raise
+            if enabled is not None:
+                _LOGGER.info('Control changed: area=all state=%s source=%s', 'on' if enabled else 'off', source)
+            for name, value in (control or {}).items():
+                _LOGGER.info('Control changed: area=%s state=%s source=%s', name, 'on' if value else 'off', source)
             self.eos_sync.schedule_battery()
             self.eos_sync.schedule_goals()
             self.report_success(area)

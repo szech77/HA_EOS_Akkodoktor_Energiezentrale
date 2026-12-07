@@ -19,6 +19,15 @@ class EnergyEntity(CoordinatorEntity):
             model="Akkudoktor EOS energy controller",
         )
 
+    def change_source(self):
+        """Who triggered the running service call: a person, an automation or script, or HA itself.
+
+        Only the kind is reported, never a user identity."""
+        context = self._context
+        if context is not None and context.parent_id:
+            return 'entity:automation'
+        return 'entity:user' if context is not None and context.user_id else 'entity:system'
+
     @property
     def available(self):
         return super().available and not self.coordinator.closing

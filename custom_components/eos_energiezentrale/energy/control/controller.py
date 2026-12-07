@@ -133,6 +133,7 @@ class Controller:
         # reading this cycle is such a held one (see read_control_input).
         self.valid_reads = {}
         self.read_hold = set()
+        self.logged_holds = set()
         self.battery_control_mode = None
         self.backup_paused = False
         self.backup_pause_applied = False
@@ -197,6 +198,7 @@ class Controller:
         self.vehicle_power_gap_since = None
         # Charging as late as possible for goals marked "late" (see late_charging).
         self.late_charging = LateCharging()
+        self.late_logged = 'off'
         # The wallbox reading of this cycle as the plugin reported it (see reported_box).
         self.wallbox_reading = None
         # Last logged cause of a control-initiated wallbox pause (see note_car_pause).
@@ -561,6 +563,7 @@ class Controller:
             return value if held is None else held
         self.valid_reads[area] = (value, now)
         self.read_hold.discard(area)
+        self.note_hold_end(area, 'valid_reading')
         return value
 
     def held_read(self, area, now, value=None):
@@ -579,9 +582,21 @@ class Controller:
                          replace(value, watts=last[0].watts, sample=last[0].sample,
                                  status=last[0].status) != last[0]))):
             self.read_hold.discard(area)
+            self.note_hold_end(area, 'not_held')
             return None
         self.read_hold.add(area)
+        if area not in self.logged_holds:
+            self.logged_holds.add(area)
+            # Debug only: brief outages are bridged on purpose and must not flood the log.
+            _LOGGER.debug('Device reading held: area=%s; the last valid reading stands in and the device '
+                         'gets no new command', area)
         return last[0]
+
+    def note_hold_end(self, area, reason):
+        """Log the end of a held reading once: a valid reading again, or no longer bridgeable."""
+        if area in self.logged_holds:
+            self.logged_holds.discard(area)
+            _LOGGER.debug('Device reading hold ended: area=%s reason=%s', area, reason)
 
     def run(self):
         while not self.stop_event.is_set():
@@ -1404,6 +1419,10 @@ class Controller:
         pv = (not daily["fast"] and ((daily["pv"] and (no_soc or self.soc is not None and self.soc < daily["pv_target_soc"]))
                                      or bool(plan_pv)))
         late, late_start = self.late_decision(now, departure) if car_enabled else ('off', None)
+        if late != self.late_logged:
+            # Only the decision; SoC, target and the latest start time are not logged.
+            _LOGGER.info('Vehicle late charging decision: state=%s', late)
+            self.late_logged = late
         if late == 'charge':
             # The latest start has passed: full power until the goal, with or without an EOS plan.
             planned, plan_pv = maximum_power, False

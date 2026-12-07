@@ -47,6 +47,22 @@ einer Änderung; Messwerte, Ziel-SoC und Abfahrtszeit werden nicht protokolliert
   gilt oder worauf die Regelung wartet (`goal_pending`, `limits_pending`,
   `plan_pending`), die geplante EOS-Betriebsart mit Faktor, der Beginn der aktuellen
   Planvorgabe und der Berechnungszeitpunkt des Plans.
+- `Vehicle late charging decision: state=…` für ein Ladeziel „so spät wie möglich“:
+  `off`, `hold` (Netzladen wartet auf den spätesten Start) oder `charge` (der späteste
+  Start ist erreicht, es wird mit voller Leistung geladen, auch ohne EOS-Plan).
+  SoC, Ziel und Startzeit werden nicht protokolliert.
+
+Änderungen an Einstellungen und Steuerung stehen als INFO mit ihrer Quelle im Log:
+`Charging mode changed: mode=<fast|pv|phase_auto|battery_pv_support|battery_pv_start>
+state=<on|off> scope=vehicle/<n> source=<quelle>` für die Schalter,
+`Charging settings changed: keys=<namen> scope=vehicle/<n> source=<quelle>` für alle
+übrigen Einstellungen, nur mit ihren Namen (Ziel-SoC, Abfahrtszeiten oder Grenzwerte
+werden nicht protokolliert), und `Control changed: area=<all|battery|vehicle>
+state=<on|off> source=<quelle>` für das Übernehmen und Abgeben der Steuerung. Die Quelle
+ist `panel`, `entity:user` (eine Person über die HA-Oberfläche), `entity:automation`
+(eine Automation oder ein Skript) oder `entity:system` (z. B. eine andere Integration);
+Benutzerkennungen werden nicht protokolliert. Eine abgelehnte Änderung erscheint nur als
+Hinweis `invalid_settings` bzw. `change_unconfirmed`.
 
 Die Anordnung der Übersicht verwendet die Kennung `api/overview` für Anfragen,
 `overview_layout` für eine unlesbare oder ungültige gespeicherte Anordnung
@@ -130,6 +146,9 @@ oder ungültige Antworten, erscheinen sofort; die Regelung überbrückt sie trot
 höchstens 30 Sekunden (Wallbox: 120 Sekunden). Überschreitet der frische Netzbezug
 während einer überbrückten Wallbox-Ablesung die Netzbezugsgrenze, stoppt die Regelung
 die Wallbox trotzdem (`grid_limit_during_wallbox_hold`).
+Beginn und Ende einer solchen Überbrückung stehen nur im Debug-Log:
+`Device reading held: area=<wallbox_read|battery_read>` und
+`Device reading hold ended: area=… reason=<valid_reading|not_held>`.
 
 Dasselbe gilt, wenn eine zum Laden freigegebene Wallbox mit angestecktem Fahrzeug
 („verbunden“ oder „lädt“) keine Ladeleistung liefert und sich sonst nichts geändert hat; ein Wechsel nur zwischen
@@ -409,6 +428,27 @@ as HTTP 404 or invalid answers, appear at once; control still bridges them for a
 most 30 seconds (a wallbox: 120 seconds). If the fresh grid import exceeds the grid
 limit while a wallbox reading is bridged, control still stops the wallbox
 (`grid_limit_during_wallbox_hold`).
+The start and end of such a bridge are only in the debug log:
+`Device reading held: area=<wallbox_read|battery_read>` and
+`Device reading hold ended: area=… reason=<valid_reading|not_held>`.
+
+For vehicle planning the integration logs at INFO, once per change, why EOS replans and
+which plan controls charging: `Vehicle goal sent to EOS: reason=…`,
+`Vehicle charging limits sent to EOS: changed=…`,
+`Vehicle plan decision: state=… order=… factor=… since=… plan=…` and, for a goal
+"as late as possible", `Vehicle late charging decision: state=<off|hold|charge>`.
+Measurements, target SoC, departure and the latest start time are not logged.
+
+Settings and control changes are logged at INFO with their source:
+`Charging mode changed: mode=<fast|pv|phase_auto|battery_pv_support|battery_pv_start>
+state=<on|off> scope=vehicle/<n> source=<source>` for the switches,
+`Charging settings changed: keys=<names> scope=vehicle/<n> source=<source>` for all
+other settings, by name only (no targets, departure times or limits), and
+`Control changed: area=<all|battery|vehicle> state=<on|off> source=<source>` for taking
+over and releasing control. The source is `panel`, `entity:user` (a person in the HA
+interface), `entity:automation` (an automation or script) or `entity:system` (for
+example another integration); user identities are not logged. A rejected change only
+appears as the notice `invalid_settings` or `change_unconfirmed`.
 
 The same applies when a wallbox released for charging with a plugged vehicle
 ("connected" or "charging") returns no charging power and nothing else changed; a change only between
