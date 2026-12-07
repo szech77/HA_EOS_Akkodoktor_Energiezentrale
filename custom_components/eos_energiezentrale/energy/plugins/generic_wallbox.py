@@ -1,12 +1,10 @@
 """Generic wallbox: HA entities/helpers drive HA automations or hardware entities."""
 from dataclasses import replace
 
-from ..contracts import Measurement, PluginInfo, PluginField, WallboxFeatures
-from ..entity_wallbox import EntityWallbox
-from ..plugin_parameters import parameters
-from ..domain import instant, number
-from ..plugin_diagnostics import entity_reading, plugin_operation
-from ..failures import PluginParameterError
+from ..sdk import (
+    EntityWallbox, Measurement, PluginField, PluginInfo, PluginParameterError, WallboxFeatures,
+    entity_reading, instant, number, parameters, plugin_operation,
+)
 
 
 class GenericWallbox(EntityWallbox):

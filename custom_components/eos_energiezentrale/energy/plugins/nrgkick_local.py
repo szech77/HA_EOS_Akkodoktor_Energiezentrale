@@ -13,10 +13,10 @@ from time import monotonic
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, ProxyHandler, build_opener
 
-from ..clients import NoRedirect, RequestDeadline, base_url
-from ..contracts import WallboxDriver, WallboxReading, WallboxFeatures, PluginInfo, PluginField
-from ..sanitiser import bounded
-from ..failures import HardwareAPIError
+from ..sdk import (
+    HardwareAPIError, NoRedirect, PluginField, PluginInfo, RequestDeadline, WallboxDriver,
+    WallboxFeatures, WallboxReading, base_url, bounded,
+)
 
 
 REQUEST_DEADLINE_S = 5
@@ -42,7 +42,7 @@ class NRGkickLocal(WallboxDriver):
     )
 
     def __init__(self, ha, params):
-        from ..plugin_parameters import parameters
+        from ..sdk import parameters
         values = parameters(self.configuration, params)
         self.url = base_url(values["url"])
         self.username, self.password_env = values["username"] or "", values["password_env"] or ""
@@ -111,7 +111,7 @@ class NRGkickLocal(WallboxDriver):
         try:
             return self._sample(now)
         except NRGkickAPIError as error:
-            from ..plugin_diagnostics import partial_read_failure
+            from ..sdk import partial_read_failure
             partial_read_failure(self, error, 'telemetry')
             # Telemetry failure must still allow an independent confirmed pause
             # through /control, including during explicit disarm/unload.

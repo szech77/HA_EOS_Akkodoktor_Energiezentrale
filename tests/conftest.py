@@ -5,7 +5,10 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.eos_energiezentrale.energy import plugin_diagnostics
+from custom_components.eos_energiezentrale.energy.sdk import diagnostics as plugin_diagnostics
+
+# Fixtures shared by several test modules are registered here instead of imported per module.
+from helpers.release import project  # noqa: E402,F401
 
 _resolve = socket.getaddrinfo
 

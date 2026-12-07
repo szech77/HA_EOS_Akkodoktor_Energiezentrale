@@ -140,7 +140,7 @@ realer Hardware bestätigt.
 - [Bridge-Anleitung, Stand 2026.10.2](https://github.com/rosenrot00/esphome_modbus_bridge/blob/9119ba5b036af146eb8fb1e4a59aef29d4f63089/README.md)
 - [Bridge-Protokollimplementierung](https://github.com/rosenrot00/esphome_modbus_bridge/blob/9119ba5b036af146eb8fb1e4a59aef29d4f63089/components/modbus_bridge/modbus_bridge.cpp)
 - [Bridge-Konfigurationsschema](https://github.com/rosenrot00/esphome_modbus_bridge/blob/9119ba5b036af146eb8fb1e4a59aef29d4f63089/components/modbus_bridge/__init__.py)
-- [Deye-Plugin: Anschluss und Firmwaregrenzen](../PLUGINS.md#deye-sun-12k-sg04lp3-eu-direkt-über-modbus)
+- [Deye-Plugin: Anschluss und Firmwaregrenzen](PLUGINS.md#deye-sun-12k-sg04lp3-eu-direkt-über-modbus)
 
 Die Eignung ist eine Protokoll-/Quellcodeprüfung mit erfolgreicher
 Konfigurationsvalidierung und Codegenerierung. Eine Firmware wurde nicht kompiliert.

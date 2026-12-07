@@ -25,7 +25,7 @@
       "command": "${config:nodejs-testing.nodejsPath}",
       "args": [
         "--test",
-        "tests/*.test.cjs"
+        "tests/js/*.test.cjs"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

@@ -11,11 +11,10 @@ from time import monotonic, sleep
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, ProxyHandler, build_opener
 
-from ..clients import NoRedirect, RequestDeadline, base_url
-from ..contracts import WallboxDriver, WallboxFeatures, WallboxReading, PluginInfo, PluginField
-from ..plugin_parameters import parameters
-from ..sanitiser import bounded
-from ..failures import DeviceReadError, HardwareAPIError
+from ..sdk import (
+    DeviceReadError, HardwareAPIError, NoRedirect, PluginField, PluginInfo, RequestDeadline,
+    WallboxDriver, WallboxFeatures, WallboxReading, base_url, bounded, parameters,
+)
 
 REQUEST_TIMEOUT_S=3  # Socket inactivity timeout of one HTTP exchange.
 REQUEST_GRACE_S=2  # Total exchange deadline beyond the socket inactivity timeout.
@@ -269,7 +268,7 @@ class GoEHTTPv2(WallboxDriver):
         self._source_problems={}
         try: return self._observe(now)[0]
         except GoEAPIError as error:
-            from ..plugin_diagnostics import partial_read_failure
+            from ..sdk import partial_read_failure
             partial_read_failure(self, error, 'telemetry')
             return WallboxReading(None,'unavailable',False,None,None,None,None,None)
 

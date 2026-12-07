@@ -14,4 +14,7 @@ release-notes.md
 
 # Frontend: dependencies and the built Vue bundle (npm run build in frontend/)
 frontend/node_modules/
-custom_components/eos_energiezentrale/energy/web/vue/
+custom_components/eos_energiezentrale/panel/web/vue/
+
+# Local Claude Code settings may contain personal permissions
+.claude/settings.local.json

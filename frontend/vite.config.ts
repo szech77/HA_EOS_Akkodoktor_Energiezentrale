@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 
 // The bundle is served by the integration next to the existing panel files and loaded by
 // bootstrap.js as a classic script, so it is built as one self-contained IIFE.
-const outDir = fileURLToPath(new URL('../custom_components/eos_energiezentrale/energy/web/vue', import.meta.url))
+const outDir = fileURLToPath(new URL('../custom_components/eos_energiezentrale/panel/web/vue', import.meta.url))
 
 export default defineConfig({
   plugins: [vue()],

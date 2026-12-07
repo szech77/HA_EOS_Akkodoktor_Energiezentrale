@@ -6,6 +6,8 @@ bei der Nachbearbeitung von Dependabot-Updates.
 
 ## Vor Beginn
 
+- Für jede Änderung und jedes Review den Projekt-Skill `.claude/skills/energiezentrale-change`
+  nutzen (Prioritäten, Testregeln, Doku-Zuordnung, Prüfskript `scripts/checks.py`).
 - `CONTRIBUTING.md`, die betroffenen Dateien und `.github/workflows/ci.yml` lesen.
   Die CI ist die maßgebliche Quelle für Laufzeiten und Pflichtprüfungen.
 - Aktuellen Branch, Arbeitsverzeichnis und Diff zur Zielbranch prüfen. Vorhandene
@@ -34,7 +36,7 @@ Abhängigkeitsupdates, ergänzt `CHANGELOG.md`:
    durch einen Bot-Commit und übernimmt dabei die nummerierte Historie des letzten
    stabilen Release-Tags; diesen Commit vor weiteren Änderungen mit
    `git pull --ff-only` übernehmen. Ein neuer Release braucht neue Einträge.
-   Details stehen in `CI.md`.
+   Details stehen in `docs/CI.md`.
 4. Das tatsächliche Verhalten beschreiben. Bei Dependency-Updates Abhängigkeit,
    bisherige und neue Version bzw. Commit sowie den betroffenen Einsatz nennen.
    Ein normales Versionsupdate nicht ohne Beleg als behobene Sicherheitslücke
@@ -50,7 +52,7 @@ Required reviewers müssen in den Repository-Einstellungen gesetzt sein;
 `environment: release` allein schützt eine neu angelegte Umgebung nicht.
 Bot-Folgeprüfungen fragen keine Freigabe an. Agents dürfen eine
 Freigabe nur im ausdrücklich beauftragten Rahmen erteilen; ein Auftrag zur Änderung
-der CI ist keine Release-Freigabe. Details stehen in `CI.md`.
+der CI ist keine Release-Freigabe. Details stehen in `docs/CI.md`.
 Die Pipeline erzeugt einen Metadatencommit mit dem geprüften Quellcommit als
 direktem Elterncommit. Zusätzlich bereinigt sie `New Version` auf Arbeitsbranches
 nach erfolgreichen Tests, Sicherheits- und Integrationsprüfungen durch einen
@@ -91,7 +93,7 @@ Die folgenden Aufgaben übernimmt der Agent, der einen Dependabot-PR fertigstell
   den Abschnitt `New Version` im selben PR ergänzen. Unterschiedliche Updates nicht
   beiläufig bündeln. Für ein reines Patch- oder Minor-Update gepinnter
   Requirements oder Actions ergänzt die Versionsplanung automatisch einen
-  `Bugfixes`-Eintrag (siehe `CI.md`). Für unversionierte Action-Pins ohne
+  `Bugfixes`-Eintrag (siehe `docs/CI.md`). Für unversionierte Action-Pins ohne
   Versionskommentar erfasst sie stattdessen die alten und neuen vollständigen
   Commit-SHAs, ohne einen Versionssprung oder Kompatibilität zu behaupten.
   Die Kompatibilität und Pflichtprüfungen trotzdem prüfen; einen eigenen Stichpunkt nur schreiben, wenn
@@ -110,7 +112,11 @@ Referenzen: [Dependabot-Konfiguration](https://docs.github.com/en/code-security/
 
 ## Architektur und Sicherheitsgrenzen
 
-- Die Regelungslogik liegt in `custom_components/eos_energiezentrale/energy`.
+- Die Regelungslogik liegt in `custom_components/eos_energiezentrale/energy`
+  (Ports & Adapters, Pakete siehe `CONTRIBUTING.md`). Plugins importieren nur
+  `energy/sdk` und `plugins/_transport`; `tests/tooling/test_architecture.py`
+  prüft die Importregeln und wird nicht abgeschwächt, sondern die Abhängigkeit
+  korrigiert.
   Der HA-Adapter führt synchrone Arbeit im Executor aus; Polling,
   Steuerbefehle, Einstellungen und Stoppen bleiben serialisiert. Kein
   blockierender HTTP-, Datei- oder SQLite-Zugriff im HA-Eventloop.
@@ -127,7 +133,7 @@ Referenzen: [Dependabot-Konfiguration](https://docs.github.com/en/code-security/
 - Das Panel ist die Vue-App in `frontend/` (Vue 3, TypeScript, Vite). `loader.js` lädt
   nur das gebaute Bundle; `panel.js` bleibt die einzige Stelle mit HA-Authentifizierung.
   Composition API mit `<script setup lang="ts">`, kein `v-html`, kein Laufzeit-
-  Templatecompiler. Das gebaute Bundle `energy/web/vue/` nicht committen; die CI baut es
+  Templatecompiler. Das gebaute Bundle `panel/web/vue/` nicht committen; die CI baut es
   für Releases. npm-Abhängigkeiten exakt pinnen, Lifecycle-Skripte bleiben deaktiviert.
 - Native HA-Übersetzungen liegen in `translations`, Panel-Texte in `energy/i18n`.
   Deutsch und Englisch pflegen; Englisch bleibt der Rückfall.
@@ -138,7 +144,7 @@ Referenzen: [Dependabot-Konfiguration](https://docs.github.com/en/code-security/
   Unveränderte Probleme deduplizieren, Ursachenwechsel und Behebungen erfassen.
   Browserfehler bleiben im Browser und werden weder an das Backend gemeldet noch
   nach Verbindungsaufbau nachgeliefert. Plugin-Lesefehler, unvollständige Rückgaben
-  und Konfigurationsfehler im Backend protokollieren. Siehe `LOGGING.md`.
+  und Konfigurationsfehler im Backend protokollieren. Siehe `docs/LOGGING.md`.
 
 ## Prüfung vor Abschluss
 
@@ -164,9 +170,9 @@ Bei Code-, Dependency- und Workflow-Änderungen die relevanten Prüfungen aus
 ```sh
 python -m pip install -r requirements-dev.txt -r requirements-test.txt
 python -m pytest -q -n auto --cov=custom_components.eos_energiezentrale --cov-branch --cov-report=term-missing
-node --check custom_components/eos_energiezentrale/energy/web/loader.js
-node --check custom_components/eos_energiezentrale/energy/web/panel.js
-node --test tests/*.test.cjs
+node --check custom_components/eos_energiezentrale/panel/web/loader.js
+node --check custom_components/eos_energiezentrale/panel/web/panel.js
+node --test tests/js/*.test.cjs
 python -m bandit -r custom_components tools -ll
 python -m pip_audit -r requirements-dev.txt -r requirements-test.txt --strict
 cd frontend

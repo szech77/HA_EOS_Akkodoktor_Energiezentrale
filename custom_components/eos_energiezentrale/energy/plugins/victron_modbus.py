@@ -13,11 +13,11 @@ import struct
 import time
 from time import monotonic
 
-from .._modbus_tcp import ModbusTCP,ModbusError,checked_host
-from ..contracts import BatteryDriver,BatteryFeatures,BatteryReading,Measurement,PluginField,PluginInfo
-from ..plugin_parameters import parameters
-from ..plugin_diagnostics import plugin_operation
-from ..failures import PluginParameterError
+from ._transport.modbus_tcp import ModbusTCP, ModbusError, checked_host
+from ..sdk import (
+    BatteryDriver, BatteryFeatures, BatteryReading, Measurement, PluginField, PluginInfo,
+    PluginParameterError, parameters, plugin_operation,
+)
 
 _LOGGER=logging.getLogger(__name__)
 
@@ -282,7 +282,7 @@ class VictronModbus(BatteryDriver):
                 'exception_code':getattr(error,'exception_code',None),
                 **({'reason':error.reason} if getattr(error,'reason',None) else {})}
             raise
-        from ..contracts import PowerSupplyReading
+        from ..sdk import PowerSupplyReading
         from dataclasses import replace
         supply = PowerSupplyReading('unknown', None)
         try:
@@ -291,7 +291,7 @@ class VictronModbus(BatteryDriver):
             source = self._source if self._source is not None else self._registers(826,1,'backup_status')[0]
             supply = PowerSupplyReading({1:'grid',240:'backup'}.get(source,'unknown'), now)
         except (OSError, ValueError) as error:
-            from ..plugin_diagnostics import partial_read_failure
+            from ..sdk import partial_read_failure
             partial_read_failure(self, error, 'backup_status')
         return replace(sample, power_supply=supply)
 

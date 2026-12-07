@@ -8,14 +8,17 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import DEFAULTS, DOMAIN, GROUPS
-from .energy.clients import EOS_TIMEOUT_S, eos_timeout, request
-from .validation import validate_options
-from .configuration_logging import configuration_failure, configuration_success
-from .plugin_forms import PluginFormMixin, plugin_choices, async_plugin_object, configured, plugin_configuration_error
-from .energy.drivers import BATTERY_DRIVERS, WALLBOX_DRIVERS
-from .energy.measurement_sources import SENSOR_OPTIONS
-from .device_forms import DeviceFormMixin
-from .flow_menus import show_menu
+from .energy.adapters.eos_api import EOS_TIMEOUT_S, eos_timeout
+from .energy.sdk.http import request
+from .flow.validation import validate_options
+from .flow.config_logging import configuration_failure, configuration_success
+from .flow.plugin_forms import (
+    PluginFormMixin, plugin_choices, async_plugin_object, configured, plugin_configuration_error,
+)
+from .energy.control.drivers import BATTERY_DRIVERS, WALLBOX_DRIVERS
+from .energy.sdk.measurements import SENSOR_OPTIONS
+from .flow.device_forms import DeviceFormMixin
+from .flow.menus import show_menu
 
 
 class OptionalWeatherSelector(selector.EntitySelector):
