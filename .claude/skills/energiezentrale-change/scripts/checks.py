@@ -56,10 +56,10 @@ def plan(files, everything):
     if any_(r'^requirements'):
         checks.append(('pip-audit (network)', [PY, '-m', 'pip_audit', '-r', 'requirements-dev.txt', '-r',
                                                'requirements-test.txt', '--strict'], ROOT))
-    if backend or any_(r'energy/web/.*\.js$|^tests/js/|^tools/.*\.cjs$'):
+    if backend or any_(r'panel/web/.*\.js$|^tests/js/|^tools/.*\.cjs$'):
         checks += [
-            ('node --check', ['node', '--check', f'{INTEGRATION}/energy/web/loader.js'], ROOT),
-            ('node --check panel', ['node', '--check', f'{INTEGRATION}/energy/web/panel.js'], ROOT),
+            ('node --check', ['node', '--check', f'{INTEGRATION}/panel/web/loader.js'], ROOT),
+            ('node --check panel', ['node', '--check', f'{INTEGRATION}/panel/web/panel.js'], ROOT),
             ('node --test', ['node', '--test', *sorted(str(p.relative_to(ROOT)) for p in
                                                    (ROOT / 'tests/js').glob('*.test.cjs'))], ROOT),
         ]

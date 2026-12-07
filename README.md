@@ -1,4 +1,4 @@
-<p><img src="custom_components/eos_energiezentrale/energy/web/logo.svg" width="96" alt="EOS Energiezentrale Logo"></p>
+<p><img src="custom_components/eos_energiezentrale/panel/web/logo.svg" width="96" alt="EOS Energiezentrale Logo"></p>
 
 # EOS Energiezentrale
 
@@ -263,7 +263,7 @@ erreichbar sein; die Änderungen müssen zuvor nach GitHub übertragen worden se
 
 Alternativ `custom_components/eos_energiezentrale` aus einem Release-Tag nach
 `/config/custom_components/eos_energiezentrale` kopieren und HA neu starten. Releases
-enthalten das gebaute Panel-Bundle `energy/web/vue/eos-vue.js`. Aus einem Quellbranch
+enthalten das gebaute Panel-Bundle `panel/web/vue/eos-vue.js`. Aus einem Quellbranch
 vorher das Frontend bauen (Node.js 24):
 
 ```sh
@@ -272,7 +272,7 @@ npm ci
 npm run build
 ```
 
-Der Build schreibt das Bundle nach `custom_components/eos_energiezentrale/energy/web/vue/`;
+Der Build schreibt das Bundle nach `custom_components/eos_energiezentrale/panel/web/vue/`;
 danach den gesamten Ordner `custom_components/eos_energiezentrale` kopieren.
 Eine Aufnahme in den HACS-Standardkatalog ist dafür nicht erforderlich.
 

@@ -10,7 +10,7 @@ function panelFixture() {
   const frame = {style:{}, contentWindow:{postMessage(){}}, remove(){}};
   const origin = 'https://homeassistant.example';
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,
-    '../../custom_components/eos_energiezentrale/energy/web/panel.js'), 'utf8'), {
+    '../../custom_components/eos_energiezentrale/panel/web/panel.js'), 'utf8'), {
     HTMLElement: class {style = {}; append(){}},
     customElements: {get(){}, define(_name, value){Panel = value;}},
     location:{origin}, document:{createElement(){return frame;}},

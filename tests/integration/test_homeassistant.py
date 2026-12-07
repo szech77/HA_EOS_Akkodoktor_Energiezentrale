@@ -21,7 +21,7 @@ from custom_components.eos_energiezentrale.coordinator import EnergyCoordinator
 from custom_components.eos_energiezentrale.diagnostics import async_get_config_entry_diagnostics
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.energy.control.settings import Configuration
-from custom_components.eos_energiezentrale.frontend import websocket_request
+from custom_components.eos_energiezentrale.panel.frontend import websocket_request
 from custom_components.eos_energiezentrale.number import EnergyNumber
 from custom_components.eos_energiezentrale.select import ScheduleSelect
 from custom_components.eos_energiezentrale.sensor import EnergySensor
@@ -1024,7 +1024,7 @@ class HomeAssistantRequirements(HomeAssistantCase):
     async def test_language_failures_are_not_mislabeled_as_invalid_settings(self):
         self.controller()
         for failure,code in ((ValueError("broken JSON"),'language_invalid'),(FileNotFoundError("missing file"),'language_unavailable')):
-            with self.subTest(code=code),patch('custom_components.eos_energiezentrale.frontend.load_language',side_effect=failure):
+            with self.subTest(code=code),patch('custom_components.eos_energiezentrale.panel.frontend.load_language',side_effect=failure):
                 connection=await self.invoke({'action':'language','language':'de'})
                 self.assertEqual(connection.send_error.call_args.args[1],code)
                 self.assertNotIn('missing file',connection.send_error.call_args.args[2])
@@ -1052,9 +1052,9 @@ class HomeAssistantRequirements(HomeAssistantCase):
         self.assertNotIn('private backend detail',connection.send_error.call_args.args[2])
 
     async def test_frontend_registration_uses_one_asset_version_for_panel_and_iframe(self):
-        from custom_components.eos_energiezentrale.frontend import async_register_frontend
+        from custom_components.eos_energiezentrale.panel.frontend import async_register_frontend
         self.hass.http=Mock(async_register_static_paths=AsyncMock())
-        with patch('custom_components.eos_energiezentrale.frontend.asset_version',return_value='newbuild'),patch('custom_components.eos_energiezentrale.frontend.panel_custom.async_register_panel',new_callable=AsyncMock) as register,patch('custom_components.eos_energiezentrale.frontend.websocket_api.async_register_command'),patch('custom_components.eos_energiezentrale.frontend.frontend.add_extra_js_url') as add_icons:
+        with patch('custom_components.eos_energiezentrale.panel.frontend.asset_version',return_value='newbuild'),patch('custom_components.eos_energiezentrale.panel.frontend.panel_custom.async_register_panel',new_callable=AsyncMock) as register,patch('custom_components.eos_energiezentrale.panel.frontend.websocket_api.async_register_command'),patch('custom_components.eos_energiezentrale.panel.frontend.frontend.add_extra_js_url') as add_icons:
             await async_register_frontend(self.hass)
         self.assertTrue(register.call_args.kwargs['module_url'].endswith('panel.js?v=newbuild'))
         self.assertEqual(register.call_args.kwargs['config']['asset_version'],'newbuild')
@@ -1062,18 +1062,18 @@ class HomeAssistantRequirements(HomeAssistantCase):
         add_icons.assert_called_once_with(self.hass,'/eos-energiezentrale-static/icons.js?v=newbuild')
 
     async def test_frontend_registration_warns_once_about_a_missing_vue_bundle(self):
-        from custom_components.eos_energiezentrale.frontend import async_register_frontend
+        from custom_components.eos_energiezentrale.panel.frontend import async_register_frontend
         self.hass.http=Mock(async_register_static_paths=AsyncMock())
-        base='custom_components.eos_energiezentrale.frontend'
+        base='custom_components.eos_energiezentrale.panel.frontend'
         with patch(base+'.asset_version',return_value='build'),patch(base+'.panel_custom.async_register_panel',new_callable=AsyncMock),patch(base+'.websocket_api.async_register_command'),patch(base+'.frontend.add_extra_js_url'),patch(base+'.vue_bundle_present',return_value=False):
-            with self.assertLogs('custom_components.eos_energiezentrale.frontend','WARNING') as logs:
+            with self.assertLogs('custom_components.eos_energiezentrale.panel.frontend','WARNING') as logs:
                 await async_register_frontend(self.hass)
                 await async_register_frontend(self.hass)
                 # Keep assertLogs satisfied when the repeated call is correctly silent.
-                logging.getLogger('custom_components.eos_energiezentrale.frontend').warning('marker')
-        self.assertEqual([line for line in logs.output if 'vue/eos-vue.js' in line],['WARNING:custom_components.eos_energiezentrale.frontend:Panel asset vue/eos-vue.js is missing; build the frontend with npm run build'])
+                logging.getLogger('custom_components.eos_energiezentrale.panel.frontend').warning('marker')
+        self.assertEqual([line for line in logs.output if 'vue/eos-vue.js' in line],['WARNING:custom_components.eos_energiezentrale.panel.frontend:Panel asset vue/eos-vue.js is missing; build the frontend with npm run build'])
         with patch(base+'.asset_version',return_value='build'),patch(base+'.panel_custom.async_register_panel',new_callable=AsyncMock),patch(base+'.frontend.add_extra_js_url'),patch(base+'.vue_bundle_present',return_value=True):
-            with self.assertLogs('custom_components.eos_energiezentrale.frontend','INFO') as logs:
+            with self.assertLogs('custom_components.eos_energiezentrale.panel.frontend','INFO') as logs:
                 await async_register_frontend(self.hass)
         self.assertIn('available again',logs.output[0])
 
@@ -1084,7 +1084,7 @@ class HomeAssistantRequirements(HomeAssistantCase):
             with self.assertRaises(RuntimeError):
                 asyncio.get_running_loop()
             return load_language(*args, **kwargs)
-        with patch("custom_components.eos_energiezentrale.frontend.load_language", side_effect=checked_load):
+        with patch("custom_components.eos_energiezentrale.panel.frontend.load_language", side_effect=checked_load):
             connection = await self.invoke({"action": "language", "language": "de"})
         connection.send_error.assert_not_called()
         self.assertEqual(connection.send_result.call_args.args[1]["locale"], "de-DE")
@@ -1102,7 +1102,7 @@ class HomeAssistantRequirements(HomeAssistantCase):
                 raise TimeoutError("test did not release language request")
             return load_language(*args, **kwargs)
 
-        with patch("custom_components.eos_energiezentrale.frontend.load_language", side_effect=delayed_load):
+        with patch("custom_components.eos_energiezentrale.panel.frontend.load_language", side_effect=delayed_load):
             request = asyncio.create_task(self.invoke({"action": "language", "language": "de"}))
             try:
                 self.assertTrue(await asyncio.to_thread(started.wait, 2))

@@ -285,7 +285,7 @@ erreichbares öffentliches Repository; das ist vor Veröffentlichung zu prüfen.
 
 ## Gebautes Frontend im Release
 
-Das Vue-Bundle `custom_components/eos_energiezentrale/energy/web/vue/` ist nicht im
+Das Vue-Bundle `custom_components/eos_energiezentrale/panel/web/vue/` ist nicht im
 Quellbaum versioniert. Der Publish-Job baut es aus dem geprüften Quellcommit
 (`npm ci --ignore-scripts`, `npm run build`, ohne npm-Cache im schreibberechtigten Job)
 und `tools/release.py publish` legt die gebauten `.js`/`.css`-Dateien zusammen mit

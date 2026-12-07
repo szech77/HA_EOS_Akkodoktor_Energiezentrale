@@ -10,10 +10,12 @@ from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import DOMAIN
-from .energy.sdk.failures import BackendError
-from .energy.views.localization import load_language
+from ..const import DOMAIN
+from ..energy.sdk.failures import BackendError
+from ..energy.views.localization import load_language
 
+# Panel assets (loader, bridge, icons and the built Vue bundle), served under STATIC_URL.
+WEB = Path(__file__).parent / "web"
 STATIC_URL = "/eos-energiezentrale-static"
 PANEL_URL = "eos-energiezentrale"
 # Built from frontend/ (npm run build); HACS releases ship it prebuilt.
@@ -24,7 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 
 def asset_version(directory=None):
     """Fingerprint all panel assets, including the built Vue bundle in subfolders."""
-    directory = directory or Path(__file__).parent / "energy" / "web"
+    directory = directory or WEB
     digest = sha256()
     for path in sorted(directory.rglob("*")):
         if path.is_file() and path.suffix in _ASSET_SUFFIXES:
@@ -34,7 +36,7 @@ def asset_version(directory=None):
 
 
 def vue_bundle_present(directory=None):
-    directory = directory or Path(__file__).parent / "energy" / "web"
+    directory = directory or WEB
     return (directory / VUE_BUNDLE).is_file()
 
 
@@ -42,7 +44,7 @@ async def async_register_frontend(hass):
     data = hass.data.setdefault(DOMAIN, {})
     if not data.get("registered"):
         await hass.http.async_register_static_paths([
-            StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "energy" / "web"), False)])
+            StaticPathConfig(STATIC_URL, str(WEB), False)])
         websocket_api.async_register_command(hass, websocket_request)
         data["registered"] = True
     version = await hass.async_add_executor_job(asset_version)

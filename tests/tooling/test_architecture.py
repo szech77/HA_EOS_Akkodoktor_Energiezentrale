@@ -99,12 +99,21 @@ def test_the_energy_root_only_holds_packages(package):
 
 
 # Files Home Assistant loads by name, plus the modules its conventions expect at the top level
-# (const, coordinator, entity) and the panel registration until it moves into its own package.
+# (const, coordinator, entity).
 INTEGRATION_ROOT = {
-    '__init__.py', 'config_flow.py', 'diagnostics.py', 'const.py', 'coordinator.py', 'entity.py', 'frontend.py',
+    '__init__.py', 'config_flow.py', 'diagnostics.py', 'const.py', 'coordinator.py', 'entity.py',
     'binary_sensor.py', 'number.py', 'select.py', 'sensor.py', 'switch.py', 'text.py',
 }
 
 
 def test_the_integration_root_only_holds_files_home_assistant_expects_there():
     assert {path.name for path in SOURCE.glob('*.py')} == INTEGRATION_ROOT
+
+
+def test_only_the_integration_setup_registers_the_panel():
+    # The panel is an entry point like the entities: it calls the coordinator, never the reverse.
+    panel = PACKAGE + '.panel'
+    problems = sorted(f'{module_name(path)} -> {name}' for path in SOURCE.rglob('*.py')
+                      if not inside(module_name(path), panel) and module_name(path) != PACKAGE
+                      for name in internal(path) if inside(name, panel))
+    assert problems == []

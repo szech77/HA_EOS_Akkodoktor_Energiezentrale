@@ -4,7 +4,7 @@ Das freigegebene Zeichen kombiniert ein zentrales E mit einem offenen Energierin
 und einem goldenen Solar-Punkt. Die Umsetzung ist ein eigenständiges SVG ohne
 eingebundene Schriftarten, Rasterbilder oder externe Ressourcen.
 
-- Master: `custom_components/eos_energiezentrale/energy/web/logo.svg`
+- Master: `custom_components/eos_energiezentrale/panel/web/logo.svg`
 - Türkis: `#55C7CB`
 - Solar-Gold: `#FFCB62`
 - Dunkler Hintergrund: `#10151D`
@@ -41,7 +41,7 @@ Vorgaben: https://contributors.home-assistant.io/core/integrations/brands/
 
 ## Seitenleisten-Symbol
 
-`energy/web/icons.js` registriert `eos-energy:logo` über Home Assistants
+`panel/web/icons.js` registriert `eos-energy:logo` über Home Assistants
 Custom-Icon-Schnittstelle. Die Pfadkontur ist aus dem SVG-Master abgeleitet;
 Home Assistant färbt sie entsprechend dem Seitenleisten-Theme ein.
 Das Modul wird global und mit derselben Build-Version wie das Panel geladen,

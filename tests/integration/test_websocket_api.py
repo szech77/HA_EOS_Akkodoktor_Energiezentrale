@@ -6,7 +6,7 @@ import voluptuous as vol
 
 from custom_components.eos_energiezentrale.energy.sdk import PluginParameterError
 from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
-from custom_components.eos_energiezentrale.frontend import websocket_request
+from custom_components.eos_energiezentrale.panel.frontend import websocket_request
 from helpers.common import ROOT
 from helpers.homeassistant import HomeAssistantCase, WebSocketClient
 

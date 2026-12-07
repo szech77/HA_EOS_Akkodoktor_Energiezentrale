@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'../../custom_components/eos_energiezentrale/energy/web/icons.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../../custom_components/eos_energiezentrale/panel/web/icons.js'),'utf8');
 
 test('sidebar logo resolves before opening a panel, without changing other icon providers',async()=>{
  const other={getIcon:async()=>({path:'M0 0'})},registry={other},window={customIcons:registry};

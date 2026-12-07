@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const web=path.join(__dirname,'../../custom_components/eos_energiezentrale/energy/web');
+const web=path.join(__dirname,'../../custom_components/eos_energiezentrale/panel/web');
 const script=fs.readFileSync(path.join(web,'loader.js'),'utf8');
 
 async function load(fails=false){

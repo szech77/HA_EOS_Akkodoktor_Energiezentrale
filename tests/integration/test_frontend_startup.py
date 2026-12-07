@@ -1,6 +1,6 @@
 """A UI update must invalidate every dependent asset as one build."""
 import unittest
-from custom_components.eos_energiezentrale.frontend import asset_version, vue_bundle_present
+from custom_components.eos_energiezentrale.panel.frontend import asset_version, vue_bundle_present
 from helpers.common import temporary_project_directory
 
 

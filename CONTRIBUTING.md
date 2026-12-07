@@ -62,7 +62,7 @@ python tools/release.py validate
 ### Frontend (Vue.js)
 
 Die Panel-Oberfläche ist eine Vue-App in `frontend/` (Vue 3, TypeScript, Vite). Im
-Integrationsordner `energy/web` liegen daneben nur `index.html` (Einhängepunkt und
+Integrationsordner `panel/web` liegen daneben nur `index.html` (Einhängepunkt und
 Startmeldung), `loader.js` (lädt Stylesheet und Bundle mit der Build-Version),
 `panel.js` (HA-Panel mit der authentifizierten WebSocket-Brücke), `icons.js` und
 `style.css`. Lokal bauen und prüfen:
@@ -72,7 +72,7 @@ cd frontend
 npm ci            # installiert exakt den Lockfile-Stand, ohne Lifecycle-Skripte (.npmrc)
 npm run typecheck # vue-tsc
 npm test          # Vitest mit jsdom und den echten Sprachpaketen aus energy/i18n
-npm run build     # schreibt energy/web/vue/eos-vue.js
+npm run build     # schreibt panel/web/vue/eos-vue.js
 npm audit --audit-level=moderate
 ```
 
@@ -203,12 +203,14 @@ echte Sekunden zu warten.
 ```text
 custom_components/eos_energiezentrale/
 ├── __init__.py, config_flow.py, diagnostics.py, Plattformen (sensor.py …)   von HA per Name geladen
-├── const.py, coordinator.py, entity.py, frontend.py                      HA-Konvention
+├── const.py, coordinator.py, entity.py                                   HA-Konvention
 ├── bridge/       HA-Seite des Kerns: Zustands-/Dienstzugriff für Treiber, Wettervorhersage und
 │                 die Dienste des Coordinators: EOS-Abgleich (eos_sync), Inbetriebnahme
 │                 (commissioning), Energiebilanz (accounting), Startseite (overview), Verlauf (history)
 ├── flow/         Hilfsmodule des Config-Flows: Formulare, Menüs, Übersetzungen,
 │                 Validierung, Protokollierung von Konfigurationsfehlern
+├── panel/        Panel: Registrierung in HA, authentifizierte Websocket-API (frontend.py)
+│   └── web/          statische Dateien (Loader, Brücke, Symbole, gebautes Vue-Bundle)
 └── energy/       HA-freier Kern (Ports & Adapters); im Wurzelordner nur Pakete
     ├── sdk/          öffentliche Plugin-API: Verträge, Fehler, Prüfungen, HTTP, Zustände, Werte
     ├── model/        reine Fachentscheidungen ohne Ein-/Ausgabe
@@ -220,13 +222,13 @@ custom_components/eos_energiezentrale/
     ├── views/        reine Anzeigedaten und Backend-Status für das Panel
     ├── adapters/     EOS- und InfluxDB-Client, atomares Speichern, lokale Historie
     ├── plugins/      Geräte-Plugins; `_transport/` enthält gemeinsame Transporte (kein Plugin)
-    ├── i18n/         Panel-Sprachpakete
-    └── web/          Panel (Loader, Brücke, gebautes Vue-Bundle)
+    └── i18n/         Sprachpakete für Panel, Hinweise und Berichte (auch vom Backend gelesen)
 ```
 
 Home Assistant verlangt die Plattform- und Flow-Dateien im Wurzelordner der Integration;
 neue Fachlogik gehört in das passende Paket unter `energy/`, neue HA-Anbindung nach `bridge/`,
-nicht in den Wurzelordner. Der Architekturtest lässt dort nur die oben genannten Dateien zu.
+Panel-Schnittstelle und -Dateien nach `panel/`, nicht in den Wurzelordner. Nur `__init__.py`
+registriert das Panel; kein anderes Modul importiert `panel/`. Der Architekturtest lässt dort nur die oben genannten Dateien zu.
 `coordinator.py` hält nur Poll, Einstellungsänderungen, Stopp und die `async_*`-Einstiegspunkte
 für Panel und Entitäten; jeder Dienst in `bridge/` wartet vor dem Übernehmen eines Ergebnisses
 auf die gemeinsame Arbeitssperre des Coordinators und verwirft veraltete Ergebnisse.

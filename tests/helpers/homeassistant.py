@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.eos_energiezentrale.const import DOMAIN
 from custom_components.eos_energiezentrale.coordinator import EnergyCoordinator
 from custom_components.eos_energiezentrale.energy.control.settings import daily_settings
-from custom_components.eos_energiezentrale.frontend import websocket_request
+from custom_components.eos_energiezentrale.panel.frontend import websocket_request
 
 from helpers.common import DEFAULTS, temporary_project_directory
 

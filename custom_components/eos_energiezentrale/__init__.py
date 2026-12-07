@@ -12,7 +12,7 @@ from .bridge.adapter import HomeAssistantAdapter
 from .const import DEFAULTS, DOMAIN
 from .coordinator import EnergyCoordinator
 from .energy.control.fleet import create_controller
-from .frontend import async_register_frontend, async_remove_panel
+from .panel.frontend import async_register_frontend, async_remove_panel
 from .flow.validation import validate_options
 from .flow.config_logging import configuration_failure, configuration_success
 

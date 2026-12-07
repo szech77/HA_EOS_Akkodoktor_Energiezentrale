@@ -29,7 +29,7 @@ Referenzen nur laden, wenn der Änderungsumfang sie betrifft.
 
 ## Tokens sparen
 - Suchen statt lesen: `Grep`/`git grep -n`, dann `Read` mit `offset`/`limit`.
-- Nicht lesen: `energy/web/vue/`, `frontend/node_modules/`, `package-lock.json`, die nummerierte
+- Nicht lesen: `panel/web/vue/`, `frontend/node_modules/`, `package-lock.json`, die nummerierte
   Changelog-Historie (nur `sed -n 1,25p CHANGELOG.md`), `docs/screenshots/`.
 - Tests gezielt: `python -m pytest -q -x --no-cov -p no:cacheprovider tests/energy/<bereich>`;
   volle Suite nur einmal am Ende über das Prüfskript.

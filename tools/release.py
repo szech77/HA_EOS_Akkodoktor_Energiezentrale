@@ -26,7 +26,7 @@ DEFAULT_REPOSITORY = 'szech77/HA_EOS_Akkodoktor_Energiezentrale'
 REQUIREMENTS = ('requirements-dev.txt', 'requirements-test.txt')
 FRONTEND_PACKAGE = 'frontend/package.json'
 # Built panel assets (npm run build in frontend/); not in the source tree, added to the release commit.
-BUNDLE_DIR = 'custom_components/eos_energiezentrale/energy/web/vue'
+BUNDLE_DIR = 'custom_components/eos_energiezentrale/panel/web/vue'
 BUNDLE_ENTRY = BUNDLE_DIR + '/eos-vue.js'
 BUNDLE_SUFFIXES = ('.js', '.css')
 WORKFLOWS = '.github/workflows'
