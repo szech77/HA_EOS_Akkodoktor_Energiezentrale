@@ -42,3 +42,13 @@ class EOSRunStatus:
         state = 'calculating' if self.running else 'updating' if since else 'idle'
         return {'state': state, 'grace': bool(since is not None and elapsed < 300),
                 'elapsed_s': int(elapsed)}
+
+    def busy(self, now, hold_s):
+        """EOS was last seen calculating, for at most ``hold_s``.
+
+        Unlike ``snapshot`` this survives a health check that went unanswered: a busy EOS
+        may not answer at all until its calculation ends.
+        """
+        if not self.running or self.running_since is None:
+            return False
+        return 0 <= (now - self.running_since).total_seconds() < hold_s

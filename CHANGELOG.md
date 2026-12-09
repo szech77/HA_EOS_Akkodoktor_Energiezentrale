@@ -11,6 +11,25 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
+- go-e: „Ausstecken simulieren“ war nicht wie vorgesehen auf zwei Versuche begrenzt. Meldete der go-e nach einem simulierten Ausstecken für einige Sekunden „lädt“ und danach wieder „fertig“, begann die Zählung neu, sodass ein Fahrzeug, das nicht laden wollte, immer wieder ausgesteckt wurde. Jetzt beginnt die Zählung erst neu, wenn das Fahrzeug abgesteckt wird oder mindestens 60 Sekunden lang mit Leistung lädt. Siehe `docs/PLUGINS.md`.
+- EOS-Messwerte: Antwortete ein langsames EOS während einer Berechnung nicht auf die Übertragung von Ladestand und Leistung, erschien bei jeder Berechnung die Warnung `eos_measurements`. Während EOS rechnet, wartet die Energiezentrale jetzt höchstens 5 Sekunden auf eine Antwort; eine Zeitüberschreitung gilt dann nicht als Fehler, und die Werte werden direkt nach der Berechnung gesendet. Als laufend gilt die zuletzt gemeldete Berechnung auch dann, wenn EOS die Statusabfrage währenddessen nicht beantwortet, höchstens 15 Minuten lang. Antwortet EOS auch während der Berechnung, ändert sich nichts. Siehe `docs/LOGGING.md`.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.2 - 2026-12-09
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
 - EOS-Assistent: Mit EOS 0.4.0rc4 brach die Vorschau mit „nicht unterstützt“ ab, weil der Assistent den Planungshorizont in die GENETIC-Einstellungen (`optimization.algorithm`, `optimization.genetic.horizon_hours`) schrieb, die es mit dem neuen Optimierer OHMRAKEL42 nicht mehr gibt. Der Assistent erkennt jetzt an den Feldern der EOS-API, wo der Horizont steht, und schreibt ihn bei 0.4.0rc4 nach `optimization.horizon_hours`; ein konfigurierter Nachlauf (`tail_horizon_hours`) wird in beiden Formen bei der Prüfung des Prognosezeitraums berücksichtigt. Ältere EOS-Versionen werden unverändert eingerichtet. Siehe `docs/EOS_SETUP.md`.
 
 ### Breaking Changes

@@ -31,6 +31,8 @@ STALLED_IDLE_W=30
 STALLED_CAR_STATES=(3,4)
 # At most this many restarts per vehicle session; each one pauses charging briefly.
 MAX_UNPLUG_ATTEMPTS=2
+# The vehicle charged again for this long with power: a later stall is a new situation.
+RESUMED_CHARGING_S=60
 # After frc=2 the charger can accept the release but hold charging for its own timed
 # reason (modelStatus): 22 simulating unplugging (sumd), 23 phase switch, 24 minimum
 # pause (mcpd), 29 reconnection delay. It may also answer slowly meanwhile.
@@ -123,6 +125,7 @@ class GoEHTTPv2(WallboxDriver):
         # Monotonic start of the current stalled release; one restart per vehicle session.
         self.stalled_since=None
         self.unplug_attempts=0
+        self.charging_since=None
         self.features=WallboxFeatures(phase_switching=self.switching,optional_connection=True)
         self.ids=dict.fromkeys(('power','status','enable','current','phases'),'')
         self.opener=None  # Certificate loading belongs to the first executor request.
@@ -255,9 +258,19 @@ class GoEHTTPv2(WallboxDriver):
         return sample,data,reported,zero
 
     def _record_status(self,data):
-        if data.get('car') not in STALLED_CAR_STATES:
-            # Charging, unplugged or unknown: a later stall is a new situation.
+        car=data.get('car')
+        if car not in STALLED_CAR_STATES:
             self.stalled_since=None
+        nrg=data.get('nrg')
+        watts=power(nrg[11]) if isinstance(nrg,list) and len(nrg)>11 else None
+        if car==2 and watts is not None and watts>STALLED_IDLE_W:
+            if self.charging_since is None: self.charging_since=monotonic()
+        else:
+            self.charging_since=None
+        # Only unplugging or lasting charging ends the situation. A vehicle may report
+        # "charging" for a few seconds after a simulated unplugging and then stall again;
+        # that must not renew the attempts, or a full vehicle is unplugged without end.
+        if car==1 or (self.charging_since is not None and monotonic()-self.charging_since>=RESUMED_CHARGING_S):
             self.unplug_attempts=0
         status=charger_status(data)
         if status!=self.charger_status:
