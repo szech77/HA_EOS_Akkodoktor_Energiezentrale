@@ -7,6 +7,24 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Features
 
+- Keine.
+
+### Bugfixes
+
+- EOS 0.4.0rc4: Die Diagramme zeigen wieder die Prognose (PV, Hausverbrauch, Strompreis, Netz, Speicher und E-Auto). EOS 0.4.0rc4 liefert die GENETIC-Lösung ohne Startzeit, mit Eingangsreihen ab Mitternacht und einem nur anteilig enthaltenen ersten Intervall; die Energiezentrale verwarf die Lösung deshalb vollständig. Die Startzeit wird jetzt aus `/v1/health` gelesen und mit `start_hour` abgeglichen, die Eingangsreihen werden ab dem Planstart gelesen und das erste Intervall über seine tatsächliche Dauer in Leistung umgerechnet. Ältere EOS-Versionen werden unverändert gelesen. Siehe `docs/EOS_COMPATIBILITY.md`.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.0 - 2026-12-07
+
+### Features
+
 - Protokoll für die Fehleranalyse: Änderungen an Lademodi und Einstellungen sowie das Übernehmen und Abgeben der Steuerung stehen als INFO mit ihrer Quelle im Log (`panel`, `entity:user`, `entity:automation`, `entity:system`), z. B. `Charging mode changed: mode=fast state=on scope=vehicle/1 source=panel`. So lässt sich erkennen, ob ein Wechsel aus dem Panel, von einer Person in Home Assistant oder von einer Automation kam. Schalter erscheinen mit ihrem Zustand, alle übrigen Einstellungen nur mit ihrem Namen; Ziel-SoC, Abfahrtszeiten, Grenzwerte und Benutzerkennungen werden nicht protokolliert. Neu ist außerdem `Vehicle late charging decision: state=<off|hold|charge>` bei jedem Wechsel der Entscheidung für ein Ladeziel „so spät wie möglich“ und im Debug-Log Beginn und Ende einer überbrückten Geräteablesung (`Device reading held` / `Device reading hold ended`). Siehe `docs/LOGGING.md`.
 
 ### Bugfixes

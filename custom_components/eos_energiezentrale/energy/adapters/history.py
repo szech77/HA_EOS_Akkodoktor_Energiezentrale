@@ -29,6 +29,24 @@ def vehicle_forecast(rows,owner,resource):
     return [{key:value for key,value in row.items() if include or key not in {'car','car_soc'}} for row in rows]
 
 
+def forecast_offset(solution, ems, result, start, step):
+    """Index of slot 0 in the forecast inputs.
+
+    Older EOS versions start the inputs at slot 0. EOS 0.4.0rc4 (``first_slot_fraction``) starts
+    them at local midnight; on a clock change day the planned prices show the hour to use.
+    """
+    if "first_slot_fraction" not in solution:
+        return 0
+    elapsed = start - start.replace(hour=0, minute=0, second=0, microsecond=0)
+    wall, per_hour = int(elapsed.total_seconds() // step), round(3600 / step)
+    inputs, planned = ems.get("electricity_price_per_wh"), result.get("electricity_price")
+    if isinstance(inputs, list) and isinstance(planned, list) and planned:
+        for offset in (wall, wall - per_hour, wall + per_hour, 0):
+            if offset >= 0 and inputs[offset:offset + len(planned)] == planned:
+                return offset
+    return wall
+
+
 def forecast_rows(solution, now):
     if not isinstance(solution, dict):
         return []
@@ -40,10 +58,20 @@ def forecast_rows(solution, now):
     ems = params.get("ems") or {}
     battery, ev = params.get("pv_battery") or {}, params.get("ev") or {}
     hours = step / 3600
+    offset = forecast_offset(solution, ems, result, start, step)
+    # EOS 0.4.0rc4: the first result slot covers only this share of its interval.
+    fraction = number(solution.get("first_slot_fraction"))
+    fraction = fraction if fraction is not None and 0 < fraction <= 1 else 1
 
     def at(mapping, key, index):
         series = mapping.get(key)
+        if mapping is ems:
+            index += offset
         return number(series[index]) if isinstance(series, list) and index < len(series) else None
+
+    def duration(index):
+        """Hours a result slot covers."""
+        return hours * fraction if index == 0 else hours
 
     def soc_at(key,index):
         value=at(result,key,index)
@@ -54,7 +82,7 @@ def forecast_rows(solution, now):
         capacity = number(settings.get("capacity_wh"))
         if start_soc is None or end_soc is None or capacity is None or capacity<=0:
             return None
-        delta = (end_soc - start_soc) * capacity / 100 / hours
+        delta = (end_soc - start_soc) * capacity / 100 / duration(index)
         efficiency = number(settings.get("charging_efficiency"))
         if delta >= 0:
             return delta / efficiency if efficiency is not None and 0<efficiency<=1 else None
@@ -74,7 +102,7 @@ def forecast_rows(solution, now):
                "solar": solar / hours if solar is not None else None,
                "house_total": load / hours if load is not None else None,
                "price": price * 100000 if price is not None else None,
-               "grid": (grid_import - export) / hours if grid_import is not None and export is not None else None,
+               "grid": (grid_import - export) / duration(i) if grid_import is not None and export is not None else None,
                "battery": power_from_soc(battery, "battery_soc_per_hour", i, True),
                "battery_soc": soc_at("battery_soc_per_hour",i),
                "car": power_from_soc(ev, "ev_soc_per_hour", i),

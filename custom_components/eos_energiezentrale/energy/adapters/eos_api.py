@@ -46,7 +46,17 @@ class EOS:
         return request(self.url + "/v1/energy-management/plan")
 
     def solution(self):
-        return request(self.url + "/v1/energy-management/optimization/solution/GENETIC")
+        solution = request(self.url + "/v1/energy-management/optimization/solution/GENETIC")
+        # EOS 0.4.0rc4 answers without a start; its energy management start is slot 0 of the run.
+        if (isinstance(solution, dict) and solution.get("start_solution_datetime") is None
+                and "first_slot_fraction" in solution):
+            health = self.health()
+            management = health.get("energy-management") if isinstance(health, dict) else None
+            start = instant(management.get("start_datetime")) if isinstance(management, dict) else None
+            if start is None or start.hour != solution.get("start_hour"):
+                raise ValueError("EOS solution start is unknown")
+            solution = {**solution, "start_solution_datetime": start.isoformat()}
+        return solution
 
     def health(self):
         return request(self.url + '/v1/health')
