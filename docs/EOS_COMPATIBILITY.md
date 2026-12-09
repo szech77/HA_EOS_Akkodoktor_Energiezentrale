@@ -86,6 +86,25 @@ Vertragsgrundlage:
 Die Regressionstests verwenden einen lokalen API-Vertrag mit alten und neuen
 Antworten; ein Test gegen die konkrete laufende Kundeninstallation steht aus.
 
+## Prognose für die Diagramme (EOS 0.4.0rc4)
+
+Die Diagramme lesen die Prognose aus der GENETIC-Lösung
+(`/v1/energy-management/optimization/solution/GENETIC`). Ab EOS 0.4.0rc4 rechnet
+der Optimierer OHMRAKEL42; der GENETIC-Endpunkt bleibt als Kompatibilitätsformat
+erhalten, aber mit drei Unterschieden:
+
+- `start_solution_datetime` ist leer. Die Startzeit von Slot 0 kommt dann aus
+  `/v1/health` (`energy-management.start_datetime`); passt ihre Stunde nicht zu
+  `start_hour`, wird die Lösung verworfen und beim nächsten Abruf neu gelesen.
+- Die Eingangsreihen in `parameters.ems` (PV, Last, Preise) beginnen um lokale
+  Mitternacht statt bei Slot 0. Den Versatz bestimmt die Startzeit; an Tagen mit
+  Zeitumstellung bestätigen die geplanten Preise der Ergebnisreihe die richtige Stunde.
+- Der erste Ergebnis-Slot deckt nur `first_slot_fraction` seines Intervalls ab;
+  seine Energie wird über diese kürzere Dauer in Leistung umgerechnet.
+
+Ältere Versionen ohne `first_slot_fraction` werden unverändert gelesen, ohne
+zusätzlichen Abruf von `/v1/health`.
+
 ## English
 
 Both legacy flat EOS settings and the battery-profile API in development build
@@ -128,3 +147,13 @@ plan fetch failed, rather than simply that a new optimization is running.
 A valid cached plan can be used for at most
 five minutes. Missing/stale PV readings remain visible and are never replaced
 with zero.
+
+### Chart forecast (EOS 0.4.0rc4)
+
+The charts read the GENETIC solution. EOS 0.4.0rc4 (optimizer OHMRAKEL42) still
+serves it as a compatibility format, but without `start_solution_datetime`, with
+`parameters.ems` indexed from local midnight and with a first result slot covering
+only `first_slot_fraction` of its interval. The start of slot 0 is then read from
+`/v1/health` (`energy-management.start_datetime`) and must match `start_hour`; the
+input offset follows from it, confirmed by the planned prices on clock change days.
+Older answers without `first_slot_fraction` are read as before, without a health request.
