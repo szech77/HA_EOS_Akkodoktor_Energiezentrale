@@ -1320,9 +1320,18 @@ class HomeAssistantRequirements(HomeAssistantCase):
         app.armed = False
         connection = await self.invoke({'action': 'eos_setup', 'values': {'operation': 'load'}})
         connection.send_result.assert_called_once_with(1, {'draft': {}})
-        hardware, location = coordinator.commissioning.setup.load.call_args.args
+        hardware, location, sensors = coordinator.commissioning.setup.load.call_args.args
         self.assertEqual(hardware[0]['resource'], DEFAULTS['battery_resource'])
         self.assertEqual(location['latitude'], self.hass.config.latitude)
+        # Only whether the heat pump inputs exist reaches the wizard, never the entity ids.
+        self.assertEqual(sensors, {'room': False, 'outdoor': False, 'power': bool(app.config.options['heat_entity']), 'thermal': False})
+        # The heating curve is a pure calculation; it never reaches EOS.
+        connection = await self.invoke({'action': 'eos_setup', 'values': {'operation': 'heating_curve', 'curve': {
+            'heat_curve_type': 'wolf', 'heat_base_flow_c': 20, 'heat_start_c': 18, 'heat_norm_outdoor_c': -16,
+            'heat_flow_at_norm_c': 55, 'heat_adjustment': 0, 'heat_room_c': 20}}})
+        result = connection.send_result.call_args.args[1]
+        self.assertEqual(result['heating_curve']['max_flow_temperature_c'], 55)
+        coordinator.commissioning.setup.preview.assert_not_called()
         for values in ({'operation': []}, {'operation': 'apply', 'token': 'x', 'confirm': False}):
             connection = await self.invoke({'action': 'eos_setup', 'values': values})
             connection.send_error.assert_called_once()

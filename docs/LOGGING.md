@@ -62,7 +62,10 @@ state=<on|off> source=<quelle>` für das Übernehmen und Abgeben der Steuerung. 
 ist `panel`, `entity:user` (eine Person über die HA-Oberfläche), `entity:automation`
 (eine Automation oder ein Skript) oder `entity:system` (z. B. eine andere Integration);
 Benutzerkennungen werden nicht protokolliert. Eine abgelehnte Änderung erscheint nur als
-Hinweis `invalid_settings` bzw. `change_unconfirmed`.
+Hinweis `invalid_settings` bzw. `change_unconfirmed`. Lehnt EOS einen Schreibvorgang des
+EOS-Assistenten mit HTTP 422 ab, enthält der Hinweis den Grund `setup_rejected` und unter
+`locations` nur Einstellungspfade und Fehlerarten aus der EOS-Antwort, keine Werte oder
+Meldungstexte.
 
 Die Anordnung der Übersicht verwendet die Kennung `api/overview` für Anfragen,
 `overview_layout` für eine unlesbare oder ungültige gespeicherte Anordnung
@@ -93,7 +96,7 @@ den Problembinärsensor nicht.
 Kurze Kommunikationsfehler mit EOS (Zeitüberschreitung, abgewiesene oder
 abgebrochene Verbindung, HTTP 408/409/423/429/500/502/503/504) erscheinen erst als
 Hinweis und Warnung im Log, wenn sie zwei Minuten anhalten. Das betrifft
-`system/eos`, `system/eos_price`, `system/eos_measurements`, `system/goal`,
+`system/eos`, `system/eos_price`, `system/eos_measurements`, `system/thermal`, `system/goal`,
 `system/battery_limits`, `system/vehicle_limits` sowie `accounting/eos_error` und
 `accounting/pv_error`. So erzeugt ein EOS, das während der Optimierung kurz nicht
 antwortet, keine Meldungsflut. Die Regelung sieht den Fehler sofort; er wird nur
@@ -119,12 +122,24 @@ Meldungen erzeugen die HA-Problemanzeige und Einträge unter
   Vorgangsbezeichnungen wie `eos_plan` oder `eos_vehicle_config`.
 
 Die Übertragung der Messwerte an EOS (Ladestand und Leistung von Speicher und
-Fahrzeugen) meldet Fehler als Warnung `eos_measurements` und wiederholt sie nach
+Fahrzeugen, mit Raum- und Außentemperatur auch die Werte der Wärmepumpe) meldet Fehler als Warnung `eos_measurements` und wiederholt sie nach
 einer Minute. Bietet EOS keine Mess-API, steht einmalig
 `eos_measurements_unsupported` im Log (INFO); fehlen Schlüssel in EOS, nennt
 `eos_measurement_keys_missing` einmalig die betroffenen Schlüssel. Die Diagnosedatei
 enthält unter `eos_measurements`, ob die API unterstützt wird, welche Schlüssel
 gesendet werden, welche fehlen und wann zuletzt gesendet wurde, ohne Messwerte.
+Das Nachliefern des Wärmepumpenverlaufs aus dem Assistenten (`api/eos_setup`)
+protokolliert nach Erfolg einmal `eos_heat_history` (INFO) mit der Zahl der
+übertragenen Minuten je Sensor; Fehler erscheinen als `heat_history_missing`,
+`heat_sensors_missing` oder `heat_keys_missing`. Entitäten und Messwerte werden
+nicht protokolliert.
+Plant EOS die Wärmepumpe nicht, meldet `system/thermal` die feste Ursache
+(`thermal_model`, `thermal_heat_inference`, `thermal_room_history`,
+`thermal_forecast`, `thermal_measurement`, `thermal_other`) als Grund; der
+Meldungstext von EOS wird nicht protokolliert, weil er Messwerte enthalten kann.
+Ein fehlgeschlagener Abruf des Wärmeplans erscheint unter derselben Kennung mit
+Ausnahmeart und HTTP-Status. Ein Ursachenwechsel wird neu protokolliert, die
+Behebung beendet den Hinweis.
 
 Ein einzelner fehlgeschlagener Abruf eines Speichers, der den Netzstatus selbst
 meldet, erzeugt `backup_power_unknown` erst, wenn der zuletzt bestätigte Netzbetrieb
@@ -394,7 +409,7 @@ INFO includes recovery/normal waiting; DEBUG adds bounded HTTP operation timings
 Short EOS communication failures (timeout, refused or dropped connection, HTTP
 408/409/423/429/500/502/503/504) become a notice and a log warning only once they
 last two minutes. This covers `system/eos`, `system/eos_price`,
-`system/eos_measurements`, `system/goal`, `system/battery_limits`,
+`system/eos_measurements`, `system/thermal`, `system/goal`, `system/battery_limits`,
 `system/vehicle_limits`, `accounting/eos_error` and `accounting/pv_error`, so an EOS
 that briefly stops answering while it optimizes does not flood the notices.
 Control sees the failure at once; only display and log wait. Every failed request

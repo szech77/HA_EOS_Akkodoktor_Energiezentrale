@@ -1,0 +1,82 @@
+{
+ "HeatPumpProfile": {
+  "required": [
+   "profile_id",
+   "heat_pump_type",
+   "thermal_max_points",
+   "provenance"
+  ],
+  "properties": {
+   "profile_id": {},
+   "heat_pump_type": {
+    "enum": [
+     "air_to_water",
+     "air_to_air",
+     "brine_to_water",
+     "water_to_water",
+     "brine_to_air",
+     "water_to_air"
+    ]
+   },
+   "cop_points": {},
+   "thermal_max_points": {},
+   "thermal_min_points": {},
+   "cop_includes_defrost": {},
+   "provenance": {},
+   "operating_points": {},
+   "operating_point_interpolation": {
+    "enum": [
+     "exact",
+     "linear_common_heat"
+    ]
+   },
+   "minimum_operating_outdoor_temperature_c": {},
+   "maximum_operating_outdoor_temperature_c": {}
+  }
+ },
+ "HeatPumpProvenance": {
+  "required": [
+   "source",
+   "quality"
+  ],
+  "properties": {
+   "source": {},
+   "quality": {
+    "enum": [
+     "unverified_html",
+     "user_supplied",
+     "manufacturer_documented",
+     "measured"
+    ]
+   },
+   "source_sha256": {},
+   "electric_power_basis": {
+    "enum": [
+     "total_system",
+     "compressor_only",
+     "unspecified"
+    ]
+   },
+   "assumptions": {}
+  }
+ },
+ "WaterHeatingCurve": {
+  "required": [
+   "design_outdoor_temperature_c",
+   "heating_limit_outdoor_temperature_c",
+   "min_flow_temperature_c",
+   "max_flow_temperature_c",
+   "reference_room_temperature_c",
+   "room_target_correction_gain"
+  ],
+  "properties": {
+   "design_outdoor_temperature_c": {},
+   "heating_limit_outdoor_temperature_c": {},
+   "min_flow_temperature_c": {},
+   "max_flow_temperature_c": {},
+   "reference_room_temperature_c": {},
+   "room_target_correction_gain": {}
+  }
+ },
+ "_source": "Akkudoktor-EOS v0.4.0rc4 openapi.json, components/schemas (field names, required fields, enums)"
+}

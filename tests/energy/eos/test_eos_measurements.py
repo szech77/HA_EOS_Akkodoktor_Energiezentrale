@@ -9,9 +9,10 @@ import pytest
 from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 from custom_components.eos_energiezentrale.energy.sdk.contracts import BatteryReading
 from custom_components.eos_energiezentrale.energy.eos.measurements import (
-    KEYS_INTERVAL_S, SYNC_INTERVAL_S, MeasurementSync, Sample, device_samples,
+    KEYS_INTERVAL_S, SYNC_INTERVAL_S, MeasurementSync, Sample, device_samples, heat_samples,
 )
 from custom_components.eos_energiezentrale.energy.sdk.issues import EOS_ISSUE_GRACE_S
+from custom_components.eos_energiezentrale.energy.sdk.states import reading
 from custom_components.eos_energiezentrale.energy.views.status import view_state
 from helpers.common import NOW
 from helpers.http import FixtureHandler, transport
@@ -181,3 +182,72 @@ def test_a_fleet_vehicle_controller_does_not_send_the_shared_battery(control):
     control.app.soc = 40
     samples = control.app.eos_measurement_samples(BatteryReading(62, 0, 0), requirements.wallbox(watts=0))
     assert [sample.key for sample in samples] == ['ev1-soc-factor', 'ev1-charge-power-w']
+
+
+def test_heat_pump_samples_carry_the_zone_temperatures_and_skip_implausible_values():
+    assert heat_samples(room_c=21.234, outdoor_c=-3.5, electric_w=812.44) == [
+        Sample('heatpump1-room-temperature-c', 21.23), Sample('heatpump1-outdoor-temperature-c', -3.5),
+        Sample('heatpump1-electric-power-w', 812.4)]
+    assert heat_samples(room_c=float('nan'), outdoor_c=90, electric_w=-1) == []
+    assert heat_samples(room_c=True, outdoor_c=None) == []
+
+
+def test_the_metered_heat_is_sent_also_when_negative_while_defrosting():
+    assert heat_samples(thermal_w=5234.56) == [Sample('heatpump1-thermal-power-w', 5234.6)]
+    assert heat_samples(thermal_w=-1500.0) == [Sample('heatpump1-thermal-power-w', -1500.0)]
+    assert heat_samples(thermal_w=-60000.0) == heat_samples(thermal_w=float('inf')) == heat_samples(thermal_w=True) == []
+
+
+@pytest.mark.parametrize(('value', 'unit', 'expected'), [('21.5', '°C', 21.5), ('68', '°F', 20), ('293.15', 'K', 20),
+                                                        ('21', '%', None), ('21', None, None)])
+def test_temperatures_are_read_in_celsius_and_unknown_units_are_unusable(value, unit, expected):
+    states = {'sensor.room': {'state': value, 'attributes': {'unit_of_measurement': unit},
+                              'last_reported': NOW.isoformat()}}
+    result = reading(states, 'sensor.room', NOW, 'temperature', 3600)
+    assert result == pytest.approx(expected) if expected is not None else result is None
+
+
+def test_the_heating_zone_is_sent_to_eos_once_both_temperatures_are_configured(control):
+    control.eos.keys |= {'heatpump1-room-temperature-c', 'heatpump1-outdoor-temperature-c', 'heatpump1-electric-power-w'}
+    control.config.options.update(room_temperature_entity='sensor.room', outdoor_temperature_entity='sensor.outdoor')
+    states = control.states
+
+    def with_temperatures(**values):
+        rows = states(**values)
+        when = values.get('when', NOW)
+        rows.update({'sensor.room': requirements.state(21.4, '°C', when), 'sensor.outdoor': requirements.state(23, '°F', when)})
+        return rows
+
+    control.states = with_temperatures
+    snapshot = tick(control, 0)
+    written = {key: value for key, value, _ in control.eos.writes}
+    assert written['heatpump1-room-temperature-c'] == 21.4
+    assert written['heatpump1-outdoor-temperature-c'] == -5
+    assert written['heatpump1-electric-power-w'] == 1000
+    assert snapshot['live']['room_temperature'] == 21.4
+
+
+def test_the_heat_meter_in_kw_is_sent_in_watts_with_the_heating_zone(control):
+    control.eos.keys |= {'heatpump1-room-temperature-c', 'heatpump1-outdoor-temperature-c', 'heatpump1-thermal-power-w'}
+    control.config.options.update(room_temperature_entity='sensor.room', outdoor_temperature_entity='sensor.outdoor',
+                                  heat_thermal_entity='sensor.heat_meter')
+    states = control.states
+
+    def with_meter(**values):
+        rows = states(**values)
+        when = values.get('when', NOW)
+        rows.update({'sensor.room': requirements.state(21.4, '°C', when), 'sensor.outdoor': requirements.state(3, '°C', when),
+                     'sensor.heat_meter': requirements.state(-1.25, 'kW', when)})
+        return rows
+
+    control.states = with_meter
+    tick(control, 0)
+    written = {key: value for key, value, _ in control.eos.writes}
+    assert written['heatpump1-thermal-power-w'] == -1250
+
+
+def test_without_both_temperatures_no_heat_pump_value_is_sent(control):
+    control.eos.keys |= {'heatpump1-room-temperature-c', 'heatpump1-electric-power-w'}
+    control.config.options.update(room_temperature_entity='sensor.room')
+    tick(control, 0)
+    assert not any(key.startswith('heatpump1') for key, *_ in control.eos.writes)

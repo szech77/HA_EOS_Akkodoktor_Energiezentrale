@@ -4,14 +4,21 @@ Only while control is off; applying it resets every EOS-derived state, so no pla
 previous configuration is used afterwards.
 """
 from datetime import datetime, timezone
+import logging
 
 from ..energy.control.controller import Controller
 from ..energy.control.settings import save
 from ..energy.eos.measurements import MeasurementSync
 from ..energy.eos.setup import EOSSetup, rejected
+from ..energy.heating.curves import heating_curve
+from ..energy.heating.room_model import estimate
+from .heat_history import five_minute_slots, recorded_changes
+
+_LOGGER = logging.getLogger(__name__)
 
 ALLOWED_FIELDS = {'load': {'operation'}, 'preview': {'operation', 'draft'},
-                  'apply': {'operation', 'token', 'confirm'}}
+                  'apply': {'operation', 'token', 'confirm'}, 'heating_curve': {'operation', 'curve'},
+                  'room_model': {'operation', 'heat'}, 'heat_history': {'operation'}}
 
 
 class Commissioning:
@@ -47,6 +54,14 @@ class Commissioning:
                 rows.append(row)
         return rows
 
+    def sensors(self):
+        """Which heat pump inputs are configured; entity ids stay in Home Assistant."""
+        options = self.coordinator.app.config.options
+        return {'room': bool(options.get('room_temperature_entity')),
+                'outdoor': bool(options.get('outdoor_temperature_entity')),
+                'power': bool(options.get('heat_entity')),
+                'thermal': bool(options.get('heat_thermal_entity'))}
+
     def reset(self):
         """Persist a plan barrier before a possibly successful external configuration write."""
         coordinator = self.coordinator
@@ -65,6 +80,32 @@ class Commissioning:
             app.goal_sync_revision += 1
         coordinator.eos_sync.reset_polling()
 
+    async def room_model(self, heat):
+        """Building parameters estimated from the recorder history; read-only, nothing is written."""
+        coordinator = self.coordinator
+        app = coordinator.app
+        if app.armed or app.owned:
+            rejected('setup_control_active')
+        inputs = await coordinator.hass.async_add_executor_job(self.setup.room_model_inputs, heat, self.sensors())
+        rows = await five_minute_slots(coordinator.hass, app.config.options, datetime.now(timezone.utc))
+        return await coordinator.hass.async_add_executor_job(
+            estimate, rows, inputs['profile'], inputs['curve'], inputs['standby_w'], inputs['room_target_c'])
+
+    async def heat_history(self):
+        """Send the recorded heat pump history EOS lacks; existing EOS samples stay untouched."""
+        coordinator = self.coordinator
+        app = coordinator.app
+        now = datetime.now(timezone.utc)
+        history, start = await recorded_changes(coordinator.hass, app.config.options, now)
+
+        def run():
+            with app.lock:
+                return self.setup.send_heat_history(history, start, now)
+        result = await coordinator.hass.async_add_executor_job(run)
+        _LOGGER.info('Heat pump history sent to EOS (eos_heat_history): %s minutes',
+                     ', '.join(f'{name} {count}' for name, count in result['sent'].items()))
+        return result
+
     async def async_run(self, values):
         coordinator = self.coordinator
         app = coordinator.app
@@ -74,6 +115,13 @@ class Commissioning:
             operation = values.get('operation')
             if not isinstance(operation, str) or operation not in ALLOWED_FIELDS or values.keys() != ALLOWED_FIELDS[operation]:
                 rejected('unknown_fields')
+            if operation == 'heating_curve':
+                # Pure calculation for the wizard; neither EOS nor a device is involved.
+                return heating_curve(values['curve'])
+            if operation == 'room_model':
+                return await self.room_model(values['heat'])
+            if operation == 'heat_history':
+                return await self.heat_history()
             location = {'latitude': coordinator.hass.config.latitude, 'longitude': coordinator.hass.config.longitude,
                         'timezone': app.config.options['timezone']}
 
@@ -83,9 +131,9 @@ class Commissioning:
                     if app.armed or app.owned:
                         rejected('setup_control_active')
                     if operation == 'load':
-                        return self.setup.load(hardware, location)
+                        return self.setup.load(hardware, location, self.sensors())
                     if operation == 'preview':
-                        return self.setup.preview(values['draft'], hardware)
+                        return self.setup.preview(values['draft'], hardware, self.sensors())
                     if values['confirm'] is not True:
                         rejected('invalid_type')
                     return self.setup.apply(values['token'], hardware, self.reset)

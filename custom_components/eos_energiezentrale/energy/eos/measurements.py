@@ -17,6 +17,15 @@ SYNC_INTERVAL_S = 60
 SOC_STEP = 0.01
 # The accepted keys follow the EOS device configuration; re-read them now and then.
 KEYS_INTERVAL_S = 900
+# The heat pump and its heating zone as the setup wizard writes them to EOS.
+HEAT_SOURCE = 'heatpump1'
+HEAT_ZONE = 'zone1'
+ROOM_KEY = f'{HEAT_SOURCE}-room-temperature-c'
+OUTDOOR_KEY = f'{HEAT_SOURCE}-outdoor-temperature-c'
+HEAT_POWER_KEY = f'{HEAT_SOURCE}-electric-power-w'
+HEAT_THERMAL_KEY = f'{HEAT_SOURCE}-thermal-power-w'
+# Delivered heat may be negative while defrosting; beyond this it is a sensor fault.
+HEAT_THERMAL_LIMITS = (-50000.0, 100000.0)
 
 
 @dataclass(frozen=True)
@@ -38,6 +47,19 @@ def device_samples(resource, *, soc=None, charge_w=None, discharge_w=None):
     for suffix, watts in (('charge-power-w', charge_w), ('discharge-power-w', discharge_w)):
         if _finite(watts) and watts >= 0:
             result.append(Sample(f'{resource}-{suffix}', round(watts, 1)))
+    return result
+
+
+def heat_samples(*, room_c=None, outdoor_c=None, electric_w=None, thermal_w=None):
+    """EOS samples of the heating zone and the heat pump's electrical and delivered power from validated readings."""
+    result = []
+    for key, value, low, high in ((ROOM_KEY, room_c, -20, 50), (OUTDOOR_KEY, outdoor_c, -60, 60)):
+        if _finite(value) and low <= value <= high:
+            result.append(Sample(key, round(value, 2)))
+    if _finite(electric_w) and electric_w >= 0:
+        result.append(Sample(HEAT_POWER_KEY, round(electric_w, 1)))
+    if _finite(thermal_w) and HEAT_THERMAL_LIMITS[0] <= thermal_w <= HEAT_THERMAL_LIMITS[1]:
+        result.append(Sample(HEAT_THERMAL_KEY, round(thermal_w, 1)))
     return result
 
 

@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
-import { useEOSSetup } from '@/composables/useEOSSetup'
+import { REVIEW_STEP, STEPS, useEOSSetup } from '@/composables/useEOSSetup'
+import EOSHeatPumpStep from './EOSHeatPumpStep.vue'
 
 defineProps<{ controlActive: boolean }>()
 const { host } = useSettingsStore()
 const { t } = host
 const wizard = useEOSSetup(host)
-const { loaded, draft, preview, step, busy, message, done, confirmed, locating, locationMessage } = wizard
+const { loaded, draft, preview, step, busy, message, done, confirmed, locating, locationMessage, curve, curveMessage,
+  roomModel, roomModelMessage, estimating, history, historyMessage, sendingHistory } = wizard
 const form = ref<HTMLFormElement | null>(null)
-const steps = ['intro', 'location', 'pv', 'hardware', 'prices', 'planning', 'review']
+const steps = STEPS
+const PLANNING_STEP = STEPS.indexOf('planning')
 const fields = {
   location: [['latitude', -90, 90, 'any'], ['longitude', -180, 180, 'any']],
   planning: [['horizon_hours', 1, 48, 1], ['prediction_hours', 24, 168, 1], ['interval_seconds', 60, 3600, 1]],
@@ -23,7 +26,7 @@ function set(key: string, event: Event, text = false) {
 }
 function next() {
   if (!form.value?.reportValidity()) return
-  if (step.value === 5) void wizard.review()
+  if (step.value === PLANNING_STEP) void wizard.review()
   else step.value++
 }
 function providerOptions(kind: string) { return loaded.value?.providers[kind] ?? [] }
@@ -50,8 +53,10 @@ function addPriceZone() {
 function label(path: string) {
   const parts = path.split('/')
   const last = parts.at(-1) ?? ''
-  const key = last === 'provider' ? parts[0] : last === 'windows' ? parts.at(-2) : last === 'hours' ? 'prediction_hours' : last
-  const resource = parts[0] === 'devices' ? ` · ${parts[2]}` : ''
+  const key = last === 'provider' ? parts[0] : last === 'windows' ? parts.at(-2) : last === 'hours' ? 'prediction_hours'
+    : parts[0] === 'thermal' && last === 'mode' ? 'thermal_mode' : last
+  // Device, zone and measurement channel names follow the setting.
+  const resource = parts[0] === 'devices' || parts[1] === 'zones' || parts[1] === 'channels' ? ` · ${parts[2]}` : ''
   return (host.lookup(`wizard.change_${key}`) ?? host.lookup(`wizard.field_${key}`) ?? t('wizard.setting')) + resource
 }
 function display(value: unknown): string {
@@ -164,11 +169,15 @@ function display(value: unknown): string {
               <label v-if="draft['load_provider'] !== 'keep'">{{ t('wizard.field_annual_kwh') }}<input :value="draft['annual_kwh']" type="number" min="1" max="1000000" step="any" required @input="set('annual_kwh', $event)"></label>
             </div>
           </template>
-          <template v-if="step === 5">
+          <EOSHeatPumpStep v-if="step === STEPS.indexOf('heat')" :heat="draft.heat" :meta="loaded.heat" :curve="curve" :curve-message="curveMessage"
+            :room-model="roomModel" :room-model-message="roomModelMessage" :estimating="estimating"
+            :history="history" :history-message="historyMessage" :sending-history="sendingHistory"
+            @calculate="wizard.calculateCurve()" @estimate="wizard.estimateRoomModel()" @history="wizard.sendHistory()" />
+          <template v-if="step === PLANNING_STEP">
             <p class="footnote">{{ t('wizard.planning_note') }}</p>
             <div class="fields"><label v-for="[key, min, max, increment] in fields.planning" :key="key">{{ t(`wizard.field_${key}`) }}<input :name="key" :value="draft[key]" type="number" :min="min" :max="max" :step="increment" required @input="set(key, $event)"></label></div>
           </template>
-          <template v-if="step === 6">
+          <template v-if="step === REVIEW_STEP">
             <p>{{ t('wizard.review_note') }}</p>
             <div v-if="preview" class="wizard-review">
               <table><thead><tr><th>{{ t('wizard.setting') }}</th><th>{{ t('wizard.before') }}</th><th>{{ t('wizard.after') }}</th></tr></thead><tbody>
@@ -180,7 +189,7 @@ function display(value: unknown): string {
             </div>
             <button v-else type="button" class="btn" @click="wizard.review()">{{ t('wizard.review_again') }}</button>
           </template>
-          <div class="wizard-actions"><button type="button" class="btn ghost" @click="step = Math.max(1, step - 1)">{{ t('wizard.back') }}</button><button v-if="step < 6" type="submit" class="btn primary" :disabled="locating">{{ t(step === 5 ? 'wizard.review' : 'wizard.next') }}</button></div>
+          <div class="wizard-actions"><button type="button" class="btn ghost" @click="step = Math.max(1, step - 1)">{{ t('wizard.back') }}</button><button v-if="step < REVIEW_STEP" type="submit" class="btn primary" :disabled="locating">{{ t(step === PLANNING_STEP ? 'wizard.review' : 'wizard.next') }}</button></div>
         </fieldset>
       </form>
       <p v-if="busy" role="status">{{ t('wizard.loading') }}</p>

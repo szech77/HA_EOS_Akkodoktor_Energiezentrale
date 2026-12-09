@@ -28,7 +28,8 @@ from ..vehicles.limits import (
     charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box, vehicle_phases,
 )
 from .late_charging import LateCharging, charge_power, latest_start
-from ..eos.measurements import MeasurementSync, device_samples
+from ..eos.measurements import MeasurementSync, device_samples, heat_samples
+from ..eos.thermal import merge, not_planned, plan_rows, strip
 from ..sdk.failures import BackendError, DeviceReadError, brief_device_failure, connection_lost
 from ..sdk.issues import DEVICE_READ_GRACE_S, TransientGrace, failure_details
 from .pv_support import PVSupport
@@ -90,7 +91,7 @@ WALLBOX_READ_HOLD_S = VEHICLE_POWER_GAP_S
 # Wallbox states of a plugged vehicle; a change between them alone may be held.
 PLUGGED_STATUSES = frozenset({'connected', 'charging'})
 # Errors from EOS requests; short communication failures are held back (status.TransientGrace).
-EOS_ISSUE_AREAS = ('eos', 'eos_price', 'eos_measurements', 'goal', 'battery_limits', 'vehicle_limits')
+EOS_ISSUE_AREAS = ('eos', 'eos_price', 'eos_measurements', 'goal', 'battery_limits', 'vehicle_limits', 'thermal')
 
 
 def read_failed(value):
@@ -149,6 +150,7 @@ class Controller:
         self.eos_run = EOSRunStatus()
         self.forecast = []
         self.forecast_vehicle_resource = None
+        self.thermal = []
         self.forecast_failure_since = None
         self.forecast_failure = None
         self.errors = {}
@@ -728,6 +730,15 @@ class Controller:
                 self.apply_eos_forecast(None, now, error)
             else:
                 self.apply_eos_forecast(solution, now)
+            if self.heat_planning_configured():
+                try:
+                    thermal = self.config.eos.thermal()
+                except Exception as error:
+                    self.apply_eos_thermal(None, now, error)
+                else:
+                    self.apply_eos_thermal(thermal, now)
+            elif self.thermal_shown():
+                self.apply_eos_thermal(None, now)
 
     def needs_eos_prices(self):
         if self.config.options.get('price_entity'):
@@ -820,17 +831,52 @@ class Controller:
                 self.eos_failure_since.setdefault(resource,now)
             self.record_failure("eos", error)
 
+    def heat_planning_configured(self):
+        """The setup wizard's heat pump: room and outdoor temperature are sent to EOS."""
+        opts = self.config.options
+        return bool(opts.get('room_temperature_entity') and opts.get('outdoor_temperature_entity'))
+
+    def thermal_shown(self):
+        """A plan or notice from before the heat pump sensors were removed still has to be cleared."""
+        return bool(self.thermal) or 'thermal' in self.errors
+
+    def apply_eos_thermal(self, result, now, error=None):
+        """Room band and planned heat into the forecast rows; a missing plan is a notice with its cause."""
+        forecast = strip(self.forecast)
+        try:
+            if error is not None:
+                raise error
+            if result is None:
+                # No heat pump in use or an EOS without thermal planning: nothing to show or report.
+                self.thermal = []
+                self.errors.pop('thermal', None)
+                self.error_details.pop('thermal', None)
+            else:
+                plan, solution = result
+                self.thermal = plan_rows(plan, solution, now)
+                failure = not_planned(solution)
+                if failure is not None:
+                    self.record_failure('thermal', failure)
+                else:
+                    self.errors.pop('thermal', None)
+                    self.error_details.pop('thermal', None)
+        except Exception as failure:
+            self.thermal = []
+            self.record_failure('thermal', failure)
+        self.forecast = merge(forecast, self.thermal)
+
     def apply_eos_forecast(self, solution, now, error=None):
         try:
             if error is not None:
                 raise error
-            self.forecast = forecast_rows(solution, now)
+            # The heat pump plan is fetched on its own; a new forecast keeps its rows.
+            self.forecast = merge(forecast_rows(solution, now), self.thermal)
             self.forecast_vehicle_resource = forecast_vehicle_resource(solution)
             self.forecast_failure_since = None
             self.forecast_failure = None
             self.errors.pop("forecast", None)
         except Exception as error:
-            self.forecast = []
+            self.forecast = merge([], self.thermal)
             self.forecast_vehicle_resource = None
             if self.forecast_failure_since is None or now < self.forecast_failure_since:
                 self.forecast_failure_since = now
@@ -1093,6 +1139,12 @@ class Controller:
                                       charge_w=battery.charge, discharge_w=battery.discharge)
         if opts.get('wallbox_type') != 'none':
             samples += device_samples(opts.get('vehicle_resource'), soc=self.soc, charge_w=box.watts)
+        if opts.get('room_temperature_entity') and opts.get('outdoor_temperature_entity'):
+            # The heating zone of the EOS thermal planning (setup wizard); missing readings are skipped.
+            live = self.live or {}
+            samples += heat_samples(room_c=live.get('room_temperature'), outdoor_c=live.get('outdoor_temperature'),
+                                    electric_w=live.get('heat') if opts.get('heat_entity') else None,
+                                    thermal_w=live.get('heat_thermal') if opts.get('heat_thermal_entity') else None)
         return samples
 
     def sync_eos_measurements(self, now, clock, battery, box):
@@ -1312,7 +1364,10 @@ class Controller:
         live = {key: reading(states, opts[source + "_entity"], now, kind, age)
                 for key, source, kind, age in (("solar", "pv", "solar", 45), ("grid", "grid", "power", 45),
                                                ("house_total", "house", "power", 120), ("heat", "heat", "power", 120),
-                                               ("price", "price", "price", 3600), ("co2_intensity", "co2", "co2", 7200))}
+                                               ("price", "price", "price", 3600), ("co2_intensity", "co2", "co2", 7200),
+                                               ("room_temperature", "room_temperature", "temperature", 3600),
+                                               ("outdoor_temperature", "outdoor_temperature", "temperature", 3600),
+                                               ("heat_thermal", "heat_thermal", "power", 120))}
         live.update(time=now.isoformat(), car=box.watts, battery_soc=battery.soc, car_soc=self.soc,
                     soc_source="vehicle" if measured else "estimate" if self.soc is not None else None,
                     car_status=box.status, car_connected=self.vehicle_connected,

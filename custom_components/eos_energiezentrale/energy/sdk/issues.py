@@ -48,6 +48,10 @@ def failure_details(error):
         nested = nested.__cause__ or nested.__context__
     if isinstance(error, (BackendError, HardwareAPIError)):
         result.update(reason=error.reason, fields=error.fields)
+        locations = getattr(error, 'locations', None)
+        if isinstance(locations, tuple) and locations and all(isinstance(row, str) for row in locations):
+            # Schema paths and error types of a rejected EOS write, filtered when raised.
+            result['locations'] = list(locations)
     if isinstance(error, PluginParameterError) and isinstance(error.parameter, str):
         result['parameter'] = safe_kind(error.parameter)
     if isinstance(getattr(error, 'plugin_identifier', None), str):

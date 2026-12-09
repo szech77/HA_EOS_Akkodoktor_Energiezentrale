@@ -3,7 +3,7 @@
  * Same rules as the former app.js detail view; nothing is calculated beyond presentation.
  */
 import type { Host } from '@/types/host'
-import type { DeviceKey, DeviceSnapshot, PanelHistory } from '@/types/device'
+import type { DeviceKey, DeviceSnapshot, PanelHistory, SeriesRow } from '@/types/device'
 import type { VehicleData } from '@/types/car'
 import type { ChartSpec, SeriesSpec } from '@/utils/chartSeries'
 import { isNumber, type Format } from '@/utils/format'
@@ -32,6 +32,10 @@ const NODES: readonly (readonly [DeviceKey, string])[] = [
   ['solar', 'node.solar'], ['grid', 'node.grid'], ['battery', 'node.battery'], ['house', 'node.house'], ['car', 'node.car'], ['heat', 'device.heat'],
 ]
 const VEHICLE_FORECASTS = new Set(['eos', 'pv_estimate', 'fast_estimate', 'constant', 'unavailable'])
+
+/** EOS sent a heat pump plan (planned heat or room band) with the forecast. */
+const heatPlanned = (forecast: readonly SeriesRow[]) =>
+  forecast.some(row => ['heat_planned', 'room_target'].some(key => isNumber(row[key])))
 
 /** Car and heat pump can be switched off; their pages and figures then disappear. */
 export const consumerEnabled = (snapshot: DeviceSnapshot, key: string) => !['car', 'heat'].includes(key) || snapshot.features?.[key] !== false
@@ -155,6 +159,17 @@ export function createDevicePage(host: Host, format: Format, states: StateLabels
         const note = key === 'car' && source && VEHICLE_FORECASTS.has(source) ? t(`forecast.vehicle_${source}`) : undefined
         result.push(chart(`${key}_soc`, t('chart.soc'), '%', [{ key: `${key}_soc`, label: t('chart.soc'), divisor: 1, color: key }], note))
       }
+      if (key === 'heat' && heatPlanned(forecast)) {
+        // EOS plans delivered heat, not electrical input, and the room band of the zone (shadow mode).
+        result.push(chart('heat_planned', t('chart.heat_planned'), kw,
+          [{ key: 'heat_planned', label: t('chart.heat_planned'), divisor: 1000, color: 'heat', actual: false }], t('chart.heat_planned_note')))
+        result.push(chart('room_temperature', t('chart.room_temperature'), t('unit.celsius'), [
+          { key: 'room_temperature', label: t('chart.room_measured'), divisor: 1, color: 'heat', future: false },
+          { key: 'room_target', label: t('chart.room_target'), divisor: 1, color: 'battery', actual: false },
+          { key: 'room_min', label: t('chart.room_min'), divisor: 1, color: 'grid', actual: false },
+          { key: 'room_max', label: t('chart.room_max'), divisor: 1, color: 'solar', actual: false },
+        ]))
+      }
       if (key !== 'solar' && key !== 'house') result.push(price)
       return result
     },
@@ -182,7 +197,7 @@ export function createDevicePage(host: Host, format: Format, states: StateLabels
     /** EOS instructions for battery and car; a short forecast note for house, heat pump and energy. */
     plan(key: DeviceKey, { snapshot }: PageData): PlanSection | null {
       if (key === 'energy') return { title: t('plan.forecast'), text: t('chart.energy_forecast_note') }
-      if (key === 'heat') return { title: t('plan.forecast'), text: t('plan.no_heat') }
+      if (key === 'heat') return { title: t('plan.forecast'), text: t(heatPlanned(snapshot.forecast ?? []) ? 'plan.heat' : 'plan.no_heat') }
       if (key === 'house') return { title: t('plan.forecast'), text: t('plan.house_total') }
       if (key !== 'battery' && key !== 'car') return null
       return {

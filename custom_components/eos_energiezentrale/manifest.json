@@ -7,6 +7,9 @@
   "codeowners": [
     "@szech77"
   ],
+  "after_dependencies": [
+    "recorder"
+  ],
   "config_flow": true,
   "dependencies": [
     "frontend",

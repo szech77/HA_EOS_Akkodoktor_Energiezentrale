@@ -54,3 +54,55 @@ class VehicleLimits(HomeAssistantCase):
         await self.sync()
         await self.sync()
         self.assertEqual(self.app.config.eos.set_vehicle_charging_limits.call_count, 1)
+
+
+def heat_plan(now):
+    """A thermal plan and solution of EOS 0.4.0rc4 with synthetic values."""
+    from datetime import timedelta
+    begin = now.replace(minute=0, second=0, microsecond=0)
+    plan = [{'zone_id': 'zone1', 'valid_until': (now + timedelta(minutes=20)).isoformat(), 'intervals': [
+        {'start_datetime': (begin + timedelta(minutes=15 * k)).isoformat(),
+         'end_datetime': (begin + timedelta(minutes=15 * (k + 1))).isoformat(),
+         'min_temperature_c': 20.0, 'target_temperature_c': 21.5, 'max_temperature_c': 24.0} for k in range(8)]}]
+    solution = {'start_datetime': begin.isoformat(), 'interval_seconds': 900,
+                'controls': {'heatpump1_heat_w': [3000.0] * 8}, 'warnings': []}
+    return plan, solution
+
+
+class HeatPumpPlan(HomeAssistantCase):
+    """In Home Assistant EOSSync polls EOS; the heat pump plan reaches the published snapshot."""
+
+    async def asyncSetUp(self):
+        from datetime import datetime, timezone
+        await super().asyncSetUp()
+        options = {**DEFAULTS, 'room_temperature_entity': 'sensor.room', 'outdoor_temperature_entity': 'sensor.outdoor'}
+        config = Configuration(options, Mock(), self.directory)
+        config.eos = Mock()
+        config.eos.solution.return_value = {}
+        config.eos.thermal.return_value = heat_plan(datetime.now(timezone.utc))
+        self.app = Controller(Mock(), config)
+        self.coordinator = EnergyCoordinator(self.hass, self.entry, self.app)
+
+    def planned(self):
+        return [row for row in self.app.forecast if row.get('room_target') == 21.5 and row.get('heat_planned') == 3000.0]
+
+    async def test_the_plan_is_polled_and_survives_the_next_forecast(self):
+        self.coordinator.eos_sync.schedule_polling()
+        self.assertIn('thermal', self.coordinator.eos_sync.poll_tasks)
+        await self.settle()
+        await self.coordinator.eos_sync.poll('thermal')
+        self.assertTrue(self.planned())
+        await self.coordinator.eos_sync.poll('solution')
+        self.assertTrue(self.planned())
+        self.assertNotIn('thermal', self.app.errors)
+
+    async def test_without_heat_sensors_nothing_is_polled_and_a_shown_plan_is_cleared(self):
+        await self.coordinator.eos_sync.poll('thermal')
+        self.app.config.options.pop('room_temperature_entity')
+        self.app.config.eos.thermal.reset_mock()
+        self.coordinator.eos_sync.schedule_polling()
+        await self.settle()
+        self.app.config.eos.thermal.assert_not_called()
+        self.assertEqual(self.planned(), [])
+        self.coordinator.eos_sync.schedule_polling()
+        self.assertNotIn('thermal', {kind for kind, task in self.coordinator.eos_sync.poll_tasks.items() if not task.done()})

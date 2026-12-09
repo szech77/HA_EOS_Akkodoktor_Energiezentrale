@@ -29,11 +29,85 @@ export interface PriceZone {
   start: string
   price_ct: number
 }
+/** Controller parameters of one heating curve type; the backend converts them to the EOS curve. */
+export type HeatCurve = { heat_curve_type: 'wolf' | 'viessmann' | 'manual' } & Record<string, string | number>
+export interface HeatDraft {
+  enabled: boolean
+  /** A documented model key, `eos:<preset>` or `keep` for the profile already in EOS. */
+  model: string
+  max_electric_w: number
+  min_electric_w: number
+  curve: HeatCurve
+  comfort_min_c: number
+  comfort_target_c: number
+  comfort_max_c: number
+  /** EOS building parameters of the zone; without them EOS does not plan the heat pump. */
+  room_model: RoomModel | null
+  /** Input with the compressor off [W], outside the COP; null writes no standby setting. */
+  standby_w: number | null
+  /** Constant-power block of the thermal plan [s]; null keeps the value configured in EOS. */
+  block_s: number | null
+  /** Seconds of the planning budget spent on improving the on/off pattern; 0 is off. */
+  polish_s: number
+  /** Extra electricity per start [Wh] and warm-up [s]; positive values need a heat meter. */
+  startup_wh: number | null
+  warmup_s: number | null
+}
+export const ROOM_MODEL_KEYS = ['room_loss_per_hour', 'room_mass_exchange_per_hour', 'mass_capacity_ratio',
+  'heat_gain_kelvin_per_kwh'] as const
+export type RoomModel = Record<(typeof ROOM_MODEL_KEYS)[number], number>
+/** Building parameters estimated by the backend from the recorder history, with the held-out error. */
+export interface RoomModelResult {
+  model_parameters: RoomModel
+  mae_c: number
+  training_windows: number
+  validation_windows: number
+  start: string
+  end: string
+  /** Measured input with the compressor off [W]; null when the history shows no idle phase. */
+  idle_w: number | null
+  /** Heat from the heat meter or computed from the electrical power with the COP map. */
+  heat_basis: 'measured' | 'computed'
+}
+/** Recorder minutes sent to EOS per sensor; EOS samples already present are not counted. */
+export interface HeatHistoryResult {
+  sent: Partial<Record<'room' | 'outdoor' | 'power' | 'thermal', number>>
+  start: string
+  end: string
+}
+export interface HeatModel {
+  key: string
+  label: string
+  manufacturer: string
+  max_electric_power_w: number
+  standby_power_w: number | null
+  source: { document: string; version: string; pages: string; url?: string }
+  rated: { outdoor_c: number; flow_c: number; heat_w: number; cop: number; electric_w: number; basis: string }[]
+}
+export interface HeatMeta {
+  supported: boolean
+  existing: boolean
+  models: HeatModel[]
+  presets: string[]
+  curve_types: HeatCurve['heat_curve_type'][]
+  curve_defaults: Record<HeatCurve['heat_curve_type'], HeatCurve>
+  sensors: { room: boolean; outdoor: boolean; power: boolean; thermal: boolean }
+  /** Run pattern settings this EOS knows (`block_s`, `polish_s`). */
+  pattern: ('block_s' | 'polish_s')[]
+  blocks: number[]
+  polish_max_s: number
+}
+export interface HeatCurveResult {
+  heating_curve: Record<string, number>
+  points: { outdoor_c: number; eos_c: number; device_c?: number }[]
+  max_deviation_k: number | null
+}
 export interface SetupDraft {
   [key: string]: unknown
   devices: SetupDevice[]
   planes: Plane[]
   price_zones: PriceZone[]
+  heat: HeatDraft
 }
 export interface SetupLoad {
   draft: SetupDraft
@@ -41,11 +115,25 @@ export interface SetupLoad {
   profiles: { battery: string[]; inverter: string[] }
   current_providers: Record<string, string | null>
   ha_location: { latitude: number; longitude: number; timezone: string }
+  heat: HeatMeta
 }
 export interface SetupPreview {
   token: string
   changes: { path: string; before: unknown; after: unknown }[]
   expires_seconds: number
+}
+
+/** Wizard steps; the review is the last one. */
+export const STEPS = ['intro', 'location', 'pv', 'hardware', 'prices', 'heat', 'planning', 'review'] as const
+export const REVIEW_STEP = STEPS.length - 1
+
+function failure(host: Host, error: unknown) {
+  const reason = error instanceof RequestError ? error.reason : null
+  const explanation = reason ? host.lookup(`wizard.error_${reason}`) : undefined
+  let text = explanation ?? host.t('wizard.error_request')
+  const fields = error instanceof RequestError ? error.fields : []
+  if (fields.length) text += ` ${fields.map(key => host.lookup(`wizard.field_${key}`) ?? host.t('wizard.check_fields')).join(', ')}`
+  return text
 }
 
 export function useEOSSetup(host: Host) {
@@ -59,9 +147,19 @@ export function useEOSSetup(host: Host) {
   const confirmed = ref(false)
   const locating = ref(false)
   const locationMessage = ref('')
+  const curve = shallowRef<HeatCurveResult | null>(null)
+  const curveMessage = ref('')
+  const roomModel = shallowRef<RoomModelResult | null>(null)
+  const roomModelMessage = ref('')
+  const estimating = ref(false)
+  const history = shallowRef<HeatHistoryResult | null>(null)
+  const historyMessage = ref('')
+  const sendingHistory = ref(false)
   let mounted = true
   let locationGeneration = 0
-  onBeforeUnmount(() => { mounted = false; locationGeneration++ })
+  let curveGeneration = 0
+  let roomModelGeneration = 0
+  onBeforeUnmount(() => { mounted = false; locationGeneration++; curveGeneration++; roomModelGeneration++ })
   watch(draft, () => { preview.value = null; confirmed.value = false; done.value = false }, { deep: true })
 
   async function run(action: () => Promise<void>) {
@@ -70,11 +168,7 @@ export function useEOSSetup(host: Host) {
     message.value = ''
     try { await action() } catch (error) {
       if (!mounted) return
-      const reason = error instanceof RequestError ? error.reason : null
-      const explanation = reason ? host.lookup(`wizard.error_${reason}`) : undefined
-      message.value = explanation ?? host.t('wizard.error_request')
-      const fields = error instanceof RequestError ? error.fields : []
-      if (fields.length) message.value += ` ${fields.map(key => host.lookup(`wizard.field_${key}`) ?? host.t('wizard.check_fields')).join(', ')}`
+      message.value = failure(host, error)
     } finally { if (mounted) busy.value = false }
   }
 
@@ -92,8 +186,59 @@ export function useEOSSetup(host: Host) {
     if (!mounted) return
     preview.value = response
     confirmed.value = false
-    step.value = 6
+    step.value = REVIEW_STEP
   })
+  /** The backend converts the controller's curve; only the latest request may show its result. */
+  async function calculateCurve() {
+    const values = draft.value?.heat.curve
+    if (!values) return
+    const generation = ++curveGeneration
+    try {
+      const result = await host.request<HeatCurveResult>('eos_setup', { operation: 'heating_curve', curve: structuredClone(toRaw(values)) })
+      if (!mounted || generation !== curveGeneration) return
+      curve.value = result
+      curveMessage.value = ''
+    } catch (error) {
+      if (!mounted || generation !== curveGeneration) return
+      curve.value = null
+      curveMessage.value = failure(host, error)
+    }
+  }
+  /** Read-only estimate; the result only enters the draft and is written after the review. */
+  async function estimateRoomModel() {
+    const heat = draft.value?.heat
+    if (!heat || estimating.value) return
+    const generation = ++roomModelGeneration
+    estimating.value = true
+    roomModelMessage.value = ''
+    try {
+      const result = await host.request<RoomModelResult>('eos_setup', { operation: 'room_model', heat: structuredClone(toRaw(heat)) })
+      if (!mounted || generation !== roomModelGeneration || !draft.value) return
+      roomModel.value = result
+      draft.value.heat.room_model = { ...result.model_parameters }
+      // A higher measured idle input would otherwise count as heat and stop EOS from planning.
+      const standby = draft.value.heat.standby_w
+      if (result.idle_w !== null && (standby === null || result.idle_w > standby)) draft.value.heat.standby_w = result.idle_w
+    } catch (error) {
+      if (!mounted || generation !== roomModelGeneration) return
+      roomModel.value = null
+      roomModelMessage.value = failure(host, error)
+    } finally { if (mounted && generation === roomModelGeneration) estimating.value = false }
+  }
+  /** Writes recorded heat pump measurements EOS lacks; configuration is not touched. */
+  async function sendHistory() {
+    if (sendingHistory.value) return
+    sendingHistory.value = true
+    historyMessage.value = ''
+    try {
+      const result = await host.request<HeatHistoryResult>('eos_setup', { operation: 'heat_history' })
+      if (mounted) history.value = result
+    } catch (error) {
+      if (!mounted) return
+      history.value = null
+      historyMessage.value = failure(host, error)
+    } finally { if (mounted) sendingHistory.value = false }
+  }
   const apply = () => run(async () => {
     if (!preview.value || !confirmed.value) return
     const token = preview.value.token
@@ -136,6 +281,7 @@ export function useEOSSetup(host: Host) {
       locationMessage.value = host.t('wizard.location_unavailable')
     }
   }
-  return { loaded, draft, preview, step, busy, message, done, confirmed, locating, locationMessage,
-    load, review, apply, release, useHomeLocation, locate }
+  return { loaded, draft, preview, step, busy, message, done, confirmed, locating, locationMessage, curve, curveMessage,
+    roomModel, roomModelMessage, estimating, load, review, apply, release, useHomeLocation, locate, calculateCurve,
+    estimateRoomModel, history, historyMessage, sendingHistory, sendHistory }
 }

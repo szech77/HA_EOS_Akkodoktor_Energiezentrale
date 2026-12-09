@@ -3,7 +3,12 @@ const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('no
 const root=path.join(__dirname,'../..');
 const python=[process.env.PYTHON,path.join(root,'.venv/Scripts/python.exe'),path.join(root,'.venv/bin/python')]
   .find(value=>value&&fs.existsSync(value))??'python';
-const script=`import json,sys
+// The HA-free core (energy/) is loaded without the integration's __init__, which imports Home
+// Assistant and takes seconds per call; tests/tooling/test_architecture.py keeps energy/ HA-free.
+const script=`import json,sys,types
+package=types.ModuleType('custom_components.eos_energiezentrale')
+package.__path__=['custom_components/eos_energiezentrale']
+sys.modules[package.__name__]=package
 from datetime import datetime,timezone
 from custom_components.eos_energiezentrale.energy.accounting.report_values import amount_values,current_day_values
 from custom_components.eos_energiezentrale.energy.views.status import view_state

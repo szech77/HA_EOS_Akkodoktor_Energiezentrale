@@ -33,6 +33,10 @@ def reading(states, entity, now, kind, max_age=None):
               "range": {"km": 1, "mi": 1.609344},
               "co2": {"gCO2eq/kWh": 1, "gCO2e/kWh": 1, "gCO2/kWh": 1, "g/kWh": 1,
                       "kgCO2eq/kWh": 1000, "kgCO2e/kWh": 1000, "kg/kWh": 1000}}
+    if kind == "temperature":
+        # Celsius for EOS; Fahrenheit and Kelvin sensors are converted, anything else is unusable.
+        offset = {"°C": (1, 0), "°F": (5 / 9, -32), "K": (1, -273.15)}.get(unit)
+        return (value + offset[1]) * offset[0] if offset else None
     if kind in scales:
         scale = scales[kind].get(unit)
         return value * scale if scale is not None else None

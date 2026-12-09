@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import timedelta
 import json
+from urllib.error import HTTPError
 from unittest.mock import Mock, patch
 
 import pytest
@@ -9,11 +10,12 @@ import pytest
 from custom_components.eos_energiezentrale.energy.adapters.eos_api import EOS
 from custom_components.eos_energiezentrale.energy.eos.setup import EOSSetup, TTL
 from custom_components.eos_energiezentrale.energy.sdk.failures import BackendError
+from custom_components.eos_energiezentrale.energy.sdk.issues import failure_details
 from custom_components.eos_energiezentrale.energy.control.settings import Configuration, save
 from custom_components.eos_energiezentrale.energy.control.controller import Controller
 from custom_components.eos_energiezentrale.const import DEFAULTS
 from helpers.common import instruction, NOW, temporary_project_directory
-from helpers.eos_setup import Backend, HARDWARE, LOCATION
+from helpers.eos_setup import Backend, HARDWARE, LOCATION, ohmrakel42_api
 
 @pytest.fixture
 def setup_backend():
@@ -277,6 +279,36 @@ def test_failed_persistence_is_explicit_and_not_automatically_retried(setup_back
     assert len([call for call in backend.calls if call[0] == 'PUT']) == 2
 
 
+def test_a_write_rejected_by_eos_validation_is_named_and_logged_without_values(setup_backend):
+    setup, backend = setup_backend
+    preview = setup.preview(draft(setup), HARDWARE)
+    backend.reject = [{'loc': ['body', 'devices', 'heat_sources', 'heatpump1', 'heat_pump', 'electrical'],
+                       'type': 'value_error', 'msg': 'private message', 'input': {'standby_power_w': 13.0}},
+                      {'loc': ['body', 'general', 'secret value with spaces'], 'type': 'missing'}]
+    with pytest.raises(BackendError) as error:
+        setup.apply(preview['token'], HARDWARE)
+    assert error.value.reason == 'setup_rejected'
+    assert error.value.locations == ('devices/heat_sources/heatpump1/heat_pump/electrical:value_error',)
+    details = failure_details(error.value)
+    assert details['locations'] == ['devices/heat_sources/heatpump1/heat_pump/electrical:value_error']
+    assert 'private message' not in json.dumps(details) and '13.0' not in json.dumps(details)
+    assert not backend.saved and setup.pending is None
+
+
+def test_other_http_failures_of_the_write_are_not_reported_as_a_validation_rejection(setup_backend):
+    setup, backend = setup_backend
+    preview = setup.preview(draft(setup), HARDWARE)
+    original = backend.request
+
+    def failing(url, method='GET', payload=None):
+        if method == 'PUT':
+            raise HTTPError(url, 500, 'Server Error', {}, None)
+        return original(url, method, payload)
+    with patch('custom_components.eos_energiezentrale.energy.eos.setup.request', side_effect=failing):
+        with pytest.raises(HTTPError):
+            setup.apply(preview['token'], HARDWARE)
+
+
 def test_existing_devices_plane_metadata_and_profiles_are_preserved(setup_backend):
     setup, backend = setup_backend
     backend.current['devices']['batteries'] = {'unmanaged': {'device_id': 'unmanaged', 'battery_profile': 'custom'}}
@@ -406,16 +438,6 @@ def test_saved_fees_and_feed_in_are_shown_again_in_the_eos_notation(setup_backen
     assert backend.request('http://eos/v1/config')['elecfee']['elecfeefixed']['consumption_amt_kwh']['windows'][0]['start_time'] == '00:00:00.000000'
     loaded = draft(setup)
     assert (round(loaded['fee_ct'], 6), loaded['vat_percent'], round(loaded['feedin_ct'], 6)) == (15, 7, 6.5)
-
-
-def ohmrakel42_api(backend):
-    """The optimization settings of EOS 0.4.0rc4: no algorithm choice, the horizon is general."""
-    schemas = backend.api['components']['schemas']
-    schemas['OptimizationCommonSettings-Input'] = {'type': 'object', 'properties': {
-        'horizon_hours': {'type': 'integer', 'minimum': 0}, 'tail_horizon_hours': {'type': 'integer', 'minimum': 0},
-        'interval_sec': {'type': 'integer', 'enum': [900, 3600]}}}
-    for name in ('OptimizationAlgorithm', 'GeneticCommonSettings-Input'):
-        schemas.pop(name)
 
 
 def test_the_wizard_writes_the_general_horizon_to_eos_0_4_0rc4(setup_backend):

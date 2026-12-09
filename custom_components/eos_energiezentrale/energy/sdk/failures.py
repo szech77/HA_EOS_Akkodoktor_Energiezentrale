@@ -9,7 +9,10 @@ REASONS = frozenset({'unknown_fields', 'invalid_type', 'out_of_range', 'battery_
     'setup_unsupported', 'setup_preview_expired', 'setup_conflict', 'setup_control_active',
     'setup_save_failed', 'setup_plan_pending', 'provider_missing', 'price_unavailable',
     'ocpp_not_connected', 'ocpp_command_rejected', 'ocpp_command_timeout', 'ocpp_start_unconfirmed',
-    'ocpp_unsafe_state', 'ocpp_listener_failed', 'invalid_layout'})
+    'ocpp_unsafe_state', 'ocpp_listener_failed', 'invalid_layout', 'heat_sensors_missing', 'setup_rejected',
+    'heat_history_missing', 'heat_model_insufficient', 'heat_model_inaccurate', 'heat_model_profile', 'heat_keys_missing',
+    'thermal_model', 'thermal_heat_inference', 'thermal_room_history', 'thermal_forecast', 'thermal_measurement',
+    'thermal_other'})
 # Fixed causes of a failed Modbus request (_modbus_tcp.ModbusError.reason).
 TRANSPORT_REASONS = frozenset({'rejected', 'not_acknowledged', 'readback_mismatch', 'invalid_response', 'connection_closed'})
 FIELDS = frozenset({'target_soc', 'pv_target_soc', 'reserve_w', 'regulation_interval_s',
@@ -24,7 +27,11 @@ FIELDS = frozenset({'target_soc', 'pv_target_soc', 'reserve_w', 'regulation_inte
     'latitude', 'longitude', 'timezone', 'resource', 'planes', 'pv_provider', 'weather_provider',
     'price_provider', 'load_provider', 'price_ct', 'price_zones', 'fee_ct', 'vat_percent', 'bidding_zone',
     'feedin_ct', 'annual_kwh', 'inverter_power_w', 'horizon_hours', 'prediction_hours', 'interval_seconds',
-    'layout'})
+    'layout', 'heat_curve_type', 'heat_slope', 'heat_level', 'heat_room_c', 'heat_norm_outdoor_c', 'heat_limit_c',
+    'heat_flow_min_c', 'heat_flow_max_c', 'heat_base_flow_c', 'heat_start_c', 'heat_flow_at_norm_c',
+    'heat_adjustment', 'heat_gain', 'heat', 'heat_model', 'heat_max_electric_w', 'heat_min_electric_w',
+    'comfort_min_c', 'comfort_target_c', 'comfort_max_c', 'room_temperature_entity', 'outdoor_temperature_entity', 'heat_thermal_entity',
+    'heat_entity', 'room_model', 'heat_standby_w', 'heat_block_s', 'heat_polish_s', 'heat_startup_wh', 'heat_warmup_s'})
 
 
 class BackendError(ValueError):

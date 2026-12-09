@@ -74,6 +74,10 @@ def test_the_model_has_no_dependencies_beyond_the_sdk():
     assert violations('energy/model', [ENERGY + '.model', ENERGY + '.sdk']) == []
 
 
+def test_heating_data_and_curves_have_no_dependencies_beyond_the_sdk():
+    assert violations('energy/heating', [ENERGY + '.heating', ENERGY + '.sdk']) == []
+
+
 def test_only_the_plugin_registry_knows_concrete_plugins():
     registry = ENERGY + '.control.plugin_registry'
     problems = sorted(f'{module_name(path)} -> {name}' for path in SOURCE.rglob('*.py')
@@ -91,7 +95,7 @@ def test_views_only_read_and_never_control_devices_or_backends():
 
 
 @pytest.mark.parametrize('package', ['sdk', 'model', 'control', 'vehicles', 'measurements', 'eos',
-                                     'accounting', 'views', 'adapters', 'plugins'])
+                                     'accounting', 'views', 'adapters', 'plugins', 'heating'])
 def test_the_energy_root_only_holds_packages(package):
     root = SOURCE / 'energy'
     assert (root / package / '__init__.py').is_file()

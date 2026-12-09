@@ -147,6 +147,8 @@ def request(url, *, method="GET", payload=None, headers=None, timeout=None):
         '/v1/config/devices/electric_vehicles':'eos_vehicle_config', '/v1/energy-management/plan':'eos_plan',
         '/v1/energy-management/optimization/solution/GENETIC':'eos_solution', '/v1/health':'eos_health',
         '/v1/measurement/keys':'eos_measurement_keys', '/v1/measurement/value':'eos_measurement',
+        '/v1/measurement/series':'eos_measurement_series', '/v1/energy-management/thermal-plan':'eos_thermal_plan',
+        '/v1/energy-management/optimization/solution/OHMRAKEL42':'eos_thermal_solution',
         '/v1/prediction/series':'eos_prediction_series',
         '/query':'influx_history'}.get(urlsplit(url).path, 'http')
     if timeout is None:

@@ -144,7 +144,8 @@ class Configuration:
         options={**options,'vehicle_resource':options.get('vehicle_resource','')}
         self.options = options
         self.zone = ZoneInfo(options["timezone"])
-        for key in ("pv_entity", "house_entity", "grid_entity", "heat_entity", "price_entity", "co2_entity", "car_soc_entity", "car_range_entity", "heat_load_entity"):
+        for key in ("pv_entity", "house_entity", "grid_entity", "heat_entity", "price_entity", "co2_entity", "car_soc_entity", "car_range_entity", "heat_load_entity",
+                    "room_temperature_entity", "outdoor_temperature_entity", "heat_thermal_entity"):
             if options.get(key, "") == "":
                 continue
             if not ENTITY.fullmatch(options[key]) or not options[key].startswith("sensor."):

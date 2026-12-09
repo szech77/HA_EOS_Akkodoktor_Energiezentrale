@@ -110,3 +110,21 @@ def test_measurement_keys_distinguish_an_older_eos_from_an_invalid_answer():
     with patch(REQUEST, side_effect=FakeEOS(keys=HTTPError('http://eos', 500, 'busy', {}, None))), \
             pytest.raises(HTTPError):
         EOS('http://eos').measurement_keys()
+
+
+def not_found(url):
+    return HTTPError(url, 404, 'Not Found', {}, None)
+
+
+def raise_not_found(url):
+    raise not_found(url)
+
+
+def test_the_thermal_plan_is_absent_without_thermal_planning_and_without_a_finished_run():
+    eos = EOS('http://eos:8503')
+    with patch(REQUEST, side_effect=raise_not_found):
+        assert eos.thermal() is None
+    with patch(REQUEST, side_effect=[[], not_found('solution')]):
+        assert eos.thermal() == ([], None)
+    with patch(REQUEST, side_effect=[[], HTTPError('solution', 500, 'Error', {}, None)]), pytest.raises(HTTPError):
+        eos.thermal()

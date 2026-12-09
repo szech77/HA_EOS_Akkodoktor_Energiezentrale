@@ -24,6 +24,8 @@ Referenzen nur laden, wenn der Änderungsumfang sie betrifft.
 4. Tests ergänzen: zuerst den Test, der das Problem/Verhalten zeigt; gezielt laufen lassen.
 5. Changelog `New Version` und betroffene Doku im selben Schritt anpassen.
 6. `python .claude/skills/energiezentrale-change/scripts/checks.py --run` (Projekt-Interpreter).
+   Meldet es `NOTE vitest` (nur Zeitüberschreitungen): meist lädt `tests/js/backend.cjs` wieder
+   Home Assistant mit; Ursache und Prüfung in [references/testing.md](references/testing.md).
 7. Übergabe: Problem, Verhalten, Prüfungen mit Ergebnis, offene Einschränkungen. Nicht
    ausgeführte Prüfungen nie als erfolgreich bezeichnen.
 

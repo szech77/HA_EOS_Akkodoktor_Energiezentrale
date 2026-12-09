@@ -44,3 +44,22 @@
 ## Frontend
 - Vitest mit den echten Sprachpaketen und dem echten Backend-Vertrag (`tests/js/backend.cjs`);
   Berechnungen nicht im Frontend nachbauen, sondern das Backend-Ergebnis darstellen.
+- Geänderte Specs gezielt laufen lassen: `npx vitest run src/views/__tests__/<Datei>.spec.ts`
+  (unter Windows aus `C:\...`, nicht `c:\...`).
+
+### Vitest-Laufzeit und das echte Backend (`tests/js/backend.cjs`)
+- `backend()` startet pro neuer Eingabe einen Python-Prozess. Er darf nur den HA-freien Kern
+  (`energy/`) laden: Das Skript registriert das Integrationspaket ohne dessen `__init__`, das
+  Home Assistant importiert (sonst 9–20 s je Aufruf). Neue Operationen nur aus `energy/`
+  importieren, nie aus `bridge/`, `coordinator` oder dem Paket selbst.
+- Symptom eines Rückfalls: große View-Specs (`UsageView`, `OverviewView`, `SettingsView`,
+  `StatusView`) scheitern mit `Test timed out in 30000ms`, auch einzeln und auf unverändertem
+  HEAD. Nachweis 2026-12-09: Gesamtlauf danach 53 s statt > 5 min mit Zeitüberschreitungen.
+  Prüfen mit `python -X importtime -c "import custom_components.eos_energiezentrale.energy.views.status"`.
+- Das Prüfskript meldet `NOTE vitest`, wenn alle Fehler Zeitüberschreitungen sind; das bleibt
+  ein Fehlschlag und ist zu klären, nicht zu übergehen. `testTimeout` in
+  `frontend/vite.config.ts` nicht erhöhen und Tests nicht überspringen.
+- Vergleich mit einem sauberen Stand: `git worktree add --detach <scratchpad>/wt HEAD`, dort
+  `npm ci --ignore-scripts` und die Spec. Danach unter Windows `node_modules` mit
+  `Remove-Item -LiteralPath "\\?\<Pfad>" -Recurse -Force` löschen (lange Pfade) und
+  `git worktree prune`.

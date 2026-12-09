@@ -113,3 +113,10 @@ def test_virtual_fleet_reservations_are_not_overwritten_by_raw_plugin_values():
     rows[effective['grid_entity']]['state']=-3000  # First car reserves 3000 W.
     _,next_rows,_=resolve_sources(opts,rows,((provider(),sample),),NOW)
     assert next_rows[effective['grid_entity']]['state']==-3000
+
+
+def test_plugin_temperatures_may_be_below_zero_but_not_implausible():
+    result=checked_measurements({'outdoor_temperature':Measurement(-12.5,NOW),'room_temperature':Measurement(80,NOW)},
+                                ('outdoor_temperature','room_temperature'),NOW)
+    assert result['outdoor_temperature'].value==-12.5
+    assert result['room_temperature'].value is None

@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from ..sdk.http import request
 from ..sdk.values import number
 from ..sdk.failures import BackendError
+from . import heat_history, heat_setup
 from .battery_profile import confirmed, limits_patch
 
 TTL = 600
@@ -40,6 +41,26 @@ WINDOW_FILTERS = ('date', 'month', 'day_of_week', 'locale', 'end_time')
 
 def rejected(reason, *fields):
     raise BackendError('EOS setup request rejected', reason=reason, fields=fields)
+
+
+SAFE_SEGMENT = re.compile(r'[A-Za-z0-9_.-]{1,64}\Z')
+
+
+def validation_locations(error):
+    """Where EOS rejected a configuration write: schema paths and error types, never values."""
+    try:
+        detail = json.loads(error.read(65536)).get('detail')
+    except (OSError, ValueError, AttributeError, TypeError):
+        return ()
+    rows = []
+    for item in detail if isinstance(detail, list) else ():
+        if not isinstance(item, dict) or not isinstance(item.get('loc'), list):
+            continue
+        path = '/'.join(str(part) for part in item['loc'] if part != 'body')
+        kind = item.get('type')
+        if all(SAFE_SEGMENT.match(part) for part in path.split('/')) and isinstance(kind, str) and SAFE_SEGMENT.match(kind):
+            rows.append(path + ':' + kind)
+    return tuple(rows[:10])
 
 
 def numeric(value, low, high, field, *, integer=False):
@@ -198,6 +219,21 @@ def checked_schema(patch, schema, api):
             checked_schema(value, schema.get('items', {}), api)
 
 
+def writable(value, schema, api):
+    """Only the request fields of the schema, without read-only outputs; for a write of a whole group."""
+    schema = resolve(schema, api)
+    if isinstance(value, dict):
+        properties = schema.get('properties')
+        if isinstance(properties, dict):
+            return {key: writable(item, properties[key], api) for key, item in value.items()
+                    if isinstance(properties.get(key), dict) and not properties[key].get('readOnly')}
+        child = schema.get('additionalProperties')
+        return {key: writable(item, child, api) for key, item in value.items()} if isinstance(child, dict) else value
+    if isinstance(value, list) and isinstance(schema.get('items'), dict):
+        return [writable(item, schema['items'], api) for item in value]
+    return value
+
+
 def optimization_layout(schema, api):
     """Where this EOS keeps the optimization horizon, read from its schema.
 
@@ -286,7 +322,7 @@ class EOSSetup:
         return sorted({row['name'] for row in rows if isinstance(row, dict)
                        and isinstance(row.get('name'), str) and NAME.fullmatch(row['name'])})
 
-    def load(self, hardware, location):
+    def load(self, hardware, location, sensors=None):
         with self.eos._configuration_lock:
             self.pending = None
             current = self.configuration()
@@ -358,16 +394,17 @@ class EOSSetup:
                 'prediction_hours': max(72, current.get('prediction', {}).get('hours') or 0),
                 'interval_seconds': current.get('ems', {}).get('interval') or 300,
             }
-            return {'draft': draft, 'providers': options,
+            draft['heat'], heat = heat_setup.load(current, heat_setup.support(schema, api), sensors or {})
+            return {'draft': draft, 'providers': options, 'heat': heat,
                     'profiles': {'battery': self.profiles('battery'), 'inverter': self.profiles('inverter')},
                     'current_providers': {key: current.get(key, {}).get('provider') for key in (*PROVIDERS, 'feedintariff')},
                     'ha_location': location}
 
-    def build(self, draft, current, hardware, layout='genetic'):
+    def build(self, draft, current, hardware, layout='genetic', heat=None, sensors=None):
         fields = {'latitude', 'longitude', 'timezone', 'pv_provider', 'planes', 'weather_provider', 'price_provider',
                   'price_zones', 'fee_ct', 'vat_percent', 'bidding_zone', 'feedin_provider', 'feedin_ct',
                   'load_provider', 'annual_kwh', 'devices', 'inverter_id', 'inverter_profile', 'inverter_power_w',
-                  'horizon_hours', 'prediction_hours', 'interval_seconds'}
+                  'horizon_hours', 'prediction_hours', 'interval_seconds', 'heat'}
         if not isinstance(draft, dict) or draft.keys() != fields:
             rejected('unknown_fields')
         d = draft
@@ -492,13 +529,30 @@ class EOSSetup:
                 'device_id': resource, 'inverter_profile': identifier(d['inverter_profile']),
                 'battery_id': battery, 'profile_adjustment': {
                     'nominal_power_w': numeric(d['inverter_power_w'], 1, 1000000, 'inverter_power_w')}}}
+        for key, value in heat_setup.build(d['heat'], current, heat, sensors or {}).items():
+            if key == 'devices':
+                patch.setdefault('devices', {}).update(value)
+            else:
+                patch[key] = value
         return patch
 
-    def preview(self, draft, hardware):
+    def room_model_inputs(self, heat, sensors):
+        """Read-only inputs of the building estimate from the draft and the EOS configuration."""
         with self.eos._configuration_lock:
             current = self.configuration()
             api, schema = self.schema()
-            patch = self.build(draft, current, hardware, optimization_layout(schema, api))
+            return heat_setup.estimate_inputs(heat, current, heat_setup.support(schema, api), sensors or {})
+
+    def send_heat_history(self, history, start, end):
+        """Send recorder minutes EOS lacks for the heat pump keys; counts only, never values."""
+        return heat_history.send(request, self.eos.url, history, start, end)
+
+    def preview(self, draft, hardware, sensors=None):
+        with self.eos._configuration_lock:
+            current = self.configuration()
+            api, schema = self.schema()
+            patch = self.build(draft, current, hardware, optimization_layout(schema, api),
+                               heat_setup.support(schema, api), sensors)
             checked_schema(patch, schema, api)
             for kind, profile_kind in (('batteries', 'battery'), ('electric_vehicles', 'battery'), ('inverters', 'inverter')):
                 rows = patch.get('devices', {}).get(kind, {})
@@ -513,7 +567,12 @@ class EOSSetup:
                 for key, desired in value.items():
                     before = old.get(key) if isinstance(old, dict) else None
                     name = path + '/' + key if path else key
-                    if isinstance(desired, dict):
+                    if key == 'custom_profile':
+                        # Whole maps are not listed; the review names the model.
+                        if not contains(before, desired):
+                            changes.append({'path': name, 'before': heat_setup.profile_label(before),
+                                            'after': heat_setup.profile_label(desired)})
+                    elif isinstance(desired, dict):
                         collect(desired, before, name)
                     elif key == 'windows' and contains(before, desired):
                         continue
@@ -526,8 +585,13 @@ class EOSSetup:
                         changes.append({'path': name, 'before': before, 'after': desired})
 
             collect(patch, current)
+            group = None
+            if heat_setup.switches_profile(patch, current):
+                group_schema = resolve(schema, api)['properties']['devices']
+                group_schema = resolve(group_schema, api)['properties']['heat_sources']
+                group = writable(heat_setup.whole_group(patch, current), group_schema, api)
             token = secrets.token_urlsafe(32)
-            self.pending = {'token': token, 'at': monotonic(), 'patch': patch,
+            self.pending = {'token': token, 'at': monotonic(), 'patch': patch, 'heat_sources': group,
                             'basis': digest(projection(current, patch)), 'hardware': digest(hardware)}
             return {'token': token, 'changes': changes, 'expires_seconds': TTL}
 
@@ -545,7 +609,24 @@ class EOSSetup:
             # Consume before the first write. A timed-out write is never blindly repeated.
             self.pending = None
             before_write()
-            request(self.eos.url + '/v1/config', method='PUT', payload=patch)
+            try:
+                main = patch
+                if pending['heat_sources'] is not None:
+                    # First, so a refused group leaves everything else unchanged.
+                    request(self.eos.url + '/v1/config/devices/heat_sources', method='PUT', payload=pending['heat_sources'])
+                    main = deepcopy(patch)
+                    del main['devices']['heat_sources']
+                    if not main['devices']:
+                        del main['devices']
+                if main:
+                    request(self.eos.url + '/v1/config', method='PUT', payload=main)
+            except HTTPError as error:
+                if error.code != 422:
+                    raise
+                # EOS validated the write and changed nothing; a new preview is needed.
+                failure = BackendError('EOS rejected the configuration', reason='setup_rejected')
+                failure.locations = validation_locations(error)
+                raise failure from error
             returned = self.get('/v1/config')
             if not contains(returned, patch):
                 rejected('settings_unconfirmed')

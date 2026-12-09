@@ -110,6 +110,11 @@ def run(checks):
         else:
             failed += 1
             print(f'FAIL {label} ({took:.0f}s)')
+            timeouts = len(re.findall(r'Test timed out in \d+ms', output))
+            if label == 'vitest' and timeouts and timeouts == len(re.findall(r'^ FAIL ', output, re.M)):
+                # Usually tests/js/backend.cjs importing Home Assistant again (references/testing.md); still a failure.
+                print(f'NOTE vitest: all {timeouts} failures are timeouts, no assertion failed; check the import time '
+                      'of tests/js/backend.cjs (references/testing.md).')
             print(failure(output))
     return failed
 

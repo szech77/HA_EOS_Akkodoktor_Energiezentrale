@@ -337,6 +337,9 @@ Lücken, fehlende Preise und abgelaufene Intervalle bleiben unbewertet:
 | Wärmepumpenleistung / `heat_entity` | `sensor.heat_pump_power` | Positive Leistung in W oder kW, einschließlich Standby-Verbrauch. |
 | Bezugspreis / `price_entity` | `sensor.electricity_price` | Optional. `EUR/kWh`, `€/kWh`, `ct/kWh` oder `c/kWh`. Ohne Sensor oder Plugin-Preis automatisch aus EOS. |
 | CO₂-Intensität Netzstrom / `co2_entity` | `sensor.electricity_maps_co2_intensity` | Optional, nur für die CO₂-Einsparung, z. B. aus der HA-Integration Electricity Maps. `gCO2eq/kWh`, `g/kWh` oder `kg/kWh`; Werte älter als zwei Stunden gelten als fehlend. Ohne Sensor oder Messwert gilt der feste CO₂-Faktor aus den Kosteneinstellungen. |
+| Raumtemperatur Heizzone / `room_temperature_entity` | `sensor.living_room_temperature` | Optional, nur für den Wärmeplan in EOS (siehe `docs/EOS_SETUP.md`). `°C`, `°F` oder `K`; Werte älter als eine Stunde gelten als fehlend. |
+| Außentemperatur / `outdoor_temperature_entity` | `sensor.outdoor_temperature` | Optional, nur für den Wärmeplan in EOS. `°C`, `°F` oder `K`; Werte älter als eine Stunde gelten als fehlend. |
+| Wärmeleistung / `heat_thermal_entity` | `sensor.heat_pump_heat_output` | Optional, Wärmemengenzähler für den Wärmeplan in EOS. `W` oder `kW`, beim Abtauen negativ; Werte älter als 2 Minuten gelten als fehlend. |
 | Fahrzeug-SoC / `car_soc_entity` | `sensor.ev_soc` | Numerischer Ladezustand, passend zur folgenden Einheit. |
 | Fahrzeug-SoC-Einheit / `car_soc_scale` | `factor` (Vorgabe) | `factor`: 0–1, beispielsweise `0.33`; `percent`: 0–100, beispielsweise `33`. |
 | Fahrzeugreichweite / `car_range_entity` | `sensor.ev_range` | Optional. Reichweite in `km` oder `mi` (wird in km umgerechnet). Nur für die Anzeige. Mit Fahrzeugliste gilt der Sensor am Fahrzeug (`range_entity`); ist dort keiner eingetragen, wird dieser bei genau einem Fahrzeug verwendet. |

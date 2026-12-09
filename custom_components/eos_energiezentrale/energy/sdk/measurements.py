@@ -22,7 +22,13 @@ SOURCES = {
     "car_range": ("car_range_entity", "range", "km", CAR_SOC_MAX_AGE_S),
     # CO2 intensity of grid electricity, e.g. Electricity Maps; optional, only for the avoided CO2.
     "co2_intensity": ("co2_entity", "co2", "g/kWh", 7200),
+    # Heating zone of the EOS thermal planning; optional, only sent to EOS.
+    "room_temperature": ("room_temperature_entity", "temperature", "°C", 3600),
+    "outdoor_temperature": ("outdoor_temperature_entity", "temperature", "°C", 3600),
+    # Delivered heat of the heat pump (heat meter); EOS then reads the heat instead of inferring it.
+    "heat_thermal": ("heat_thermal_entity", "power", "W", 120),
 }
+TEMPERATURES = {"room_temperature": (-20, 50), "outdoor_temperature": (-60, 60)}
 MEASUREMENT_KEYS = frozenset(SOURCES) | {"battery_soc", "battery_charge", "battery_discharge", "car", "inverter_ac"}
 SENSOR_OPTIONS = frozenset(item[0] for item in SOURCES.values())
 
@@ -37,6 +43,7 @@ def checked_measurements(values, declared, now):
         limit = 100 if key in {"car_soc", "battery_soc", "heat_load"} else 5000 if key == "car_range" else 1000000
         low = -1000 if key == "price" else -limit if key in {"grid", "inverter_ac"} else 0
         high = 1000 if key == "price" else limit
+        low, high = TEMPERATURES.get(key, (low, high))
         value = bounded(item.value, low, high)
         stamp = item.sample
         age = SOURCES[key][3] if key in SOURCES else 120

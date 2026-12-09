@@ -58,6 +58,23 @@ class EOS:
             solution = {**solution, "start_solution_datetime": start.isoformat()}
         return solution
 
+    def thermal(self):
+        """Thermal plan and OHMRAKEL42 solution; None for an EOS without thermal planning."""
+        try:
+            plan = request(self.url + '/v1/energy-management/thermal-plan')
+        except HTTPError as error:
+            if error.code == 404:
+                return None
+            raise
+        try:
+            solution = request(self.url + '/v1/energy-management/optimization/solution/OHMRAKEL42')
+        except HTTPError as error:
+            # No finished OHMRAKEL42 run yet: the room band alone is still shown.
+            if error.code != 404:
+                raise
+            solution = None
+        return plan, solution
+
     def health(self):
         return request(self.url + '/v1/health')
 

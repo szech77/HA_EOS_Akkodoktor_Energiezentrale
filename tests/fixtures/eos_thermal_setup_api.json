@@ -1,0 +1,1686 @@
+{
+ "_source": "https://github.com/Akkudoktor-EOS/EOS/blob/main/openapi.json (0.4.0rc4)",
+ "_note": "Input-schema subset of heat sources, thermal zones and measurement channels used by the setup wizard. Descriptions omitted.",
+ "properties": {
+  "devices.heat_sources": {
+   "additionalProperties": {
+    "$ref": "#/components/schemas/HeatSourceSettings"
+   },
+   "type": "object"
+  },
+  "thermal": {
+   "anyOf": [
+    {
+     "$ref": "#/components/schemas/ThermalCommonSettings"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "measurement": {
+   "anyOf": [
+    {
+     "$ref": "#/components/schemas/MeasurementCommonSettings-Input"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  }
+ },
+ "schemas": {
+  "AirDistributionSettings": {
+   "properties": {
+    "kind": {
+     "type": "string",
+     "const": "air",
+     "default": "air"
+    },
+    "air_capacity_j_per_k": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "air_temperature_bounds": {
+     "$ref": "#/components/schemas/DistributionTemperatureBounds"
+    },
+    "fan_levels": {
+     "items": {
+      "$ref": "#/components/schemas/AirFanLevel"
+     },
+     "type": "array",
+     "maxItems": 32,
+     "minItems": 1
+    },
+    "default_fan_level_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "circulation_operation": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "fixed_entire_horizon"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "air_capacity_j_per_k",
+    "air_temperature_bounds",
+    "fan_levels",
+    "default_fan_level_id"
+   ]
+  },
+  "AirFanLevel": {
+   "properties": {
+    "level_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "conductance_w_per_k": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "electric_power_w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "electricity_included_in_cop": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "level_id",
+    "conductance_w_per_k"
+   ]
+  },
+  "DirectDistributionSettings": {
+   "properties": {
+    "kind": {
+     "type": "string",
+     "const": "direct",
+     "default": "direct"
+    }
+   },
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "DistributionTemperatureBounds": {
+   "properties": {
+    "min_temperature_c": {
+     "type": "number"
+    },
+    "max_temperature_c": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "min_temperature_c",
+    "max_temperature_c"
+   ]
+  },
+  "HeatPumpCOPPoint": {
+   "properties": {
+    "outdoor_temperature_c": {
+     "type": "number"
+    },
+    "delivery_temperature_c": {
+     "type": "number"
+    },
+    "cop": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "outdoor_temperature_c",
+    "delivery_temperature_c",
+    "cop"
+   ]
+  },
+  "HeatPumpCapacityPoint": {
+   "properties": {
+    "outdoor_temperature_c": {
+     "type": "number"
+    },
+    "delivery_temperature_c": {
+     "type": "number"
+    },
+    "thermal_power_w": {
+     "type": "number",
+     "minimum": 0.0
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "outdoor_temperature_c",
+    "delivery_temperature_c",
+    "thermal_power_w"
+   ]
+  },
+  "HeatPumpConfiguration": {
+   "properties": {
+    "preset": {
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "aira_12",
+        "aira_6",
+        "aira_8",
+        "alpha_08",
+        "alpha_11",
+        "lambda_10L",
+        "lambda_13L",
+        "lambda_15L",
+        "lambda_20L",
+        "lambda_35L",
+        "lg_12",
+        "mitsubishi_13_10",
+        "pana_l5",
+        "pana_l7",
+        "pana_l9",
+        "panasonic_vz12ske",
+        "stiebel_07_2",
+        "stiebel_10_2",
+        "vaillant_105",
+        "vaillant_35",
+        "vaillant_55",
+        "vaillant_75",
+        "viessmann_250A",
+        "weishaupt_11",
+        "wolf_cha07",
+        "wolf_cha10"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "custom_profile": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/HeatPumpProfile"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "delivery_temperature_c": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "delivery_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "source_temperature_c": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "source_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "defrost": {
+     "$ref": "#/components/schemas/HeatPumpDefrostSettings"
+    },
+    "electrical": {
+     "$ref": "#/components/schemas/HeatPumpElectricalSettings"
+    },
+    "heating_curve": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/WaterHeatingCurve"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "HeatPumpDefrostSettings": {
+   "properties": {
+    "mode": {
+     "default": "off",
+     "enum": [
+      "off",
+      "html_heuristic",
+      "frost_physics"
+     ],
+     "type": "string"
+    },
+    "allow_unknown_cop_basis": {
+     "default": false,
+     "type": "boolean"
+    },
+    "frost_energy_per_defrost_kwh": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0.0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "frost_humidity_gate_full_percent": {
+     "default": 100.0,
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "type": "number"
+    },
+    "frost_humidity_gate_start_percent": {
+     "default": 80.0,
+     "maximum": 100.0,
+     "minimum": 0.0,
+     "type": "number"
+    },
+    "frost_rate_per_run_hour": {
+     "default": 0.58,
+     "minimum": 0.0,
+     "type": "number"
+    },
+    "frost_zone_end_c": {
+     "default": 5.0,
+     "type": "number"
+    },
+    "frost_zone_full_below_c": {
+     "default": 1.0,
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "HeatPumpElectricalSettings": {
+   "properties": {
+    "standby_power_w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "running_auxiliary_power_w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "startup_energy_wh": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "startup_warmup_seconds": {
+     "anyOf": [
+      {
+       "type": "number",
+       "maximum": 900.0,
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "extras_are_outside_cop": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "HeatPumpOperatingPoint": {
+   "properties": {
+    "outdoor_temperature_c": {
+     "type": "number"
+    },
+    "delivery_temperature_c": {
+     "type": "number"
+    },
+    "thermal_power_w": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "electric_power_w": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "point_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "source": {
+     "type": "string",
+     "minLength": 1
+    },
+    "quality_flags": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "default": []
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "outdoor_temperature_c",
+    "delivery_temperature_c",
+    "thermal_power_w",
+    "electric_power_w",
+    "point_id",
+    "source"
+   ]
+  },
+  "HeatPumpProfile": {
+   "properties": {
+    "profile_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "heat_pump_type": {
+     "type": "string",
+     "enum": [
+      "air_to_water",
+      "air_to_air",
+      "brine_to_water",
+      "water_to_water",
+      "brine_to_air",
+      "water_to_air"
+     ]
+    },
+    "cop_points": {
+     "items": {
+      "$ref": "#/components/schemas/HeatPumpCOPPoint"
+     },
+     "type": "array",
+     "maxItems": 2048,
+     "default": []
+    },
+    "thermal_max_points": {
+     "items": {
+      "$ref": "#/components/schemas/HeatPumpCapacityPoint"
+     },
+     "type": "array",
+     "maxItems": 2048,
+     "minItems": 1
+    },
+    "thermal_min_points": {
+     "items": {
+      "$ref": "#/components/schemas/HeatPumpCapacityPoint"
+     },
+     "type": "array",
+     "maxItems": 2048,
+     "default": []
+    },
+    "cop_includes_defrost": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "provenance": {
+     "$ref": "#/components/schemas/HeatPumpProvenance"
+    },
+    "operating_points": {
+     "items": {
+      "$ref": "#/components/schemas/HeatPumpOperatingPoint"
+     },
+     "type": "array",
+     "maxItems": 2048,
+     "default": []
+    },
+    "operating_point_interpolation": {
+     "type": "string",
+     "enum": [
+      "exact",
+      "linear_common_heat"
+     ],
+     "default": "exact"
+    },
+    "minimum_operating_outdoor_temperature_c": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "maximum_operating_outdoor_temperature_c": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "profile_id",
+    "heat_pump_type",
+    "thermal_max_points",
+    "provenance"
+   ]
+  },
+  "HeatPumpProvenance": {
+   "properties": {
+    "source": {
+     "type": "string",
+     "minLength": 1
+    },
+    "quality": {
+     "type": "string",
+     "enum": [
+      "unverified_html",
+      "user_supplied",
+      "manufacturer_documented",
+      "measured"
+     ]
+    },
+    "source_sha256": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "electric_power_basis": {
+     "type": "string",
+     "enum": [
+      "total_system",
+      "compressor_only",
+      "unspecified"
+     ],
+     "default": "unspecified"
+    },
+    "assumptions": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "default": []
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "source",
+    "quality"
+   ]
+  },
+  "HeatSourceSettings": {
+   "properties": {
+    "device_id": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "electric_room",
+      "heat_pump"
+     ],
+     "default": "electric_room"
+    },
+    "heat_pump": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/HeatPumpConfiguration"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "enabled": {
+     "type": "boolean",
+     "default": false
+    },
+    "max_electric_power_w": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "min_electric_power_w": {
+     "type": "number",
+     "minimum": 0.0,
+     "default": 0
+    },
+    "electric_power_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "thermal_power_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "thermal_power_is_estimated": {
+     "type": "boolean",
+     "default": false
+    },
+    "thermal_power_idle_electric_threshold_w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "idle_power_tolerance_w": {
+     "type": "number",
+     "minimum": 0.0,
+     "default": 0
+    },
+    "zone_ids": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "comfort_penalty_eur_per_kh": {
+     "type": "number",
+     "minimum": 0.0,
+     "default": 100.0
+    },
+    "shortfall_price_first_eur_per_kh": {
+     "type": "number",
+     "minimum": 0.0,
+     "default": 0.5
+    },
+    "shortfall_price_second_eur_per_kh": {
+     "type": "number",
+     "minimum": 0.0,
+     "default": 2.0
+    },
+    "protection_penalty_eur_per_kh": {
+     "type": "number",
+     "minimum": 0.0,
+     "default": 1000.0
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "max_electric_power_w"
+   ]
+  },
+  "HouseholdInput": {
+   "properties": {
+    "key": {
+     "type": "string"
+    },
+    "branch": {
+     "type": "string",
+     "minLength": 1
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "site",
+      "grid",
+      "pv",
+      "battery",
+      "inverter",
+      "ev",
+      "device"
+     ]
+    },
+    "polarity": {
+     "type": "integer",
+     "enum": [
+      -1,
+      1
+     ],
+     "default": 1
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "key",
+    "branch",
+    "role"
+   ]
+  },
+  "HouseholdSettings": {
+   "properties": {
+    "topology": {
+     "type": "string",
+     "enum": [
+      "direct",
+      "separate_ac",
+      "hybrid_ac"
+     ]
+    },
+    "inputs": {
+     "items": {
+      "$ref": "#/components/schemas/HouseholdInput"
+     },
+     "type": "array",
+     "minItems": 1
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "topology",
+    "inputs"
+   ]
+  },
+  "MeasurementChannelSettings": {
+   "properties": {
+    "quantity": {
+     "type": "string",
+     "enum": [
+      "power",
+      "cumulative_energy",
+      "interval_energy",
+      "temperature",
+      "presence"
+     ]
+    },
+    "unit": {
+     "type": "string",
+     "enum": [
+      "W",
+      "kW",
+      "Wh",
+      "kWh",
+      "degC",
+      "1"
+     ]
+    },
+    "integration_method": {
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "hold",
+        "linear"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "max_gap_seconds": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "exclusiveMinimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "interval_seconds": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "exclusiveMinimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "timestamp_reference": {
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "start",
+        "end"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "type": "object",
+   "required": [
+    "quantity",
+    "unit"
+   ]
+  },
+  "MeasurementCommonSettings-Input": {
+   "properties": {
+    "historic_hours": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": 17520
+    },
+    "channels": {
+     "additionalProperties": {
+      "$ref": "#/components/schemas/MeasurementChannelSettings"
+     },
+     "type": "object"
+    },
+    "household": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/HouseholdSettings"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "energy_context_seconds": {
+     "type": "integer",
+     "maximum": 604800.0,
+     "exclusiveMinimum": 0.0,
+     "default": 86400
+    },
+    "load_emr_keys": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "grid_export_emr_keys": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "grid_import_emr_keys": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "pv_production_emr_keys": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "emr_max_gap_seconds": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "exclusiveMinimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": 10800
+    }
+   },
+   "type": "object"
+  },
+  "ThermalBuildingRC2Parameters": {
+   "properties": {
+    "room_loss_per_hour": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "room_mass_exchange_per_hour": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "mass_capacity_ratio": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "heat_gain_kelvin_per_kwh": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "room_loss_per_hour",
+    "room_mass_exchange_per_hour",
+    "mass_capacity_ratio",
+    "heat_gain_kelvin_per_kwh"
+   ]
+  },
+  "ThermalComfortBand": {
+   "properties": {
+    "min_temperature_c": {
+     "type": "number"
+    },
+    "target_temperature_c": {
+     "type": "number"
+    },
+    "max_temperature_c": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "min_temperature_c",
+    "target_temperature_c",
+    "max_temperature_c"
+   ]
+  },
+  "ThermalCommonSettings": {
+   "properties": {
+    "mode": {
+     "type": "string",
+     "enum": [
+      "off",
+      "shadow",
+      "control"
+     ],
+     "default": "off"
+    },
+    "zones": {
+     "additionalProperties": {
+      "$ref": "#/components/schemas/ThermalZoneSettings"
+     },
+     "type": "object"
+    },
+    "tracking": {
+     "$ref": "#/components/schemas/ThermalTrackingSettings"
+    },
+    "planning_time_limit_seconds": {
+     "type": "number",
+     "maximum": 3600.0,
+     "exclusiveMinimum": 0.0,
+     "default": 60.0
+    },
+    "electric_power_block_seconds": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "multipleOf": 900.0,
+       "minimum": 900.0
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": 1800
+    },
+    "solver_process_memory_limit_mb": {
+     "type": "integer",
+     "maximum": 8192.0,
+     "minimum": 128.0,
+     "default": 1024
+    },
+    "solver_process_grace_seconds": {
+     "type": "number",
+     "maximum": 30.0,
+     "exclusiveMinimum": 0.0,
+     "default": 5.0
+    },
+    "pattern_polish_seconds": {
+     "type": "number",
+     "maximum": 60.0,
+     "minimum": 0.0,
+     "default": 0.0
+    },
+    "plan_ttl_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 1800
+    },
+    "absence_delay_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 1800
+    },
+    "measurement_max_age_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 180
+    },
+    "presence_max_age_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 90
+    }
+   },
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "ThermalDistributionMeasurementBindings": {
+   "properties": {
+    "air_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "water_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "emitter_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "buffer_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "ThermalDistributionObserverSettings": {
+   "properties": {
+    "maximum_emitter_uncertainty_c": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "maximum_steps": {
+     "type": "integer",
+     "maximum": 200000.0,
+     "exclusiveMinimum": 0.0,
+     "default": 20000
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "maximum_emitter_uncertainty_c"
+   ]
+  },
+  "ThermalRC2Parameters": {
+   "properties": {
+    "room_loss_per_hour": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "room_mass_exchange_per_hour": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "mass_capacity_ratio": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "electric_gain_kelvin_per_kwh": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "room_loss_per_hour",
+    "room_mass_exchange_per_hour",
+    "mass_capacity_ratio",
+    "electric_gain_kelvin_per_kwh"
+   ]
+  },
+  "ThermalTrackingSettings": {
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "default": false
+    },
+    "operation": {
+     "type": "string",
+     "enum": [
+      "pilot",
+      "continuous"
+     ],
+     "default": "pilot"
+    },
+    "zone_id": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "minimum_temperature_c": {
+     "type": "number",
+     "maximum": 30.0,
+     "minimum": 5.0,
+     "default": 18
+    },
+    "occupied_tolerance_c": {
+     "type": "number",
+     "maximum": 1.0,
+     "minimum": 0.0,
+     "default": 0.3
+    },
+    "max_increase_c": {
+     "type": "number",
+     "maximum": 3.0,
+     "minimum": 0.0,
+     "default": 0.5
+    },
+    "maximum_preheat_temperature_c": {
+     "type": "number",
+     "maximum": 30.0,
+     "minimum": 5.0,
+     "default": 30.0
+    },
+    "max_decrease_c": {
+     "type": "number",
+     "maximum": 0.5,
+     "minimum": 0.0,
+     "default": 0.5
+    },
+    "cold_guard_below_manual_c": {
+     "type": "number",
+     "maximum": 0.5,
+     "minimum": 0.0,
+     "default": 0.25
+    },
+    "measured_room_ceiling_above_manual_c": {
+     "type": "number",
+     "maximum": 0.5,
+     "exclusiveMinimum": 0.0,
+     "default": 0.5
+    },
+    "lease_seconds": {
+     "type": "integer",
+     "maximum": 300.0,
+     "exclusiveMinimum": 0.0,
+     "default": 150
+    },
+    "operator_max_age_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 90
+    },
+    "room_max_age_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 180
+    },
+    "presence_max_age_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 90
+    },
+    "source_max_age_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 1800
+    },
+    "absence_delay_seconds": {
+     "type": "integer",
+     "exclusiveMinimum": 0.0,
+     "default": 1800
+    }
+   },
+   "additionalProperties": false,
+   "type": "object"
+  },
+  "ThermalZoneSettings": {
+   "properties": {
+    "zone_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "enabled": {
+     "type": "boolean",
+     "default": false
+    },
+    "room_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "presence_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "presence_area_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "model_reference": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "model_parameters": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ThermalBuildingRC2Parameters"
+      },
+      {
+       "$ref": "#/components/schemas/ThermalRC2Parameters"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "outdoor_temperature_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "state_history_hours": {
+     "type": "integer",
+     "maximum": 168.0,
+     "minimum": 1.0,
+     "default": 48
+    },
+    "minimum_state_history_hours": {
+     "type": "integer",
+     "maximum": 168.0,
+     "minimum": 1.0,
+     "default": 12
+    },
+    "state_room_observation_window_seconds": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "maximum": 3600.0,
+       "minimum": 300.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "recovery_max_heating_rate_kelvin_per_hour": {
+     "anyOf": [
+      {
+       "type": "number",
+       "maximum": 20.0,
+       "exclusiveMinimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "comfort": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ThermalComfortBand"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "target_measurement_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "target_max_age_seconds": {
+     "type": "integer",
+     "maximum": 86400.0,
+     "minimum": 300.0,
+     "default": 14400
+    },
+    "unoccupied_comfort": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ThermalComfortBand"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "absence_minimum_temperature_c": {
+     "anyOf": [
+      {
+       "type": "number",
+       "maximum": 25.0,
+       "minimum": 5.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "allow_warm_coasting": {
+     "type": "boolean",
+     "default": false
+    },
+    "distribution_measurements": {
+     "$ref": "#/components/schemas/ThermalDistributionMeasurementBindings"
+    },
+    "distribution_observer": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/ThermalDistributionObserverSettings"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "distribution": {
+     "anyOf": [
+      {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/DirectDistributionSettings"
+        },
+        {
+         "$ref": "#/components/schemas/AirDistributionSettings"
+        },
+        {
+         "$ref": "#/components/schemas/WaterDistributionSettings"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "kind",
+        "mapping": {
+         "air": "#/components/schemas/AirDistributionSettings",
+         "direct": "#/components/schemas/DirectDistributionSettings",
+         "water": "#/components/schemas/WaterDistributionSettings"
+        }
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "zone_id"
+   ]
+  },
+  "WaterBufferSettings": {
+   "properties": {
+    "capacity_j_per_k": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "temperature_bounds": {
+     "$ref": "#/components/schemas/DistributionTemperatureBounds"
+    },
+    "transfer_conductance_w_per_k": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "transfer_mass_flow_kg_per_s": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fluid_specific_heat_j_per_kg_k": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "capacity_j_per_k",
+    "temperature_bounds"
+   ]
+  },
+  "WaterDistributionSettings": {
+   "properties": {
+    "kind": {
+     "type": "string",
+     "const": "water",
+     "default": "water"
+    },
+    "emitter_type": {
+     "type": "string",
+     "enum": [
+      "radiator",
+      "underfloor"
+     ]
+    },
+    "water_capacity_j_per_k": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "emitter_capacity_j_per_k": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "water_to_emitter_conductance_w_per_k": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "emitter_to_room_conductance_w_per_k": {
+     "type": "number",
+     "exclusiveMinimum": 0.0
+    },
+    "water_temperature_bounds": {
+     "$ref": "#/components/schemas/DistributionTemperatureBounds"
+    },
+    "emitter_temperature_bounds": {
+     "$ref": "#/components/schemas/DistributionTemperatureBounds"
+    },
+    "buffer": {
+     "anyOf": [
+      {
+       "$ref": "#/components/schemas/WaterBufferSettings"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "source_mass_flow_kg_per_s": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fluid_specific_heat_j_per_kg_k": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "pump_electric_power_w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0.0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "pump_electricity_included_in_cop": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "circulation_operation": {
+     "anyOf": [
+      {
+       "type": "string",
+       "const": "fixed_entire_horizon"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "emitter_type",
+    "water_capacity_j_per_k",
+    "emitter_capacity_j_per_k",
+    "water_to_emitter_conductance_w_per_k",
+    "emitter_to_room_conductance_w_per_k",
+    "water_temperature_bounds",
+    "emitter_temperature_bounds"
+   ]
+  },
+  "WaterHeatingCurve": {
+   "properties": {
+    "design_outdoor_temperature_c": {
+     "type": "number"
+    },
+    "heating_limit_outdoor_temperature_c": {
+     "type": "number"
+    },
+    "min_flow_temperature_c": {
+     "type": "number"
+    },
+    "max_flow_temperature_c": {
+     "type": "number"
+    },
+    "reference_room_temperature_c": {
+     "type": "number"
+    },
+    "room_target_correction_gain": {
+     "type": "number",
+     "minimum": 0.0
+    }
+   },
+   "additionalProperties": false,
+   "type": "object",
+   "required": [
+    "design_outdoor_temperature_c",
+    "heating_limit_outdoor_temperature_c",
+    "min_flow_temperature_c",
+    "max_flow_temperature_c",
+    "reference_room_temperature_c",
+    "room_target_correction_gain"
+   ]
+  }
+ }
+}

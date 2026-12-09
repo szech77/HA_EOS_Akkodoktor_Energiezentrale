@@ -134,6 +134,25 @@ describe('device pages', () => {
     expect(text('#charts section')).toContain('Keine Daten verfügbar.')
   })
 
+  it('show the no-plan note on the heat pump page without an EOS heat plan', async () => {
+    const { charts, text } = open('heat')
+    await flush()
+    expect(charts()).toEqual(['Elektrische Leistungsaufnahme · kW', 'Bezugsstrompreis · ct/kWh'])
+    expect(text('#plan')).toContain('Keine separate Wärmepumpenprognose')
+  })
+
+  it('show the EOS heat pump plan as heat output and room band', async () => {
+    const time = (hours: number) => new Date(NOW + hours * 3_600_000).toISOString()
+    const forecast = [0, 1].map(hours => ({ time: time(hours), end: time(hours + 1), heat_planned: 3000 + hours * 1000,
+      room_min: 20, room_target: 21.5, room_max: 24 }))
+    const { charts, text } = open('heat', snapshot({ forecast }), history({ local: [{ time: time(-0.1), heat: 900, room_temperature: 21.2 }] }))
+    await flush()
+    expect(charts()).toEqual(['Elektrische Leistungsaufnahme · kW', 'Geplante Heizleistung (Wärme) · kW',
+      'Raumtemperatur · °C', 'Bezugsstrompreis · ct/kWh'])
+    expect(text('#plan')).toContain('Schattenbetrieb')
+    expect(root.textContent).toContain('EOS plant die abgegebene Wärme, nicht die Stromaufnahme.')
+  })
+
   it('ignore other routes', () => {
     const { view } = open('battery')
     expect(view.show('settings')).toBe(false)
