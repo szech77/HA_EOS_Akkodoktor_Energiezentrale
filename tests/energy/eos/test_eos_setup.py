@@ -406,3 +406,58 @@ def test_saved_fees_and_feed_in_are_shown_again_in_the_eos_notation(setup_backen
     assert backend.request('http://eos/v1/config')['elecfee']['elecfeefixed']['consumption_amt_kwh']['windows'][0]['start_time'] == '00:00:00.000000'
     loaded = draft(setup)
     assert (round(loaded['fee_ct'], 6), loaded['vat_percent'], round(loaded['feedin_ct'], 6)) == (15, 7, 6.5)
+
+
+def ohmrakel42_api(backend):
+    """The optimization settings of EOS 0.4.0rc4: no algorithm choice, the horizon is general."""
+    schemas = backend.api['components']['schemas']
+    schemas['OptimizationCommonSettings-Input'] = {'type': 'object', 'properties': {
+        'horizon_hours': {'type': 'integer', 'minimum': 0}, 'tail_horizon_hours': {'type': 'integer', 'minimum': 0},
+        'interval_sec': {'type': 'integer', 'enum': [900, 3600]}}}
+    for name in ('OptimizationAlgorithm', 'GeneticCommonSettings-Input'):
+        schemas.pop(name)
+
+
+def test_the_wizard_writes_the_general_horizon_to_eos_0_4_0rc4(setup_backend):
+    setup, backend = setup_backend
+    ohmrakel42_api(backend)
+    backend.current['optimization'] = {'horizon_hours': 36, 'tail_horizon_hours': 48, 'interval_sec': 900}
+    values = draft(setup)
+    assert values['horizon_hours'] == 36
+    values.update(horizon_hours=24, prediction_hours=72)
+
+    preview = setup.preview(values, HARDWARE)
+    assert {'path': 'optimization/horizon_hours', 'before': 36, 'after': 24} in preview['changes']
+    assert setup.apply(preview['token'], HARDWARE)['ok']
+    assert backend.current['optimization'] == {'horizon_hours': 24, 'tail_horizon_hours': 48, 'interval_sec': 900}
+
+
+def test_the_tail_of_eos_0_4_0rc4_needs_enough_prediction_hours(setup_backend):
+    setup, backend = setup_backend
+    ohmrakel42_api(backend)
+    backend.current['optimization'] = {'horizon_hours': 24, 'tail_horizon_hours': 48}
+    values = draft(setup)
+    values.update(horizon_hours=24, prediction_hours=48)
+    with pytest.raises(BackendError) as error:
+        setup.preview(values, HARDWARE)
+    assert (error.value.reason, error.value.fields) == ('out_of_range', ['prediction_hours'])
+    assert not any(method == 'PUT' for method, _, _ in backend.calls)
+
+
+def test_older_eos_keeps_the_horizon_in_the_genetic_settings(setup_backend):
+    setup, backend = setup_backend
+    backend.current['optimization'] = {'algorithm': 'GENETIC', 'genetic': {'horizon_hours': 30}}
+    values = draft(setup)
+    assert values['horizon_hours'] == 30
+    preview = setup.preview(values, HARDWARE)
+    assert setup.apply(preview['token'], HARDWARE)['ok']
+    assert backend.current['optimization'] == {'algorithm': 'GENETIC', 'genetic': {'horizon_hours': 30}}
+
+
+def test_an_eos_without_a_known_horizon_setting_is_rejected_before_writing(setup_backend):
+    setup, backend = setup_backend
+    backend.api['components']['schemas']['OptimizationCommonSettings-Input']['properties'] = {}
+    with pytest.raises(BackendError) as error:
+        setup.preview(draft(setup), HARDWARE)
+    assert error.value.reason == 'setup_unsupported'
+    assert not any(method == 'PUT' for method, _, _ in backend.calls)

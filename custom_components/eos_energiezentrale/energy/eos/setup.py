@@ -198,6 +198,29 @@ def checked_schema(patch, schema, api):
             checked_schema(value, schema.get('items', {}), api)
 
 
+def optimization_layout(schema, api):
+    """Where this EOS keeps the optimization horizon, read from its schema.
+
+    Up to 0.4.0rc3 it belongs to the GENETIC algorithm settings; from 0.4.0rc4
+    (OHMRAKEL42) it is a general optimization setting.
+    """
+    section = resolve(resolve(schema, api).get('properties', {}).get('optimization', {}), api)
+    properties = section.get('properties', {})
+    if 'genetic' in properties and 'algorithm' in properties:
+        return 'genetic'
+    if 'horizon_hours' in properties:
+        return 'general'
+    rejected('setup_unsupported')
+
+
+def horizon_settings(optimization):
+    """Configured horizon and tail hours, in either layout."""
+    optimization = optimization if isinstance(optimization, dict) else {}
+    genetic = optimization.get('genetic') if isinstance(optimization.get('genetic'), dict) else {}
+    return (genetic.get('horizon_hours') or optimization.get('horizon_hours'),
+            genetic.get('tail_horizon_hours') or optimization.get('tail_horizon_hours') or 0)
+
+
 def projection(current, patch):
     if isinstance(patch, dict):
         source = current if isinstance(current, dict) else {}
@@ -331,7 +354,7 @@ class EOSSetup:
                 'inverter_id': inverter_id,
                 'inverter_profile': inverter.get('inverter_profile', 'generic-hybrid'),
                 'inverter_power_w': inverter.get('effective_nominal_power_w') or 10000,
-                'horizon_hours': current.get('optimization', {}).get('genetic', {}).get('horizon_hours') or 24,
+                'horizon_hours': horizon_settings(current.get('optimization'))[0] or 24,
                 'prediction_hours': max(72, current.get('prediction', {}).get('hours') or 0),
                 'interval_seconds': current.get('ems', {}).get('interval') or 300,
             }
@@ -340,7 +363,7 @@ class EOSSetup:
                     'current_providers': {key: current.get(key, {}).get('provider') for key in (*PROVIDERS, 'feedintariff')},
                     'ha_location': location}
 
-    def build(self, draft, current, hardware):
+    def build(self, draft, current, hardware, layout='genetic'):
         fields = {'latitude', 'longitude', 'timezone', 'pv_provider', 'planes', 'weather_provider', 'price_provider',
                   'price_zones', 'fee_ct', 'vat_percent', 'bidding_zone', 'feedin_provider', 'feedin_ct',
                   'load_provider', 'annual_kwh', 'devices', 'inverter_id', 'inverter_profile', 'inverter_power_w',
@@ -357,12 +380,16 @@ class EOSSetup:
         patch = {'general': {'latitude': numeric(d['latitude'], -90, 90, 'latitude'),
                              'longitude': numeric(d['longitude'], -180, 180, 'longitude'), 'timezone_override': d['timezone']},
                  'ems': {'mode': 'OPTIMIZATION', 'interval': numeric(d['interval_seconds'], 60, 3600, 'interval_seconds')},
-                 'optimization': {'algorithm': 'GENETIC', 'genetic': {
-                     'horizon_hours': numeric(d['horizon_hours'], 1, 48, 'horizon_hours', integer=True)}},
+                 'optimization': {},
                  'prediction': {'hours': numeric(d['prediction_hours'], 24, 168, 'prediction_hours', integer=True)},
                  'adapter': {'provider': []}}
-        tail = current.get('optimization', {}).get('genetic', {}).get('tail_horizon_hours') or 0
-        if patch['prediction']['hours'] < patch['optimization']['genetic']['horizon_hours'] + tail:
+        horizon = numeric(d['horizon_hours'], 1, 48, 'horizon_hours', integer=True)
+        if layout == 'genetic':
+            patch['optimization'] = {'algorithm': 'GENETIC', 'genetic': {'horizon_hours': horizon}}
+        else:
+            patch['optimization'] = {'horizon_hours': horizon}
+        tail = horizon_settings(current.get('optimization'))[1]
+        if patch['prediction']['hours'] < horizon + tail:
             rejected('out_of_range', 'prediction_hours')
         for field, kind in (('pv_provider', 'pvforecast'), ('weather_provider', 'weather'),
                             ('price_provider', 'elecprice'), ('load_provider', 'load')):
@@ -471,7 +498,7 @@ class EOSSetup:
         with self.eos._configuration_lock:
             current = self.configuration()
             api, schema = self.schema()
-            patch = self.build(draft, current, hardware)
+            patch = self.build(draft, current, hardware, optimization_layout(schema, api))
             checked_schema(patch, schema, api)
             for kind, profile_kind in (('batteries', 'battery'), ('electric_vehicles', 'battery'), ('inverters', 'inverter')):
                 rows = patch.get('devices', {}).get(kind, {})

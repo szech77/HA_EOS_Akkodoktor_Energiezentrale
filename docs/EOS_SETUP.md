@@ -57,8 +57,13 @@ Er steht wie das übrige Panel nur Home-Assistant-Administratoren zur Verfügung
    Energy-Charts, Akkudoktor und SMARD für Netzpreise.
 6. **Planung:** Planungshorizont, Prognosezeitraum und Neuberechnungsintervall
    prüfen. Der Prognosezeitraum muss auch einen bereits konfigurierten
-   GENETIC-Nachlauf abdecken. Die Energiezentrale übernimmt Messwertübertragung
-   und Gerätesteuerung; EOS-Geräteadapter werden daher abgeschaltet.
+   Nachlauf (`tail_horizon_hours`) abdecken. Bis EOS 0.4.0rc3 schreibt der
+   Assistent den Planungshorizont in die GENETIC-Einstellungen
+   (`optimization.genetic.horizon_hours`, Algorithmus GENETIC); ab EOS 0.4.0rc4
+   (Optimierer OHMRAKEL42) in `optimization.horizon_hours`. Welche Form gilt,
+   erkennt er an den Feldern, die EOS anbietet. Die Energiezentrale übernimmt
+   Messwertübertragung und Gerätesteuerung; EOS-Geräteadapter werden daher
+   abgeschaltet.
 7. **Prüfen & übertragen:** Änderungen vergleichen, bestätigen und in EOS
    übernehmen. EOS muss die Werte, wirksamen Profilgrenzen und die dauerhafte
    Speicherung bestätigen. Die Vorschau gilt zehn Minuten und wird bei geänderten

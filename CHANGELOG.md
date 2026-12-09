@@ -11,7 +11,26 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
+- EOS-Assistent: Mit EOS 0.4.0rc4 brach die Vorschau mit „nicht unterstützt“ ab, weil der Assistent den Planungshorizont in die GENETIC-Einstellungen (`optimization.algorithm`, `optimization.genetic.horizon_hours`) schrieb, die es mit dem neuen Optimierer OHMRAKEL42 nicht mehr gibt. Der Assistent erkennt jetzt an den Feldern der EOS-API, wo der Horizont steht, und schreibt ihn bei 0.4.0rc4 nach `optimization.horizon_hours`; ein konfigurierter Nachlauf (`tail_horizon_hours`) wird in beiden Formen bei der Prüfung des Prognosezeitraums berücksichtigt. Ältere EOS-Versionen werden unverändert eingerichtet. Siehe `docs/EOS_SETUP.md`.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.1 - 2026-12-09
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
 - EOS 0.4.0rc4: Die Diagramme zeigen wieder die Prognose (PV, Hausverbrauch, Strompreis, Netz, Speicher und E-Auto). EOS 0.4.0rc4 liefert die GENETIC-Lösung ohne Startzeit, mit Eingangsreihen ab Mitternacht und einem nur anteilig enthaltenen ersten Intervall; die Energiezentrale verwarf die Lösung deshalb vollständig. Die Startzeit wird jetzt aus `/v1/health` gelesen und mit `start_hour` abgeglichen, die Eingangsreihen werden ab dem Planstart gelesen und das erste Intervall über seine tatsächliche Dauer in Leistung umgerechnet. Ältere EOS-Versionen werden unverändert gelesen. Siehe `docs/EOS_COMPATIBILITY.md`.
+- Abhängigkeit `@types/node` von 26.6.6 auf 26.6.9 aktualisiert (`frontend/package.json`); automatisch erfasst.
 
 ### Breaking Changes
 
