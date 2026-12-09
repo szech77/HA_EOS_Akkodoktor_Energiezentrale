@@ -1,9 +1,6 @@
 # Changelog
 
-Die CI erzeugt Version und Releasedatum. Neue Einträge stehen unter New Version;
-die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Release-Tag.
-
-## New Version
+## 1.0.1 - 2026-12-09
 
 ### Features
 
@@ -12,6 +9,7 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 ### Bugfixes
 
 - EOS 0.4.0rc4: Die Diagramme zeigen wieder die Prognose (PV, Hausverbrauch, Strompreis, Netz, Speicher und E-Auto). EOS 0.4.0rc4 liefert die GENETIC-Lösung ohne Startzeit, mit Eingangsreihen ab Mitternacht und einem nur anteilig enthaltenen ersten Intervall; die Energiezentrale verwarf die Lösung deshalb vollständig. Die Startzeit wird jetzt aus `/v1/health` gelesen und mit `start_hour` abgeglichen, die Eingangsreihen werden ab dem Planstart gelesen und das erste Intervall über seine tatsächliche Dauer in Leistung umgerechnet. Ältere EOS-Versionen werden unverändert gelesen. Siehe `docs/EOS_COMPATIBILITY.md`.
+- Abhängigkeit `@types/node` von 26.6.6 auf 26.6.9 aktualisiert (`frontend/package.json`); automatisch erfasst.
 
 ### Breaking Changes
 
