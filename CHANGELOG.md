@@ -19,9 +19,25 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
-- EOS-Assistent: Mit EOS 0.4.0rc4 brach die Vorschau mit „nicht unterstützt“ ab, weil der Assistent den Planungshorizont in die GENETIC-Einstellungen (`optimization.algorithm`, `optimization.genetic.horizon_hours`) schrieb, die es mit dem neuen Optimierer OHMRAKEL42 nicht mehr gibt. Der Assistent erkennt jetzt an den Feldern der EOS-API, wo der Horizont steht, und schreibt ihn bei 0.4.0rc4 nach `optimization.horizon_hours`; ein konfigurierter Nachlauf (`tail_horizon_hours`) wird in beiden Formen bei der Prüfung des Prognosezeitraums berücksichtigt. Ältere EOS-Versionen werden unverändert eingerichtet. Siehe `docs/EOS_SETUP.md`.
-
 - EOS-Assistent: Lehnte EOS die Einstellungen beim Übernehmen mit HTTP 422 ab, zeigte der Assistent nur „Die EOS-Anfrage konnte nicht abgeschlossen werden“, und das Log enthielt keinen Grund. Jetzt meldet er, dass EOS die Einstellungen abgelehnt und nichts geändert hat; der Hinweis im Home-Assistant-Log nennt die betroffenen Einstellungspfade und Fehlerarten ohne Werte.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.2 - 2026-12-09
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
+- EOS-Assistent: Mit EOS 0.4.0rc4 brach die Vorschau mit „nicht unterstützt“ ab, weil der Assistent den Planungshorizont in die GENETIC-Einstellungen (`optimization.algorithm`, `optimization.genetic.horizon_hours`) schrieb, die es mit dem neuen Optimierer OHMRAKEL42 nicht mehr gibt. Der Assistent erkennt jetzt an den Feldern der EOS-API, wo der Horizont steht, und schreibt ihn bei 0.4.0rc4 nach `optimization.horizon_hours`; ein konfigurierter Nachlauf (`tail_horizon_hours`) wird in beiden Formen bei der Prüfung des Prognosezeitraums berücksichtigt. Ältere EOS-Versionen werden unverändert eingerichtet. Siehe `docs/EOS_SETUP.md`.
 
 ### Breaking Changes
 
