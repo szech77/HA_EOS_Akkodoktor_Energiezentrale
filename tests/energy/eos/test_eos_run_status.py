@@ -73,3 +73,16 @@ def test_health_client_uses_documented_read_only_endpoint():
     with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',return_value=health()) as request:
         EOS('http://eos').health()
     request.assert_called_once_with('http://eos/v1/health')
+
+
+def test_busy_outlasts_an_unanswered_health_check_but_not_the_hold():
+    status=EOSRunStatus()
+    assert not status.busy(NOW,900)
+    status.update(health('OPTIMIZATION'),NOW)
+    status.update(None,NOW+timedelta(seconds=60))
+    # The snapshot no longer vouches for EOS, but its last known run is still going on.
+    assert status.snapshot(NOW+timedelta(seconds=60))['state']=='unknown'
+    assert status.busy(NOW+timedelta(seconds=60),900)
+    assert not status.busy(NOW+timedelta(seconds=900),900)
+    status.update(health('IDLE',finished=NOW+timedelta(seconds=120)),NOW+timedelta(seconds=120))
+    assert not status.busy(NOW+timedelta(seconds=120),900)

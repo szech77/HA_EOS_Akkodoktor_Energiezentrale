@@ -1096,12 +1096,16 @@ class Controller:
         return samples
 
     def sync_eos_measurements(self, now, clock, battery, box):
-        """EOS plans from the measured SoC; without it EOS assumes 0 %. Failures are a notice only."""
+        """EOS plans from the measured SoC; without it EOS assumes 0 %. Failures are a notice only.
+
+        A timeout while EOS calculates is no failure: the values follow when the run ends.
+        """
         eos = self.config.eos
         if not callable(getattr(eos, 'put_measurement', None)):
             return
         try:
-            done = self.eos_measurements.sync(eos, self.eos_measurement_samples(battery, box), now, clock)
+            done = self.eos_measurements.sync(eos, self.eos_measurement_samples(battery, box), now, clock,
+                                              calculating=self.eos_run.busy(now, EOS_RUN_HOLD_S))
         except Exception as error:
             self.record_failure('eos_measurements', error)
         else:

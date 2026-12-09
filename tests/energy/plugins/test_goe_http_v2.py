@@ -331,12 +331,47 @@ def test_a_released_vehicle_that_reports_complete_is_restarted_at_most_twice_by_
         for seconds in (180, 600, 3600):
             charge_at(driver, clock, seconds)
         assert server.writes[3:] == [{'frc': 1}, {'frc': 2}]
-        # After charging or unplugging, a new stall gets new attempts; the setting is already on.
-        server.data['car'] = 2
-        driver.read({}, NOW)
-        server.data['car'] = 4
+        # After lasting charging, a new stall gets new attempts; the setting is already on.
+        charging = [230, 231, 229, 0, 0., 0., 0., 0., 0., 0., 0., 1500.]
+        server.data.update(car=2, nrg=charging)
+        for seconds in (3700, 3760):
+            clock[0] = 1000. + seconds
+            driver.read({}, NOW)
+        server.data.update(car=4, nrg=[230, 231, 229, 0, 0., 0., 0., 0., 0., 0., 0., 0.])
         charge_at(driver, clock, 4000)
         charge_at(driver, clock, 4060)
+        assert server.writes[5:] == [{'frc': 1}, {'frc': 2}]
+
+
+@pytest.mark.parametrize('power_w', [0., 1500.])
+def test_a_brief_charging_report_after_a_simulated_unplugging_does_not_renew_the_attempts(power_w, caplog):
+    """A full vehicle reports "charging" for seconds after each restart and then "complete" again."""
+    caplog.set_level('INFO', 'custom_components.eos_energiezentrale.energy.plugins.goe_http_v2')
+    with stalled_vehicle(simulate_unplugging=True) as (driver, server, clock):
+        idle = [230, 231, 229, 0, 0., 0., 0., 0., 0., 0., 0., 0.]
+        seconds = 0
+        for _ in range(4):
+            charge_at(driver, clock, seconds)
+            charge_at(driver, clock, seconds + 60)
+            server.data.update(car=2, nrg=idle[:11] + [power_w])
+            clock[0] = 1000. + seconds + 65
+            driver.read({}, NOW)
+            server.data.update(car=4, nrg=idle)
+            seconds += 75
+        attempts = [record.getMessage() for record in caplog.records if 'go-e simulated unplugging' in record.getMessage()]
+        assert len(attempts) == 2 and 'attempt 2 of 2' in attempts[-1]
+
+
+def test_unplugging_the_vehicle_renews_the_attempts():
+    with stalled_vehicle(simulate_unplugging=True) as (driver, server, clock):
+        for seconds in (0, 60, 120, 180):
+            charge_at(driver, clock, seconds)
+        assert len(server.writes) == 5
+        server.data['car'] = 1
+        driver.read({}, NOW)
+        server.data['car'] = 4
+        charge_at(driver, clock, 300)
+        charge_at(driver, clock, 360)
         assert server.writes[5:] == [{'frc': 1}, {'frc': 2}]
 
 
