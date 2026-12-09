@@ -96,7 +96,9 @@ Hinweis und Warnung im Log, wenn sie zwei Minuten anhalten. Das betrifft
 `system/eos`, `system/eos_price`, `system/eos_measurements`, `system/goal`,
 `system/battery_limits`, `system/vehicle_limits` sowie `accounting/eos_error` und
 `accounting/pv_error`. So erzeugt ein EOS, das während der Optimierung kurz nicht
-antwortet, keine Meldungsflut. Die Regelung sieht den Fehler sofort; er wird nur
+antwortet, keine Meldungsflut. In den ersten fünf Minuten nach einem gemeldeten
+Berechnungsstart bleiben solche Fehler auch dann ausgeblendet, wenn EOS die
+Statusabfrage währenddessen nicht mehr beantwortet. Die Regelung sieht den Fehler sofort; er wird nur
 für Anzeige und Log zurückgehalten. Jeder fehlgeschlagene Abruf steht weiterhin
 als DEBUG-Eintrag `Backend request failed` im Log. Andere Fehler, etwa HTTP 404
 oder ungültige Antworten, erscheinen sofort. Ein angezeigter Hinweis bleibt bis zur
@@ -401,7 +403,9 @@ Short EOS communication failures (timeout, refused or dropped connection, HTTP
 last two minutes. This covers `system/eos`, `system/eos_price`,
 `system/eos_measurements`, `system/goal`, `system/battery_limits`,
 `system/vehicle_limits`, `accounting/eos_error` and `accounting/pv_error`, so an EOS
-that briefly stops answering while it optimizes does not flood the notices.
+that briefly stops answering while it optimizes does not flood the notices. During
+the first five minutes after a reported calculation start, transient EOS failures
+stay hidden even if EOS no longer answers the health check meanwhile.
 Control sees the failure at once; only display and log wait. Every failed request
 is still logged at DEBUG as `Backend request failed`. Other failures, such as HTTP
 404 or an invalid response, are shown at once, and a shown notice stays until it is

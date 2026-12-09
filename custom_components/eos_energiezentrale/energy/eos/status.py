@@ -1,6 +1,9 @@
 """Bounded EOS computation status, including timestamp-only older health APIs."""
 from ..sdk.values import instant
 
+# Transient EOS errors stay hidden this long after a calculation started; never sliding.
+RUN_GRACE_S = 300
+
 
 class EOSRunStatus:
     def __init__(self):
@@ -40,7 +43,7 @@ class EOSRunStatus:
         # A healthy timestamp-only API cannot identify runs inside the same rounded
         # planning slot. Still give an unavailable new plan a bounded update window.
         state = 'calculating' if self.running else 'updating' if since else 'idle'
-        return {'state': state, 'grace': bool(since is not None and elapsed < 300),
+        return {'state': state, 'grace': bool(since is not None and elapsed < RUN_GRACE_S),
                 'elapsed_s': int(elapsed)}
 
     def busy(self, now, hold_s):
