@@ -13,6 +13,7 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 - go-e: „Ausstecken simulieren“ war nicht wie vorgesehen auf zwei Versuche begrenzt. Meldete der go-e nach einem simulierten Ausstecken für einige Sekunden „lädt“ und danach wieder „fertig“, begann die Zählung neu, sodass ein Fahrzeug, das nicht laden wollte, immer wieder ausgesteckt wurde. Jetzt beginnt die Zählung erst neu, wenn das Fahrzeug abgesteckt wird oder mindestens 60 Sekunden lang mit Leistung lädt. Siehe `docs/PLUGINS.md`.
 - EOS-Messwerte: Antwortete ein langsames EOS während einer Berechnung nicht auf die Übertragung von Ladestand und Leistung, erschien bei jeder Berechnung die Warnung `eos_measurements`. Während EOS rechnet, wartet die Energiezentrale jetzt höchstens 5 Sekunden auf eine Antwort; eine Zeitüberschreitung gilt dann nicht als Fehler, und die Werte werden direkt nach der Berechnung gesendet. Als laufend gilt die zuletzt gemeldete Berechnung auch dann, wenn EOS die Statusabfrage währenddessen nicht beantwortet, höchstens 15 Minuten lang. Antwortet EOS auch während der Berechnung, ändert sich nichts. Siehe `docs/LOGGING.md`.
+- EOS-Berechnung: Die fünfminütige Ausblendung vorübergehender EOS-Warnungen nach dem Start einer Berechnung (u. a. `eos_cached`, `battery_limits`) endete, sobald ein ausgelastetes EOS die Statusabfrage nicht mehr beantwortete. Sie gilt jetzt ab dem gemeldeten Start auch dann bis zu ihrem Ende; sie wird dadurch weder verlängert noch ohne gemeldete Berechnung geöffnet. Siehe `README.md`.
 
 ### Breaking Changes
 

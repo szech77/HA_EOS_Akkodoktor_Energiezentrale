@@ -69,6 +69,30 @@ def test_calculating_suppresses_transient_eos_errors_but_keeps_device_errors_and
         assert app.snapshot(NOW+timedelta(seconds=301))['errors']['eos']=='TimeoutError'
 
 
+def test_a_busy_eos_that_stops_answering_its_health_check_keeps_the_bounded_grace():
+    with temporary_project_directory() as directory:
+        config=Configuration(dict(DEFAULTS),Mock(),directory)
+        app=Controller(Mock(),config)
+        plan={'generated_at':NOW.isoformat(),'valid_until':(NOW+timedelta(hours=1)).isoformat(),
+              'instructions':[instruction(NOW)]}
+        app.apply_eos_plan(plan,NOW)
+        app.apply_eos_health(health('OPTIMIZATION'),NOW)
+        # While calculating, EOS answers neither the health check nor any other request.
+        app.apply_eos_health(None,NOW+timedelta(seconds=60))
+        app.apply_eos_plan(None,NOW+timedelta(seconds=60),TimeoutError())
+        app.record_failure('battery_limits',TimeoutError())
+        app.record_failure('wallbox',TimeoutError())
+        app.snapshot(NOW+timedelta(seconds=60))
+        # Past the general 120 s hold for short failures, but still within the run's grace.
+        result=app.snapshot(NOW+timedelta(seconds=200))
+        assert 'eos' not in result['errors'] and 'battery_limits' not in result['errors']
+        assert result['errors']['wallbox']=='TimeoutError'
+        # The grace counts from the reported start and is not extended by the silence.
+        app.apply_eos_health(None,NOW+timedelta(seconds=301))
+        result=app.snapshot(NOW+timedelta(seconds=301))
+        assert result['errors']['eos']=='TimeoutError' and result['errors']['battery_limits']=='TimeoutError'
+
+
 def test_health_client_uses_documented_read_only_endpoint():
     with patch('custom_components.eos_energiezentrale.energy.adapters.eos_api.request',return_value=health()) as request:
         EOS('http://eos').health()
