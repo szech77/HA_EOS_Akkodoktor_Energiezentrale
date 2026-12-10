@@ -12,11 +12,13 @@ from math import isfinite
 from urllib.parse import urlencode
 
 from ..sdk.failures import BackendError
+from ..sdk.measurements import TEMPERATURE_MAX_AGE_S
 from .measurements import HEAT_POWER_KEY, HEAT_THERMAL_KEY, HEAT_THERMAL_LIMITS, OUTDOOR_KEY, ROOM_KEY
 
 HOURS = 24
 STEP_S = 60
-HOLD_S = 3 * 3600
+# Same hold as the live room and outdoor temperature sent to EOS.
+HOLD_S = TEMPERATURE_MAX_AGE_S
 # A stored EOS sample closer than this to a minute counts as that minute's value.
 TOLERANCE_S = 90
 KEYS = {'room': ROOM_KEY, 'outdoor': OUTDOOR_KEY, 'power': HEAT_POWER_KEY, 'thermal': HEAT_THERMAL_KEY}

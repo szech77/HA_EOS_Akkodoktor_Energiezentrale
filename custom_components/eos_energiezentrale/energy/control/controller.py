@@ -22,7 +22,7 @@ from ..views.display import DisplayValues
 from ..views.presentation import daily_pv_forecast, heat_utilization, power_references, weather_display
 from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
-from ..sdk.measurements import CAR_SOC_MAX_AGE_S
+from ..sdk.measurements import CAR_SOC_MAX_AGE_S, TEMPERATURE_MAX_AGE_S
 from ..measurements.sources import resolve_sources
 from ..vehicles.limits import (
     charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box, vehicle_phases,
@@ -1365,8 +1365,8 @@ class Controller:
                 for key, source, kind, age in (("solar", "pv", "solar", 45), ("grid", "grid", "power", 45),
                                                ("house_total", "house", "power", 120), ("heat", "heat", "power", 120),
                                                ("price", "price", "price", 3600), ("co2_intensity", "co2", "co2", 7200),
-                                               ("room_temperature", "room_temperature", "temperature", 3600),
-                                               ("outdoor_temperature", "outdoor_temperature", "temperature", 3600),
+                                               ("room_temperature", "room_temperature", "temperature", TEMPERATURE_MAX_AGE_S),
+                                               ("outdoor_temperature", "outdoor_temperature", "temperature", TEMPERATURE_MAX_AGE_S),
                                                ("heat_thermal", "heat_thermal", "power", 120))}
         live.update(time=now.isoformat(), car=box.watts, battery_soc=battery.soc, car_soc=self.soc,
                     soc_source="vehicle" if measured else "estimate" if self.soc is not None else None,

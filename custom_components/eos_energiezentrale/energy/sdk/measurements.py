@@ -9,6 +9,10 @@ from .states import measurement_max_age
 # Unchanged vehicle values may legitimately keep their timestamp for a day;
 # an older report is no basis for charging decisions or diagnostics.
 CAR_SOC_MAX_AGE_S = 36 * 3600
+# Many room and outdoor sensors report only on change; in a steady room an unchanged value is
+# still current for hours. EOS needs room samples without a 30-minute gap, so a valid reading
+# holds this long (as in the recorder history sent to EOS); an invalid state ends it at once.
+TEMPERATURE_MAX_AGE_S = 3 * 3600
 
 SOURCES = {
     "solar": ("pv_entity", "solar", "W", 45),
@@ -23,8 +27,8 @@ SOURCES = {
     # CO2 intensity of grid electricity, e.g. Electricity Maps; optional, only for the avoided CO2.
     "co2_intensity": ("co2_entity", "co2", "g/kWh", 7200),
     # Heating zone of the EOS thermal planning; optional, only sent to EOS.
-    "room_temperature": ("room_temperature_entity", "temperature", "°C", 3600),
-    "outdoor_temperature": ("outdoor_temperature_entity", "temperature", "°C", 3600),
+    "room_temperature": ("room_temperature_entity", "temperature", "°C", TEMPERATURE_MAX_AGE_S),
+    "outdoor_temperature": ("outdoor_temperature_entity", "temperature", "°C", TEMPERATURE_MAX_AGE_S),
     # Delivered heat of the heat pump (heat meter); EOS then reads the heat instead of inferring it.
     "heat_thermal": ("heat_thermal_entity", "power", "W", 120),
 }

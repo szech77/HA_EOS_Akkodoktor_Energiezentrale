@@ -289,7 +289,14 @@ Gebäudemodell), `thermal.mode = shadow` und die Messkanäle
 `heatpump1-room-temperature-c`, `heatpump1-outdoor-temperature-c` (°C) sowie
 `heatpump1-electric-power-w` (W). Die Energiezentrale sendet diese Messwerte
 danach mindestens jede Minute an EOS, nur gültige und frische Werte; Fahrenheit-
-und Kelvin-Sensoren werden umgerechnet. Wird die Wärmepumpe im Assistenten
+und Kelvin-Sensoren werden umgerechnet. Viele Raum- und Außentemperatursensoren
+melden nur bei Änderung. Ein unveränderter Temperaturwert gilt deshalb wie beim
+**Verlauf an EOS übertragen** bis zu 3 Stunden als aktuell und wird weiter jede
+Minute gesendet; ein ungültiger Zustand (z. B. `unavailable`) beendet ihn sofort.
+Bei einer kürzeren Grenze entstünde in einem gleichmäßig warmen Raum nach einer
+Stunde eine Lücke: EOS meldet nach 180 s einen veralteten Messwert und braucht
+nach mehr als 30 Minuten Lücke erneut 12 Stunden Raumtemperaturverlauf. Leistung
+und Wärmeleistung gelten weiterhin nur 2 Minuten. Wird die Wärmepumpe im Assistenten
 abgeschaltet, setzt er nur `enabled = false`; Zone und Profil bleiben erhalten.
 
 **Wärmeplan im Panel:** Sind Raum- und Außentemperatur eingerichtet, liest die

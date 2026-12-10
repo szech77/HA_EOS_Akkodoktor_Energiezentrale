@@ -246,6 +246,30 @@ def test_the_heat_meter_in_kw_is_sent_in_watts_with_the_heating_zone(control):
     assert written['heatpump1-thermal-power-w'] == -1250
 
 
+@pytest.mark.parametrize(('reported_s', 'state', 'sent'), [
+    (2 * 3600, 21.9, True),            # unchanged for hours: a sensor that reports only on change
+    (3 * 3600 + 60, 21.9, False),      # beyond the hold no longer current
+    (0, 'unavailable', False),         # an invalid state ends the value at once
+])
+def test_an_unchanged_room_temperature_keeps_the_eos_history_without_gaps(control, reported_s, state, sent):
+    control.eos.keys |= {'heatpump1-room-temperature-c', 'heatpump1-outdoor-temperature-c'}
+    control.config.options.update(room_temperature_entity='sensor.room', outdoor_temperature_entity='sensor.outdoor')
+    states = control.states
+
+    def with_temperatures(**values):
+        rows = states(**values)
+        when = values.get('when', NOW)
+        room = requirements.state(state, '°C', when - timedelta(seconds=reported_s))
+        rows.update({'sensor.room': room, 'sensor.outdoor': requirements.state(3, '°C', when - timedelta(seconds=reported_s))})
+        return rows
+
+    control.states = with_temperatures
+    tick(control, 0)
+    written = {key for key, *_ in control.eos.writes}
+    assert ('heatpump1-room-temperature-c' in written) is sent
+    assert ('heatpump1-outdoor-temperature-c' in written) is (sent or state == 'unavailable')
+
+
 def test_without_both_temperatures_no_heat_pump_value_is_sent(control):
     control.eos.keys |= {'heatpump1-room-temperature-c', 'heatpump1-electric-power-w'}
     control.config.options.update(room_temperature_entity='sensor.room')
