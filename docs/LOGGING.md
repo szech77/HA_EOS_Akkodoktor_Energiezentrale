@@ -52,6 +52,13 @@ einer Änderung; Messwerte, Ziel-SoC und Abfahrtszeit werden nicht protokolliert
   Start ist erreicht, es wird mit voller Leistung geladen, auch ohne EOS-Plan).
   SoC, Ziel und Startzeit werden nicht protokolliert.
 
+Die SG-Ready-Empfehlung der Wärmepumpe im Schattenbetrieb steht bei jeder Änderung
+von Zustand oder Grund als INFO im Log: `Heat pump SG-Ready recommendation:
+state=<1|2|4> reason=<grund> mode=shadow`, beim Abschalten `state=off`. Der Grund
+ist dieselbe feste Kennung wie auf der Wärmepumpenseite (z. B. `plan_block`,
+`external_request`, `dhw_low`, `room_low`, `block_daily_limit`). Temperaturen und
+geplante Wärme werden nicht protokolliert. Siehe `docs/EOS_SETUP.md`.
+
 Änderungen an Einstellungen und Steuerung stehen als INFO mit ihrer Quelle im Log:
 `Charging mode changed: mode=<fast|pv|phase_auto|battery_pv_support|battery_pv_start>
 state=<on|off> scope=vehicle/<n> source=<quelle>` für die Schalter,
@@ -468,6 +475,12 @@ which plan controls charging: `Vehicle goal sent to EOS: reason=…`,
 `Vehicle plan decision: state=… order=… factor=… since=… plan=…` and, for a goal
 "as late as possible", `Vehicle late charging decision: state=<off|hold|charge>`.
 Measurements, target SoC, departure and the latest start time are not logged.
+
+The SG-Ready recommendation for the heat pump (shadow operation) is logged at INFO
+on each change of state or reason: `Heat pump SG-Ready recommendation:
+state=<1|2|4> reason=<reason> mode=shadow`, and `state=off` when switched off. The
+reason is the same fixed identifier the heat pump page shows; temperatures and
+planned heat are not logged.
 
 Settings and control changes are logged at INFO with their source:
 `Charging mode changed: mode=<fast|pv|phase_auto|battery_pv_support|battery_pv_start>

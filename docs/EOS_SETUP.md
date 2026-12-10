@@ -344,6 +344,60 @@ Raumtemperaturverlauf, fehlende Außentemperatur in der Wetterprognose, fehlende
 oder veralteter Messwert oder sonstige Ursache. Der Text von EOS kann Messwerte
 enthalten und wird nicht übernommen. Ohne Wärmeplan bleibt der bisherige Hinweis.
 
+## SG-Ready-Empfehlung (Schattenbetrieb)
+
+EOS 0.4.0rc4 kennt kein SG-Ready. Unter **Konfigurieren → SG-Ready-Wärmepumpe
+(Schattenbetrieb)** leitet die Energiezentrale aus dem EOS-Wärmeplan einen
+SG-Ready-Zustand ab. Im Schattenbetrieb zeigt die Wärmepumpenseite die Empfehlung
+mit Grund und Beginn, und das Log hält jede Änderung fest; **kein Kontakt wird
+geschaltet**. Die Empfehlung braucht Raum- und Außentemperatur sowie einen
+aktuellen EOS-Wärmeplan (siehe oben).
+
+| Zustand | Wann |
+|---|---|
+| 4 Anhebung | EOS plant jetzt mindestens das 1,5-Fache der mittleren geplanten Wärme der nächsten 24 Stunden und mindestens 500 W mehr (Vorheizen). |
+| 1 Sperre | EOS plant jetzt höchstens ein Zehntel der mittleren Wärme, und keine Schutzregel greift. |
+| 2 Normal | Alles andere, auch ohne Heizbedarf (Mittel unter 200 W) oder ohne aktuellen Plan. |
+
+Das Mittel der nächsten 24 Stunden steht für die Wärme, die die Heizkurve ohnehin
+liefert; es braucht mindestens 6 Stunden Plan. Zustand 3 wird nicht verwendet.
+
+Schutzregeln haben immer Vorrang vor dem Plan und wirken sofort:
+
+- **Keine Sperre**, wenn der Raum weniger als 0,3 K über der Untergrenze des
+  EOS-Raumbands liegt, bei Außentemperatur unter dem eingestellten Wert (Vorgabe
+  −10 °C), wenn das Warmwasser unter seiner Mindesttemperatur (Vorgabe 45 °C) liegt
+  oder seine Temperatur unbekannt ist. Eine Sperre stoppt auch das Warmwasser;
+  ohne Warmwassertemperatur sperrt der Plan deshalb nie.
+- **Grenzen der Sperre:** höchstens die eingestellte Dauer am Stück (Vorgabe
+  120 min), danach mindestens die eingestellte Zeit Normalbetrieb (Vorgabe 60 min),
+  höchstens die eingestellte Zahl von Sperren je 24 Stunden (Vorgabe 3).
+- **Keine Anhebung**, wenn der Raum weniger als 0,3 K unter der Obergrenze des
+  Raumbands liegt oder die Außentemperatur unter dem eingestellten Wert liegt
+  (Vorgabe −5 °C, etwa der Bivalenzpunkt, unter dem der Verdichter ein angehobenes
+  Soll nicht mehr allein deckt).
+- Fehlt Raum- oder Außentemperatur oder der Plan, gilt Normal.
+
+Ein Zustand aus dem Plan gilt mindestens 30 Minuten (ein Block), damit die
+Wärmepumpe nicht ständig umschaltet. Nach einer Schutzregel wartet der Plan
+ebenfalls 30 Minuten.
+
+**Externe Sperranforderung (optional):** Eine Entität (`binary_sensor`, `sensor`
+oder `input_boolean`) mit einem Zustand (Vorgabe `on`) sperrt unabhängig vom Plan,
+zum Beispiel eine Kachelofensteuerung, die bisher den EVU-Eingang geschaltet hat.
+Nur Warmwasser unter seiner Mindesttemperatur hat Vorrang. Solche Sperren zählen
+nicht gegen Dauer, Pause und Tageszahl; nach ihrem Ende wirkt der Plan sofort.
+
+**Wolf CHA-07/CHA-10:** SG-Ready nutzt die Eingänge X1 9/10 (SG_0, bisher EVU) und
+X1 11/12 (SG_1) mit WP025 = SG; beide Kontakte offen ist Zustand 2. Für die
+spätere Steuerung empfohlen: WP026 (Anhebung Heizung) etwa +3 K, WP027 (Anhebung
+Warmwasser) etwa +5 K, WP028 = WP (nur Verdichter, kein Heizstab während der
+Anhebung). Die Zuordnung der Zustände vor der Inbetriebnahme am Gerät unter
+„Status SmartGrid“ prüfen; den Anschluss macht eine Elektrofachkraft. Die
+Warmwassertemperatur liefert wolflink als `sensor.warmwassertemperatur`.
+
+Die Empfehlung beginnt nach jedem Neustart der Integration ohne Sperrhistorie.
+
 ## Smartphone-Standort
 
 **Aktuellen Standort verwenden** fragt die Browser-Geolocation genau einmal ab.

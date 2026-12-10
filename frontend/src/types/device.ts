@@ -41,7 +41,19 @@ export interface PvForecastTotal {
   readonly complete?: boolean
 }
 
+/** SG-Ready state the backend recommends from the EOS heat plan; shown only, never switched here. */
+export interface SgReadyView {
+  readonly mode: 'shadow'
+  readonly state: 1 | 2 | 4
+  readonly reason: string
+  readonly held?: boolean
+  readonly since?: string
+  readonly planned_w?: number | null
+  readonly baseline_w?: number | null
+}
+
 export interface DeviceSnapshot extends Omit<CarSnapshot, 'live' | 'display' | 'pv_forecast_totals' | 'forecast'> {
+  readonly sg_ready?: SgReadyView | null
   readonly live: Readonly<Record<string, unknown>> & CarSnapshot['live']
   readonly display?: Readonly<Record<string, RetainedValue | null | undefined>>
   readonly flow_display?: Readonly<Record<string, RetainedValue | null | undefined>>

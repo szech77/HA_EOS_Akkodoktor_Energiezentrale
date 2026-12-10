@@ -278,7 +278,8 @@
           "limits": "Technische Grenzen",
           "history": "InfluxDB-Verlauf (optional)",
           "vehicles": "Fahrzeuge und Wallboxen",
-          "devices": "Geräte"
+          "devices": "Geräte",
+          "sg_ready": "SG-Ready-Wärmepumpe (Schattenbetrieb)"
         }
       },
       "vehicles": {
@@ -460,6 +461,27 @@
         "description": "Soll {device} aus der Konfiguration entfernt werden?",
         "data": {
           "confirm": "Entfernen bestätigen"
+        }
+      },
+      "sg_ready": {
+        "title": "SG-Ready-Wärmepumpe",
+        "description": "Empfiehlt aus dem EOS-Wärmeplan einen SG-Ready-Zustand. Im Schattenbetrieb wird die Empfehlung nur auf der Wärmepumpenseite angezeigt und protokolliert; kein Kontakt wird geschaltet.",
+        "data": {
+          "sg_mode": "Betrieb",
+          "sg_block_request_entity": "Externe Sperranforderung (optional, z. B. Kachelofensteuerung)",
+          "sg_block_request_state": "Zustand der Sperranforderung (z. B. on)",
+          "sg_dhw_temperature_entity": "Warmwassertemperatur (für eine Sperre nötig)",
+          "sg_dhw_min_c": "Mindesttemperatur Warmwasser (°C)",
+          "sg_block_max_min": "Längste Sperre (Minuten)",
+          "sg_block_pause_min": "Normalbetrieb zwischen Sperren (Minuten)",
+          "sg_blocks_per_day": "Höchstens Sperren je 24 Stunden",
+          "sg_raise_min_outdoor_c": "Keine Anhebung unter Außentemperatur (°C)",
+          "sg_block_min_outdoor_c": "Keine Sperre unter Außentemperatur (°C)"
+        },
+        "data_description": {
+          "sg_block_request_entity": "Sperrt die Wärmepumpe unabhängig vom EOS-Plan, wie bisher der EVU-Eingang; nur Warmwasser unter seiner Mindesttemperatur hat Vorrang.",
+          "sg_dhw_temperature_entity": "Eine Sperre stoppt auch das Warmwasser. Ohne aktuelle Temperatur sperrt der Plan nie.",
+          "sg_raise_min_outdoor_c": "Darunter deckt der Verdichter allein ein angehobenes Soll nicht mehr (Bivalenzpunkt)."
         }
       }
     },
@@ -1537,6 +1559,12 @@
       "options": {
         "1": "Einphasig",
         "3": "Dreiphasig"
+      }
+    },
+    "sg_mode": {
+      "options": {
+        "off": "Aus",
+        "shadow": "Schatten (nur empfehlen und protokollieren)"
       }
     }
   },

@@ -466,6 +466,28 @@ class HomeAssistantRequirements(HomeAssistantCase):
         self.assertTrue(all(result['data'][key]=='' for key in ('pv_entity','house_entity','grid_entity')))
         self.assertEqual(result['data']['price_entity'],DEFAULTS['price_entity'])
 
+    async def test_sg_ready_options_are_saved_validated_and_their_entities_can_be_cleared(self):
+        flow=OptionsFlow();flow.hass=self.hass;flow.handler=self.entry.entry_id;flow.context={"entry_id":self.entry.entry_id}
+        menu=await flow.async_step_init()
+        self.assertIn('sg_ready',menu['menu_options'])
+        form=await flow.async_step_sg_ready()
+        fields={str(key):value for key,value in form['data_schema'].schema.items()}
+        self.assertEqual(fields['sg_block_request_entity'].config['domain'],['binary_sensor','sensor','input_boolean'])
+        self.assertEqual(fields['sg_mode'].config['options'],['off','shadow'])
+        values={'sg_mode':'shadow','sg_block_request_entity':'input_boolean.stove','sg_block_request_state':'on',
+                'sg_dhw_temperature_entity':'sensor.dhw','sg_dhw_min_c':42.0,'sg_block_max_min':90,'sg_block_pause_min':60,
+                'sg_blocks_per_day':3,'sg_raise_min_outdoor_c':-5.0,'sg_block_min_outdoor_c':-10.0}
+        result=await flow.async_step_sg_ready(values)
+        self.assertEqual(result['type'],'create_entry')
+        self.assertEqual((result['data']['sg_mode'],result['data']['sg_dhw_min_c']),('shadow',42.0))
+        self.hass.config_entries.async_update_entry(self.entry,options=result['data'])
+        cleared={key:value for key,value in values.items() if key not in ('sg_block_request_entity','sg_dhw_temperature_entity')}
+        result=await flow.async_step_sg_ready(cleared)
+        self.assertEqual((result['data']['sg_block_request_entity'],result['data']['sg_dhw_temperature_entity']),('',''))
+        result=await flow.async_step_sg_ready({**values,'sg_block_request_entity':'switch.relay'})
+        self.assertEqual(result['type'],'form')
+        self.assertTrue(result['errors'])
+
     async def test_native_nrgkick_form_contains_no_entity_fields_and_saves_without_network(self):
         flow=OptionsFlow();flow.hass=self.hass;flow.handler=self.entry.entry_id;flow.context={"entry_id":self.entry.entry_id}
         with patch('urllib.request.OpenerDirector.open') as open_request:
@@ -1201,6 +1223,8 @@ class HomeAssistantRequirements(HomeAssistantCase):
             result = await getattr(flow, "async_step_" + group)(values)
         self.assertEqual(result["data"]["phase_wait_s"], 90)
         self.assertEqual(result["data"]["car_soc_scale"], "factor")
+        # SG-Ready is set later in the options; the setup ends after the history step, switched off.
+        self.assertEqual(result["data"]["sg_mode"], "off")
 
     def fleet_connection_flow(self):
         from helpers.controller import definitions

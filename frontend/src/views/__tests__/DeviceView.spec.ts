@@ -153,6 +153,22 @@ describe('device pages', () => {
     expect(root.textContent).toContain('EOS plant die abgegebene Wärme, nicht die Stromaufnahme.')
   })
 
+  it('show the SG-Ready recommendation with its reason only when the backend sends one', async () => {
+    open('heat', snapshot({ sg_ready: { mode: 'shadow', state: 1, reason: 'external_request', held: false,
+      since: new Date(NOW).toISOString(), planned_w: 0, baseline_w: 2000 } }))
+    await flush()
+    expect(root.textContent).toContain('SG-Ready-Empfehlung (Schatten)')
+    expect(root.textContent).toContain('1 · Sperre')
+    expect(root.textContent).toContain('Externe Sperranforderung')
+    open('heat', snapshot({ sg_ready: { mode: 'shadow', state: 4, reason: 'plan_raise', held: true } }))
+    await flush()
+    expect(root.textContent).toContain('4 · Anhebung')
+    expect(root.textContent).toContain('Mindestdauer 30 min')
+    open('heat')
+    await flush()
+    expect(root.textContent).not.toContain('SG-Ready')
+  })
+
   it('ignore other routes', () => {
     const { view } = open('battery')
     expect(view.show('settings')).toBe(false)

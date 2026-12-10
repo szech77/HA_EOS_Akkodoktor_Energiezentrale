@@ -15,8 +15,10 @@ from ..energy.control.resources import validate_resources
 def validate_options(options):
     from ..energy.sdk.power_supply import validate_supply_options
     from ..energy.heating.dhw import validate_dhw_options
+    from ..energy.heating.sg_ready import validate_sg_options
     validate_supply_options(options)
     validate_dhw_options(options)
+    validate_sg_options(options)
     name = options.get("vehicle_name", "E-Auto")
     if (not isinstance(name, str) or not 1 <= len(name.strip()) <= 60
             or any(ord(char) < 32 or ord(char) == 127 for char in name)):

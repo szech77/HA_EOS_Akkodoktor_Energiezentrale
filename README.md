@@ -539,6 +539,25 @@ bildet keine individuelle Überwachung oder Absicherung jeder einzelnen Phase ab
 `NON_EXPORT` sperrt in der Speicherregelung die Entladung; eine anlagenweite
 Null-Einspeisung wird damit nicht eingerichtet.
 
+### SG-Ready-Wärmepumpe (Schattenbetrieb)
+
+Nur in den Optionen, nicht im ersten Einrichtungsablauf. Die Energiezentrale
+empfiehlt aus dem EOS-Wärmeplan SG-Ready-Zustand 1 (Sperre), 2 (Normal) oder 4
+(Anhebung) und zeigt ihn mit Grund auf der Wärmepumpenseite; es wird noch kein
+Kontakt geschaltet. Regeln und Wolf-CHA-Hinweise stehen in `docs/EOS_SETUP.md`.
+
+| Schlüssel | Standard | Bereich / Bedeutung |
+|---|---|---|
+| `sg_mode` | `off` | `off` oder `shadow` (nur empfehlen und protokollieren). |
+| `sg_block_request_entity`, `sg_block_request_state` | leer, `on` | Optionale externe Sperranforderung (`binary_sensor`, `sensor`, `input_boolean`), z. B. Kachelofensteuerung; sperrt unabhängig vom Plan. |
+| `sg_dhw_temperature_entity` | leer | Warmwassertemperatur (`sensor`); ohne aktuellen Wert sperrt der Plan nie. |
+| `sg_dhw_min_c` | `45` | 20–70 °C; darunter keine Sperre, auch nicht auf externe Anforderung. |
+| `sg_block_max_min` | `120` | 30–360 min; längste Sperre am Stück. |
+| `sg_block_pause_min` | `60` | 30–720 min; Normalbetrieb zwischen zwei Sperren. |
+| `sg_blocks_per_day` | `3` | 1–12; Sperren je 24 Stunden. |
+| `sg_raise_min_outdoor_c` | `-5` | −30–20 °C; darunter keine Anhebung. |
+| `sg_block_min_outdoor_c` | `-10` | −30–20 °C; darunter keine Sperre. |
+
 ### InfluxDB-Verbindung für historische Daten
 
 InfluxDB **1.x / InfluxQL** ist optional. Ohne Verbindung bleibt der lokale Verlauf

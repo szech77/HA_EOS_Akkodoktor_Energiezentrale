@@ -3,7 +3,7 @@
  * Same rules as the former app.js detail view; nothing is calculated beyond presentation.
  */
 import type { Host } from '@/types/host'
-import type { DeviceKey, DeviceSnapshot, PanelHistory, SeriesRow } from '@/types/device'
+import type { DeviceKey, DeviceSnapshot, PanelHistory, SeriesRow, SgReadyView } from '@/types/device'
 import type { VehicleData } from '@/types/car'
 import type { ChartSpec, SeriesSpec } from '@/utils/chartSeries'
 import { isNumber, type Format } from '@/utils/format'
@@ -87,6 +87,17 @@ export function createDevicePage(host: Host, format: Format, states: StateLabels
     })
   }
 
+  /** Recommended SG-Ready state with its reason, as the backend decided it. */
+  function sgReadyCard(view: SgReadyView): Card {
+    const reason = t(`sg_ready.reason.${view.reason}`)
+    return {
+      title: t('metric.sg_ready'),
+      value: t(`sg_ready.state.${view.state}`),
+      context: [reason, view.held ? t('sg_ready.held') : '', view.since ? t('sg_ready.since', { time: format.when(view.since) }) : '']
+        .filter(Boolean).join(' · '),
+    }
+  }
+
   return {
     live,
     vehicleActive,
@@ -120,7 +131,7 @@ export function createDevicePage(host: Host, format: Format, states: StateLabels
           { title: t('chart.soc'), value: format.percentText(values.displayed('car_soc')), context: states.state('source', snapshot.live.soc_source) },
           { title: t('metric.target'), value: format.percentText(snapshot.charge_target_soc ?? snapshot.settings?.target_soc), context: snapshot.live.departure ? format.dateTime(snapshot.live.departure) : t('metric.no_departure') },
         ],
-        heat: [],
+        heat: snapshot.sg_ready ? [sgReadyCard(snapshot.sg_ready)] : [],
       }
       return [current, ...extra[key]]
     },

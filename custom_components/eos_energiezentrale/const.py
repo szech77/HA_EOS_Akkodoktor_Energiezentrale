@@ -51,7 +51,17 @@ DEFAULTS = {'display_transition_s': 30, 'sensor_alignment_s': 10, 'command_settl
  'influx_database': 'homeassistant',
  'influx_user': '',
  'influx_password': '',
- 'influx_password_env': ''}
+ 'influx_password_env': '',
+ 'sg_mode': 'off',
+ 'sg_block_request_entity': '',
+ 'sg_block_request_state': 'on',
+ 'sg_dhw_temperature_entity': '',
+ 'sg_dhw_min_c': 45.0,
+ 'sg_block_max_min': 120,
+ 'sg_block_pause_min': 60,
+ 'sg_blocks_per_day': 3,
+ 'sg_raise_min_outdoor_c': -5.0,
+ 'sg_block_min_outdoor_c': -10.0}
 GROUPS = {'connection': ['eos_url', 'eos_timeout_s', 'language', 'battery_resource', 'vehicle_resource'],
  'sensors': ['weather_entity', 'pv_entity',
              'backup_mode_entity', 'backup_active_state', 'backup_inactive_state',
@@ -86,4 +96,9 @@ GROUPS = {'connection': ['eos_url', 'eos_timeout_s', 'language', 'battery_resour
             'phase_wait_s',
             'vehicle_match_window_s',
             'regulation_interval_s'],
- 'history': ['influx_url', 'influx_database', 'influx_user', 'influx_password', 'influx_password_env']}
+ 'history': ['influx_url', 'influx_database', 'influx_user', 'influx_password', 'influx_password_env'],
+ # Options only: the initial setup ends with the history step.
+ 'sg_ready': ['sg_mode', 'sg_block_request_entity', 'sg_block_request_state', 'sg_dhw_temperature_entity',
+              'sg_dhw_min_c', 'sg_block_max_min', 'sg_block_pause_min', 'sg_blocks_per_day',
+              'sg_raise_min_outdoor_c', 'sg_block_min_outdoor_c']}
+SETUP_GROUPS = ('connection', 'sensors', 'hardware', 'limits', 'history')

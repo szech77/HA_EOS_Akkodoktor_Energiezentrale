@@ -24,6 +24,7 @@ from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
 from ..sdk.measurements import CAR_SOC_MAX_AGE_S, TEMPERATURE_MAX_AGE_S
 from ..heating.dhw import dhw_active
+from ..heating.sg_ready import Inputs as SgReadyInputs, SgReady, block_request
 from ..measurements.sources import resolve_sources
 from ..vehicles.limits import (
     charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box, vehicle_phases,
@@ -152,6 +153,9 @@ class Controller:
         self.forecast = []
         self.forecast_vehicle_resource = None
         self.thermal = []
+        # Shadow recommendation only: no SG-Ready contact is switched.
+        self.sg_ready = SgReady()
+        self.sg_view = None
         self.forecast_failure_since = None
         self.forecast_failure = None
         self.errors = {}
@@ -1391,6 +1395,12 @@ class Controller:
         live["heat_load"] = heat_utilization(states,opts,now)
         live["weather"] = weather_display(states,opts,now)
         live["heat_dhw"] = dhw_active(states, opts, now)
+        dhw_entity = opts.get('sg_dhw_temperature_entity') or ''
+        self.sg_view = self.sg_ready.update(opts, SgReadyInputs(
+            now=now, plan=tuple(self.thermal), room_c=live['room_temperature'],
+            outdoor_c=live['outdoor_temperature'],
+            dhw_c=reading(states, dhw_entity, now, 'temperature', TEMPERATURE_MAX_AGE_S) if dhw_entity else None,
+            request=block_request(states, opts)))
         car_enabled = opts.get("wallbox_type") != "none"
         heat_enabled = bool(opts.get("heat_entity"))
         apply_balance(live, self.consumption.update(live, now, car_enabled=car_enabled, heat_enabled=heat_enabled,
@@ -1932,7 +1942,8 @@ class Controller:
                     "assignment": self.assignment_view(),
                     "vehicle_plan_hold": self.plan_hold_since is not None,
                     "power_reference":power_references(opts,self.live,getattr(self.config.wallbox,"features",None)),
-                    "heat_load_configured":bool(opts.get("heat_load_entity")), "live": dict(self.live), "display": dict(self.display), "flow_display": dict(self.flow_display), "settings": dict(self.config.daily),
+                    "sg_ready": dict(self.sg_view) if self.sg_view else None,
+                    "heat_load_configured":bool(opts.get("heat_load_entity")),"live": dict(self.live), "display": dict(self.display), "flow_display": dict(self.flow_display), "settings": dict(self.config.daily),
                     "battery_limits": {
                         "managed": self.battery_sync_managed(),
                         "confirmed": self.battery_limits_confirmed == self.battery_limits_request(),

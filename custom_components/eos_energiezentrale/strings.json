@@ -278,7 +278,8 @@
           "limits": "Technical limits",
           "history": "InfluxDB history (optional)",
           "vehicles": "Vehicles and chargers",
-          "devices": "Devices"
+          "devices": "Devices",
+          "sg_ready": "SG-Ready heat pump (shadow)"
         }
       },
       "vehicles": {
@@ -460,6 +461,27 @@
         "description": "Remove {device} from the configuration?",
         "data": {
           "confirm": "Confirm removal"
+        }
+      },
+      "sg_ready": {
+        "title": "SG-Ready heat pump",
+        "description": "Recommends an SG-Ready state from the EOS heat plan. In shadow mode the recommendation is only shown on the heat pump page and logged; no contact is switched.",
+        "data": {
+          "sg_mode": "Operation",
+          "sg_block_request_entity": "External block request (optional, e.g. stove controller)",
+          "sg_block_request_state": "State of the block request (e.g. on)",
+          "sg_dhw_temperature_entity": "Hot water temperature (needed for a block)",
+          "sg_dhw_min_c": "Minimum hot water temperature (°C)",
+          "sg_block_max_min": "Longest block (minutes)",
+          "sg_block_pause_min": "Normal operation between blocks (minutes)",
+          "sg_blocks_per_day": "Blocks per 24 hours at most",
+          "sg_raise_min_outdoor_c": "No raise below outdoor temperature (°C)",
+          "sg_block_min_outdoor_c": "No block below outdoor temperature (°C)"
+        },
+        "data_description": {
+          "sg_block_request_entity": "Blocks the heat pump regardless of the EOS plan, like the utility block input before; only hot water below its minimum overrides it.",
+          "sg_dhw_temperature_entity": "A block also stops hot water. Without a current temperature the plan never blocks.",
+          "sg_raise_min_outdoor_c": "Below it the compressor alone no longer covers a raised set point (bivalence point)."
         }
       }
     },
@@ -1537,6 +1559,12 @@
       "options": {
         "1": "Single phase",
         "3": "Three phases"
+      }
+    },
+    "sg_mode": {
+      "options": {
+        "off": "Off",
+        "shadow": "Shadow (recommend and log only)"
       }
     }
   },

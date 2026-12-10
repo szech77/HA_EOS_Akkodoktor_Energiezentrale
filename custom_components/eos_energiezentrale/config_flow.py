@@ -7,7 +7,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import DEFAULTS, DOMAIN, GROUPS
+from .const import DEFAULTS, DOMAIN, GROUPS, SETUP_GROUPS
 from .energy.adapters.eos_api import EOS_TIMEOUT_S, eos_timeout
 from .energy.sdk.http import request
 from .flow.validation import validate_options
@@ -22,6 +22,9 @@ from .flow.menus import show_menu
 
 # Optional entities with a state of their own (binary_sensor or sensor); clearing them must stick.
 STATE_ENTITIES = ('backup_mode_entity', 'heat_dhw_entity')
+# Optional SG-Ready entities; the block request may also be a helper switch.
+SG_ENTITIES = {'sg_block_request_entity': ['binary_sensor', 'sensor', 'input_boolean'],
+               'sg_dhw_temperature_entity': 'sensor'}
 
 
 class OptionalWeatherSelector(selector.EntitySelector):
@@ -46,27 +49,30 @@ def schema_for(group, values):
                     for row in vehicles}))
                 fields[vol.Required('vehicle_resources',default=values.get('vehicle_resources',resources))]=control
                 continue
-        if key.endswith("_entity"):
+        if key in SG_ENTITIES:
+            field = OptionalWeatherSelector(selector.EntitySelectorConfig(domain=SG_ENTITIES[key]))
+        elif key.endswith("_entity"):
             field = (OptionalWeatherSelector(selector.EntitySelectorConfig(domain="weather"))
                      if key == 'weather_entity' else OptionalWeatherSelector(selector.EntitySelectorConfig(domain=['binary_sensor','sensor']))
                      if key in STATE_ENTITIES else OptionalWeatherSelector(selector.EntitySelectorConfig(domain="sensor")))
         elif isinstance(default, bool):
             field = selector.BooleanSelector()
-        elif key in {"language", "car_soc_scale", "heat_load_scale", "battery_type", "wallbox_type"}:
-            choices = {"language": ["auto", "en", "de"], "car_soc_scale": ["factor", "percent"], "heat_load_scale": ["percent","factor"],
+        elif key in {"language", "car_soc_scale", "heat_load_scale", "battery_type", "wallbox_type", "sg_mode"}:
+            choices = {"language": ["auto", "en", "de"], "sg_mode": ["off", "shadow"], "car_soc_scale": ["factor", "percent"], "heat_load_scale": ["percent","factor"],
                        "battery_type": plugin_choices(BATTERY_DRIVERS), "wallbox_type": plugin_choices(WALLBOX_DRIVERS)}[key]
-            field = selector.SelectSelector(selector.SelectSelectorConfig(options=choices))
+            field = selector.SelectSelector(selector.SelectSelectorConfig(
+                options=choices, **({'translation_key': key} if key == 'sg_mode' else {})))
         elif isinstance(default, (int, float)):
             field = vol.Coerce(type(default))
         else:
             field = selector.TextSelector(selector.TextSelectorConfig(
                 type=selector.TextSelectorType.PASSWORD if key == "influx_password"
                 else selector.TextSelectorType.TEXT, multiline=key.endswith("_parameters") or key == "vehicles"))
-        optional_source = key in SENSOR_OPTIONS or key == 'weather_entity' or key in STATE_ENTITIES
+        optional_source = key in SENSOR_OPTIONS or key == 'weather_entity' or key in STATE_ENTITIES or key in SG_ENTITIES
         marker = vol.Optional if optional_source or key in {"influx_url", "influx_user", "influx_password", "influx_password_env"} else vol.Required
         # Password fields must not send the saved credential back as a form default.
         omit_default = key == "influx_password" or (optional_source and not default)
-        if key in SENSOR_OPTIONS or key in STATE_ENTITIES or key=='vehicle_resource' and values.get('wallbox_type')=='none':
+        if key in SENSOR_OPTIONS or key in STATE_ENTITIES or key in SG_ENTITIES or key=='vehicle_resource' and values.get('wallbox_type')=='none':
             # Suggested values remain visible, but clearing an optional picker
             # must not reinsert the old entity through schema defaults.
             fields[vol.Optional(key, description={"suggested_value": default} if default else {})] = field
@@ -136,7 +142,7 @@ class ConfigFlow(DeviceFormMixin, PluginFormMixin, config_entries.ConfigFlow, do
                 errors={'base':'invalid_config'}
             if not errors:
                 self.values = values
-                groups = list(GROUPS)
+                groups = list(SETUP_GROUPS)
                 position = groups.index(group) + 1
                 if position == len(groups):
                     return self.async_create_entry(title="EOS Energiezentrale", data=self.values)
@@ -175,6 +181,8 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
     async def _step(self, group, user_input):
         if group == "sensors" and user_input is not None:
             user_input = {**dict.fromkeys((*SENSOR_OPTIONS, *STATE_ENTITIES), ""), "weather_entity":"", **user_input}
+        if group == "sg_ready" and user_input is not None:
+            user_input = {**dict.fromkeys(SG_ENTITIES, ""), **user_input}
         if group == "history" and user_input and user_input.get("influx_password_env") and not user_input.get("influx_password"):
             user_input = {**user_input, "influx_password": ""}
         base = {**DEFAULTS, **self.config_entry.data, **self.config_entry.options}
@@ -208,6 +216,9 @@ class OptionsFlow(DeviceFormMixin, PluginFormMixin, config_entries.OptionsFlow):
 
     async def async_step_history(self, user_input=None):
         return await self._step("history", user_input)
+
+    async def async_step_sg_ready(self, user_input=None):
+        return await self._step("sg_ready", user_input)
 
 
     def _vehicle_values(self):
