@@ -88,6 +88,20 @@ def test_nothing_is_written_when_eos_has_everything_or_lacks_the_keys():
     assert error.value.reason == 'heat_keys_missing'
 
 
+def test_minutes_of_hot_water_charging_carry_no_zone_heat():
+    end = START + timedelta(minutes=5)
+    eos = EOS(keys=(ROOM_KEY, OUTDOOR_KEY, HEAT_POWER_KEY, HEAT_THERMAL_KEY))
+    history = {'room': [(T0, 21.0)], 'outdoor': [(T0, 3.0)], 'power': [(T0, 2400.0)], 'thermal': [(T0, 7100.0)],
+               # Charging during minutes 1 and 2; minute 3 is unknown and keeps the measured values.
+               'dhw': [(T0, False), (T0 + 60, True), (T0 + 180, None)]}
+    result = send(eos, 'http://eos', history, START, end)
+    assert result['sent'] == {'room': 5, 'outdoor': 5, 'power': 5, 'thermal': 5}
+    writes = {url.split('key=')[1]: payload['data'] for method, url, payload in eos.calls if method == 'PUT'}
+    assert list(writes[HEAT_POWER_KEY].values()) == [2400.0, 0.0, 0.0, 2400.0, 2400.0]
+    assert list(writes[HEAT_THERMAL_KEY].values()) == [7100.0, 0.0, 0.0, 7100.0, 7100.0]
+    assert set(writes[ROOM_KEY].values()) == {21.0}
+
+
 def test_measured_heat_is_sent_with_the_defrost_values():
     end = START + timedelta(minutes=3)
     eos = EOS(keys=(ROOM_KEY, OUTDOOR_KEY, HEAT_THERMAL_KEY))

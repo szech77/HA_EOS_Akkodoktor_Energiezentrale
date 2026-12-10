@@ -270,6 +270,35 @@ def test_an_unchanged_room_temperature_keeps_the_eos_history_without_gaps(contro
     assert ('heatpump1-outdoor-temperature-c' in written) is (sent or state == 'unavailable')
 
 
+@pytest.mark.parametrize(('valve', 'electric', 'heat'), [
+    ('warmwasser', 0, 0),          # hot water priority: the zone gets no heat
+    ('Heizen', 1000, 3000),        # heating: the measured values
+    ('unavailable', 1000, 3000),   # unknown: no evidence of hot water, measured as before
+])
+def test_hot_water_charging_sends_no_zone_power_to_eos(control, valve, electric, heat):
+    control.eos.keys |= {'heatpump1-room-temperature-c', 'heatpump1-outdoor-temperature-c',
+                         'heatpump1-electric-power-w', 'heatpump1-thermal-power-w'}
+    control.config.options.update(room_temperature_entity='sensor.room', outdoor_temperature_entity='sensor.outdoor',
+                                  heat_thermal_entity='sensor.heat_meter', heat_dhw_entity='sensor.valve',
+                                  heat_dhw_state='warmwasser')
+    states = control.states
+
+    def with_valve(**values):
+        rows = states(**values)
+        when = values.get('when', NOW)
+        rows.update({'sensor.room': requirements.state(21.4, '°C', when), 'sensor.outdoor': requirements.state(3, '°C', when),
+                     'sensor.heat_meter': requirements.state(3, 'kW', when),
+                     'sensor.valve': {'state': valve, 'attributes': {}, 'last_reported': when.isoformat()}})
+        return rows
+
+    control.states = with_valve
+    snapshot = tick(control, 0)
+    written = {key: value for key, value, _ in control.eos.writes}
+    assert (written['heatpump1-electric-power-w'], written['heatpump1-thermal-power-w']) == (electric, heat)
+    assert written['heatpump1-room-temperature-c'] == 21.4
+    assert snapshot['live']['heat_dhw'] is {'warmwasser': True, 'Heizen': False}.get(valve)
+
+
 def test_without_both_temperatures_no_heat_pump_value_is_sent(control):
     control.eos.keys |= {'heatpump1-room-temperature-c', 'heatpump1-electric-power-w'}
     control.config.options.update(room_temperature_entity='sensor.room')

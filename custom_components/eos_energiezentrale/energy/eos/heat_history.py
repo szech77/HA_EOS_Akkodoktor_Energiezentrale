@@ -17,14 +17,15 @@ from .measurements import HEAT_POWER_KEY, HEAT_THERMAL_KEY, HEAT_THERMAL_LIMITS,
 
 HOURS = 24
 STEP_S = 60
-# Same hold as the live room and outdoor temperature sent to EOS.
+# Same hold as the live room and outdoor temperature and the hot water state (DHW_MAX_AGE_S).
 HOLD_S = TEMPERATURE_MAX_AGE_S
 # A stored EOS sample closer than this to a minute counts as that minute's value.
 TOLERANCE_S = 90
 KEYS = {'room': ROOM_KEY, 'outdoor': OUTDOOR_KEY, 'power': HEAT_POWER_KEY, 'thermal': HEAT_THERMAL_KEY}
 # The same plausibility limits as the live samples (``heat_samples``).
-LIMITS = {'room': (-20.0, 50.0), 'outdoor': (-60.0, 60.0), 'power': (0.0, float('inf')), 'thermal': HEAT_THERMAL_LIMITS}
-DIGITS = {'room': 2, 'outdoor': 2, 'power': 1, 'thermal': 1}
+LIMITS = {'room': (-20.0, 50.0), 'outdoor': (-60.0, 60.0), 'power': (0.0, float('inf')), 'thermal': HEAT_THERMAL_LIMITS,
+          'dhw': (0.0, 1.0)}
+DIGITS = {'room': 2, 'outdoor': 2, 'power': 1, 'thermal': 1, 'dhw': 0}
 
 
 def minutes(changes, start, end, name):
@@ -82,18 +83,25 @@ def _iso(timestamp):
 def send(request, url, history, start, end):
     """Send the minutes EOS lacks; returns the count per sensor and the period, never values.
 
-    ``history`` maps room/outdoor/power/thermal to time-ordered ``(timestamp, value or None)`` changes.
-    Needs the measurement keys the setup wizard configures in EOS.
+    ``history`` maps room/outdoor/power/thermal to time-ordered ``(timestamp, value or None)`` changes
+    and, with a hot water entity, ``dhw`` to ``(timestamp, True/False/None)``; power and heat of
+    minutes with hot water charging are sent as 0 W. Needs the measurement keys the setup wizard
+    configures in EOS.
     """
     keys = request(url + '/v1/measurement/keys')
     if not isinstance(keys, list) or not {ROOM_KEY, OUTDOOR_KEY} <= set(keys):
         raise BackendError('Heat pump measurement keys missing in EOS', reason='heat_keys_missing')
     start, end = start.timestamp(), end.timestamp()
+    # Minutes of hot water charging carry no zone heat; the state is sampled like the readings.
+    charging = minutes([(at, None if value is None else float(value is True)) for at, value in history.get('dhw') or ()],
+                       start, end, 'dhw')
     sent = {}
     for name in KEYS:
         if name not in history or KEYS[name] not in keys:
             continue
         values = minutes(history[name], start, end, name)
+        if name in ('power', 'thermal'):
+            values = {at: 0.0 if charging.get(at) == 1 else value for at, value in values.items()}
         query = {'key': KEYS[name], 'start_datetime': _iso(start - TOLERANCE_S),
                  'end_datetime': _iso(end + TOLERANCE_S)}
         values = missing(values, stored(request(url + '/v1/measurement/series?' + urlencode(query))))

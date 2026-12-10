@@ -118,6 +118,28 @@ Abfrage meldet (`last_reported`). Wird der Sensor wieder entfernt, löst der
 Assistent beim nächsten Übernehmen die Bindung (er schreibt dafür die Wärmequellen
 als Ganzes) und setzt Anlaufverluste auf 0.
 
+**Warmwasserladung (optional):** EOS 0.4.0rc4 plant nur die Heizzone, kein
+Warmwasser. Bei Warmwasservorrang unterbricht die Wärmepumpe das Heizen und lädt
+den Speicher; Stromaufnahme und Wärmemengenzähler laufen weiter, und EOS hielte
+diese Wärme für Raumwärme. Mit einer Zustandsentität (`heat_dhw_entity`, `sensor`
+oder `binary_sensor`) und dem Zustand während der Ladung (`heat_dhw_state`,
+Standard `on`, Groß-/Kleinschreibung egal) gilt deshalb:
+
+- Live sendet die Energiezentrale während der Ladung Leistung und Wärme der
+  Wärmepumpe mit 0 W an EOS (kein Weglassen, sonst meldet EOS nach 180 s einen
+  veralteten Messwert).
+- **Verlauf an EOS übertragen** überträgt Minuten mit Ladung ebenfalls mit 0 W.
+- **Aus Verlauf schätzen** zählt von jedem 5-Minuten-Wert nur den Anteil ohne
+  Ladung.
+
+Ein unveränderter Zustand gilt wie eine Temperatur bis zu 3 Stunden. Ein
+ungültiger (`unavailable`, `unknown`) oder älterer Zustand ist kein Nachweis einer
+Ladung; dann zählen die Messwerte wie ohne die Entität. Für die Wolf CHA über
+wolflink eignet sich das 3-Wege-Umschaltventil
+(`sensor.3_wege_umschaltventil_hz_ww`, Zustand `warmwasser`). Die Werte kommen dort
+aus der Cloud und erreichen Home Assistant mit einigen Minuten Verzug; Beginn und
+Ende einer Ladung werden entsprechend verspätet erkannt.
+
 **Gerätedaten:** Für folgende Modelle sind Werte aus Herstellerdokumenten
 hinterlegt und werden als eigenes EOS-Profil (`custom_profile`) übertragen: COP
 und Heizleistung je Außen- und Vorlauftemperatur, Leistungsbereiche min–max,
@@ -251,8 +273,10 @@ schreiben:
   voraus, lernt aus den ersten zwei Dritteln und prüft am letzten Drittel. Es
   braucht mindestens 24 Stunden mit Heizbetrieb. Übersteigt die mittlere
   Abweichung im letzten Drittel 0,75 K, wird nichts vorgeschlagen.
-- Warmwasserbereitung und Abtauen sind in der Leistung enthalten und verschlechtern
-  die Schätzung.
+- Abtauen und, ohne Entität für die Warmwasserladung (siehe oben), die
+  Warmwasserbereitung sind in der Leistung enthalten und verschlechtern die
+  Schätzung. Mit der Entität zählt von jedem 5-Minuten-Wert nur der Anteil ohne
+  Ladung.
 
 Das Ergebnis erscheint mit der Abweichung im Assistenten. Erst nach Prüfung und
 **Übernehmen** wird es in die Zone geschrieben. Ohne neue Schätzung bleiben

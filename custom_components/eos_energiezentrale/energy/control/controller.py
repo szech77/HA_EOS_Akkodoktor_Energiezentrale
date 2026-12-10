@@ -23,6 +23,7 @@ from ..views.presentation import daily_pv_forecast, heat_utilization, power_refe
 from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
 from ..sdk.measurements import CAR_SOC_MAX_AGE_S, TEMPERATURE_MAX_AGE_S
+from ..heating.dhw import dhw_active
 from ..measurements.sources import resolve_sources
 from ..vehicles.limits import (
     charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box, vehicle_phases,
@@ -1142,9 +1143,14 @@ class Controller:
         if opts.get('room_temperature_entity') and opts.get('outdoor_temperature_entity'):
             # The heating zone of the EOS thermal planning (setup wizard); missing readings are skipped.
             live = self.live or {}
+            electric = live.get('heat') if opts.get('heat_entity') else None
+            thermal = live.get('heat_thermal') if opts.get('heat_thermal_entity') else None
+            if live.get('heat_dhw') is True:
+                # Hot water priority: the heat goes to the cylinder, the zone gets none.
+                electric = 0.0 if opts.get('heat_entity') else None
+                thermal = 0.0 if opts.get('heat_thermal_entity') else None
             samples += heat_samples(room_c=live.get('room_temperature'), outdoor_c=live.get('outdoor_temperature'),
-                                    electric_w=live.get('heat') if opts.get('heat_entity') else None,
-                                    thermal_w=live.get('heat_thermal') if opts.get('heat_thermal_entity') else None)
+                                    electric_w=electric, thermal_w=thermal)
         return samples
 
     def sync_eos_measurements(self, now, clock, battery, box):
@@ -1379,6 +1385,7 @@ class Controller:
         live.update(car_range_view(car_range, self.soc, self.range_per_soc))
         live["heat_load"] = heat_utilization(states,opts,now)
         live["weather"] = weather_display(states,opts,now)
+        live["heat_dhw"] = dhw_active(states, opts, now)
         car_enabled = opts.get("wallbox_type") != "none"
         heat_enabled = bool(opts.get("heat_entity"))
         apply_balance(live, self.consumption.update(live, now, car_enabled=car_enabled, heat_enabled=heat_enabled,

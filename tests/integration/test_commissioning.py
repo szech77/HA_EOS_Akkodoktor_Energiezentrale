@@ -160,6 +160,19 @@ class RoomModelEstimate(HomeAssistantCase):
         self.assertEqual(self.writes(), [])
         self.assertNotIn('sensor.', json.dumps(answer))
 
+    async def test_the_estimate_reads_the_hot_water_state_over_the_same_week(self):
+        self.app.config.options.update(heat_dhw_entity='sensor.valve', heat_dhw_state='warmwasser')
+        recorder = Mock()
+        recorder.async_add_executor_job = self.hass.async_add_executor_job
+        with patch(HISTORY + 'get_instance', return_value=recorder), \
+                patch(HISTORY + 'statistics_during_period', return_value=self.statistics(datetime.now(timezone.utc))), \
+                patch(HISTORY + 'state_changes_during_period', return_value={}) as changes:
+            answer = await self.client.request('eos_setup', {'operation': 'room_model', 'heat': self.heat})
+        self.assertTrue(answer['success'], answer)
+        _, start, end, entity = changes.call_args.args
+        self.assertEqual((entity, end - start), ('sensor.valve', timedelta(days=7)))
+        self.assertNotIn('sensor.', json.dumps(answer))
+
     async def test_missing_statistics_or_recorder_name_the_option_not_the_entity(self):
         rows = self.statistics(datetime.now(timezone.utc))
         rows['sensor.outdoor'] = [{'start': row['start'], 'mean': None} for row in rows['sensor.outdoor']]
@@ -247,6 +260,23 @@ class HeatHistory(HomeAssistantCase):
         self.assertNotIn('sensor.', json.dumps(answer) + ''.join(logs.output))
         self.assertNotIn('21.0', ''.join(logs.output))
 
+    async def test_minutes_of_hot_water_charging_are_sent_without_zone_power(self):
+        now = self.NOW
+        self.app.config.options.update(heat_dhw_entity='sensor.valve', heat_dhw_state='warmwasser')
+        start = now - timedelta(hours=24)
+
+        def valve(state, minutes):
+            at = start + timedelta(minutes=minutes)
+            return State('sensor.valve', state, {}, last_changed=at, last_updated=at)
+        states = {**self.states(now), 'sensor.valve': [valve('Heizen', 0), valve('warmwasser', 10), valve('Heizen', 40)]}
+        answer, history = await self.send(states)
+        self.assertTrue(answer['success'], answer)
+        power = list(self.backend.measurements[HEAT_POWER_KEY].values())
+        self.assertEqual((power.count(0.0), power.count(850.0)), (30, 150))
+        self.assertIn('sensor.valve', {call.args[3] for call in history.call_args_list})
+        # The room temperature is unaffected by hot water charging.
+        self.assertNotIn(0.0, self.backend.measurements[ROOM_KEY].values())
+
     async def test_missing_history_keys_or_sensors_name_the_cause(self):
         now = self.NOW
         states = self.states(now)
@@ -291,3 +321,17 @@ def test_recorder_slots_carry_the_metered_heat_and_need_no_meter_statistics():
         ('2026-12-09T11:55+00:00', 20.6, None, None, -900.0)]
     del rows['sensor.heat_meter']
     assert slots(rows, entities, start, end)[0] == ('2026-12-09T11:50+00:00', 20.5, 3.0, 800.0, None)
+
+
+def test_recorder_slots_count_only_the_power_and_heat_outside_hot_water_charging():
+    end = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
+    start = end - timedelta(minutes=10)
+    at = [start.timestamp() + k * 300 for k in range(2)]
+    rows = {'sensor.room': [{'start': at[0], 'mean': 20.5}, {'start': at[1], 'mean': 20.6}],
+            'sensor.outdoor': [{'start': at[0], 'mean': 3.0}, {'start': at[1], 'mean': 3.0}],
+            'sensor.heat_pump_power': [{'start': at[0], 'mean': 800.0}, {'start': at[1], 'mean': 2400.0}],
+            'sensor.heat_meter': [{'start': at[0], 'mean': 3200.0}, {'start': at[1], 'mean': 7000.0}]}
+    entities = {**dict(zip(('room', 'outdoor', 'power'), ENTITIES.values())), 'thermal': 'sensor.heat_meter'}
+    assert slots(rows, entities, start, end, {int(at[0]): 0.25, int(at[1]): 1.0}) == [
+        ('2026-12-09T11:50+00:00', 20.5, 3.0, 600.0, 2400.0),
+        ('2026-12-09T11:55+00:00', 20.6, 3.0, 0.0, 0.0)]

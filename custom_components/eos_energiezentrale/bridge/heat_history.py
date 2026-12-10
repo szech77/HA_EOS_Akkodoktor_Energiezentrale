@@ -17,6 +17,7 @@ from homeassistant.const import UnitOfPower, UnitOfTemperature
 from homeassistant.helpers.recorder import get_instance
 
 from ..energy.eos.heat_history import HOURS
+from ..energy.heating.dhw import dhw_fractions, dhw_value
 from ..energy.eos.measurements import HEAT_THERMAL_LIMITS
 from ..energy.sdk.failures import BackendError
 from ..energy.sdk.states import reading
@@ -35,18 +36,22 @@ def missing(*fields):
     raise BackendError('Heat pump history unavailable', reason='heat_history_missing', fields=fields)
 
 
-def slots(rows, entities, start, end):
+def slots(rows, entities, start, end, charging=None):
     """Aligned slots ``(start ISO, room, outdoor, power[, heat])``; None where a mean is missing.
 
-    The heat column is there when a heat meter is configured, even without statistics."""
+    The heat column is there when a heat meter is configured, even without statistics.
+    ``charging`` maps a slot start to its share of hot water charging; power and heat count
+    only for the rest, since that heat did not reach the zone."""
     series = {}
+    charging = charging or {}
     for name, entity in entities.items():
         low, high = LIMITS[name]
         values = {}
         for row in rows.get(entity) or ():
             at, mean = row.get('start'), row.get('mean')
             if type(at) in (int, float) and type(mean) in (int, float) and isfinite(mean) and low <= mean <= high:
-                values[int(at)] = float(mean)
+                share = 1.0 - charging.get(int(at), 0.0) if name in ('power', 'thermal') else 1.0
+                values[int(at)] = float(mean) * share
         if not values and name in REQUIRED:
             missing(OPTIONS[name])
         series[name] = values
@@ -78,7 +83,18 @@ async def five_minute_slots(hass, options, now):
     rows = await recorder.async_add_executor_job(
         statistics_during_period, hass, start, end, set(entities.values()), '5minute',
         {'power': UnitOfPower.WATT, 'temperature': UnitOfTemperature.CELSIUS}, {'mean'})
-    return slots(rows, entities, start, end)
+    charging = None
+    if options.get('heat_dhw_entity'):
+        found = await recorder.async_add_executor_job(dhw_changes, hass, options, start, end)
+        charging = dhw_fractions(found, start.timestamp(), end.timestamp(), STEP_SECONDS)
+    return slots(rows, entities, start, end, charging)
+
+
+def dhw_changes(hass, options, start, end):
+    """``[(timestamp, True/False/None)]`` of the hot water entity; runs in the recorder executor."""
+    entity, active = options['heat_dhw_entity'], options.get('heat_dhw_state', 'on')
+    states = state_changes_during_period(hass, start, end, entity, include_start_time_state=True).get(entity, [])
+    return [(state.last_updated.timestamp(), dhw_value(state.state, active)) for state in states]
 
 
 KINDS = {'room': 'temperature', 'outdoor': 'temperature', 'power': 'power', 'thermal': 'power'}
@@ -110,10 +126,14 @@ async def recorded_changes(hass, options, now):
     start = now - timedelta(hours=HOURS)
 
     def read():
-        return {name: state_changes_during_period(hass, start, now, entity, include_start_time_state=True).get(entity, [])
-                for name, entity in entities.items()}
-    found = changes(await recorder.async_add_executor_job(read), entities, now)
+        result = {name: state_changes_during_period(hass, start, now, entity, include_start_time_state=True).get(entity, [])
+                  for name, entity in entities.items()}
+        return result, dhw_changes(hass, options, start, now) if options.get('heat_dhw_entity') else None
+    recorded, charging = await recorder.async_add_executor_job(read)
+    found = changes(recorded, entities, now)
     for name in ('room', 'outdoor'):
         if not any(value is not None for _, value in found[name]):
             missing(OPTIONS[name])
+    if charging is not None:
+        found['dhw'] = charging
     return found, start
