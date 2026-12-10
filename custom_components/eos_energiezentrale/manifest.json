@@ -1,14 +1,14 @@
 {
   "domain": "eos_energiezentrale",
   "name": "EOS Energiezentrale",
+  "after_dependencies": [
+    "recorder"
+  ],
   "categories": [
     "energy"
   ],
   "codeowners": [
     "@szech77"
-  ],
-  "after_dependencies": [
-    "recorder"
   ],
   "config_flow": true,
   "dependencies": [
