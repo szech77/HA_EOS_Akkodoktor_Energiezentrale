@@ -20,8 +20,44 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
-- EOS-Berechnung: Die fünfminütige Ausblendung vorübergehender EOS-Warnungen nach dem Start einer Berechnung (u. a. `eos_cached`, `battery_limits`) endete, sobald ein ausgelastetes EOS die Statusabfrage nicht mehr beantwortete. Sie gilt jetzt ab dem gemeldeten Start auch dann bis zu ihrem Ende; sie wird dadurch weder verlängert noch ohne gemeldete Berechnung geöffnet. Siehe `README.md`.
 - EOS-Assistent: Lehnte EOS die Einstellungen beim Übernehmen mit HTTP 422 ab, zeigte der Assistent nur „Die EOS-Anfrage konnte nicht abgeschlossen werden“, und das Log enthielt keinen Grund. Jetzt meldet er, dass EOS die Einstellungen abgelehnt und nichts geändert hat; der Hinweis im Home-Assistant-Log nennt die betroffenen Einstellungspfade und Fehlerarten ohne Werte.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.5 - 2026-12-10
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
+- Abhängigkeit `@types/node` von 26.6.9 auf 26.6.11 aktualisiert (`frontend/package.json`); automatisch erfasst.
+- Abhängigkeit `vitest` von 5.1.1 auf 5.1.2 aktualisiert (`frontend/package.json`); automatisch erfasst.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.4 - 2026-12-10
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
+- EOS-Berechnung: Die fünfminütige Ausblendung vorübergehender EOS-Warnungen nach dem Start einer Berechnung (u. a. `eos_cached`, `battery_limits`) endete, sobald ein ausgelastetes EOS die Statusabfrage nicht mehr beantwortete. Sie gilt jetzt ab dem gemeldeten Start auch dann bis zu ihrem Ende; sie wird dadurch weder verlängert noch ohne gemeldete Berechnung geöffnet. Siehe `README.md`.
 
 ### Breaking Changes
 
