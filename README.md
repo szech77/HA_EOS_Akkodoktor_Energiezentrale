@@ -1346,7 +1346,9 @@ abrufbar, zeigt das Panel **Warte auf aktuellen EOS-Plan**. Beide Zustände erha
 ein begrenztes Fenster von fünf Minuten ohne temporäre Plan-/Prognosewarnungen
 oder transportbedingte EOS-Synchronisationswarnungen. Wiederholte Statusabrufe
 verlängern das Fenster nicht. Ein veralteter oder fehlgeschlagener Health-Abruf
-kann Fehler nicht unterdrücken. Gerätestörungen und Konfigurationsfehler bleiben
+kann kein Fenster öffnen oder verlängern. Beantwortet EOS die Abfrage während einer
+bereits gemeldeten Berechnung nicht, weil es ausgelastet ist, bleibt das Fenster ab
+dem gemeldeten Start bis zu seinem Ende bestehen. Gerätestörungen und Konfigurationsfehler bleiben
 sichtbar; die Gültigkeit vorhandener Steuerpläne wird nicht verlängert.
 Zustandswechsel werden im Integrationslog auf INFO-Ebene protokolliert.
 Nutzt die Regelung dabei den letzten gültigen Plan, bleibt das Statusband bei **Steuerung aktiv**; der Hinweis auf den Ersatzplan steht nur als Information im Text.

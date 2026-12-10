@@ -164,10 +164,10 @@ class EOS:
             return curves, "inverter_profile_invalid"
         return curves, None
 
-    def measurement_keys(self):
+    def measurement_keys(self, timeout=None):
         """Keys the EOS measurement store accepts; None for an EOS without measurement API."""
         try:
-            keys = request(self.url + '/v1/measurement/keys')
+            keys = request(self.url + '/v1/measurement/keys', timeout=timeout)
         except HTTPError as error:
             if error.code == 404:
                 return None
@@ -176,12 +176,12 @@ class EOS:
             raise ValueError('Invalid EOS measurement keys')
         return frozenset(keys)
 
-    def put_measurement(self, key, value, when):
+    def put_measurement(self, key, value, when, timeout=None):
         """Store one measured value at its time (EOS: PUT /v1/measurement/value)."""
         if not isinstance(key, str) or number(value) is None or when.utcoffset() is None:
             raise ValueError('Invalid EOS measurement')
         query = urlencode({'datetime': when.isoformat(), 'key': key, 'value': repr(float(value))})
-        request(self.url + '/v1/measurement/value?' + query, method='PUT')
+        request(self.url + '/v1/measurement/value?' + query, method='PUT', timeout=timeout)
 
     def set_battery_limits(self, resource, minimum, maximum, capacity_wh=None, charge_w=None, discharge_w=None):
         if (type(minimum) is not int or type(maximum) is not int

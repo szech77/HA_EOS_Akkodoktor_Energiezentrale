@@ -99,7 +99,9 @@ Hinweis und Warnung im Log, wenn sie zwei Minuten anhalten. Das betrifft
 `system/eos`, `system/eos_price`, `system/eos_measurements`, `system/thermal`, `system/goal`,
 `system/battery_limits`, `system/vehicle_limits` sowie `accounting/eos_error` und
 `accounting/pv_error`. So erzeugt ein EOS, das während der Optimierung kurz nicht
-antwortet, keine Meldungsflut. Die Regelung sieht den Fehler sofort; er wird nur
+antwortet, keine Meldungsflut. In den ersten fünf Minuten nach einem gemeldeten
+Berechnungsstart bleiben solche Fehler auch dann ausgeblendet, wenn EOS die
+Statusabfrage währenddessen nicht mehr beantwortet. Die Regelung sieht den Fehler sofort; er wird nur
 für Anzeige und Log zurückgehalten. Jeder fehlgeschlagene Abruf steht weiterhin
 als DEBUG-Eintrag `Backend request failed` im Log. Andere Fehler, etwa HTTP 404
 oder ungültige Antworten, erscheinen sofort. Ein angezeigter Hinweis bleibt bis zur
@@ -123,7 +125,12 @@ Meldungen erzeugen die HA-Problemanzeige und Einträge unter
 
 Die Übertragung der Messwerte an EOS (Ladestand und Leistung von Speicher und
 Fahrzeugen, mit Raum- und Außentemperatur auch die Werte der Wärmepumpe) meldet Fehler als Warnung `eos_measurements` und wiederholt sie nach
-einer Minute. Bietet EOS keine Mess-API, steht einmalig
+einer Minute. Rechnet EOS gerade, gilt eine Zeitüberschreitung nicht als Fehler: Die
+Energiezentrale wartet dann höchstens 5 Sekunden auf die Antwort, versucht es während
+der Berechnung nicht erneut und sendet die Werte, sobald EOS fertig ist (DEBUG
+`EOS measurements postponed while EOS calculates`). Als laufend gilt die zuletzt
+gemeldete Berechnung auch dann, wenn EOS die Statusabfrage währenddessen nicht
+beantwortet, höchstens aber 15 Minuten. Bietet EOS keine Mess-API, steht einmalig
 `eos_measurements_unsupported` im Log (INFO); fehlen Schlüssel in EOS, nennt
 `eos_measurement_keys_missing` einmalig die betroffenen Schlüssel. Die Diagnosedatei
 enthält unter `eos_measurements`, ob die API unterstützt wird, welche Schlüssel
@@ -411,12 +418,20 @@ Short EOS communication failures (timeout, refused or dropped connection, HTTP
 last two minutes. This covers `system/eos`, `system/eos_price`,
 `system/eos_measurements`, `system/thermal`, `system/goal`, `system/battery_limits`,
 `system/vehicle_limits`, `accounting/eos_error` and `accounting/pv_error`, so an EOS
-that briefly stops answering while it optimizes does not flood the notices.
+that briefly stops answering while it optimizes does not flood the notices. During
+the first five minutes after a reported calculation start, transient EOS failures
+stay hidden even if EOS no longer answers the health check meanwhile.
 Control sees the failure at once; only display and log wait. Every failed request
 is still logged at DEBUG as `Backend request failed`. Other failures, such as HTTP
 404 or an invalid response, are shown at once, and a shown notice stays until it is
 resolved. The EOS response timeout is configurable as `eos_timeout_s` (default
 10 seconds); InfluxDB and the Fronius Solar API keep 5 seconds.
+
+Sending measurements to EOS while EOS calculates waits at most 5 seconds for an
+answer. A timeout then is no failure: the values are not retried during the run and
+are sent as soon as it ends (DEBUG `EOS measurements postponed while EOS calculates`).
+The last reported run counts as ongoing even if EOS does not answer the health check
+meanwhile, for at most 15 minutes.
 
 A device that cannot be reached during control (timeout, refused or dropped
 connection, or Modbus gateway exception 10/11) raises the warning `control_resume` instead of `runtime`: control is
@@ -512,7 +527,8 @@ poll: vehicle state (`car`), force state (`frc`), permission (`alw`), reason
 `go-e charger status`; the latest state is in the diagnostics under
 `wallbox_status`. Power, current, card numbers and addresses are not logged.
 With `simulate_unplugging` enabled, each restart of a released vehicle that takes no
-power for 60 seconds (at most two per vehicle session) is logged at INFO as
+power for 60 seconds (at most two until the vehicle is unplugged or charges with
+power for 60 seconds; a brief "charging" report after a restart does not count) is logged at INFO as
 `go-e simulated unplugging` with attempt number and vehicle state, including whether
 the charger setting `sua` was switched on for it.
 

@@ -700,8 +700,10 @@ schaltet es die go-e-Einstellung „Ausstecken immer simulieren“ (`sua`) ein, 
 noch aus ist, und startet den Ladevorgang mit bestätigter Pause und Freigabe neu
 (`frc=1`, `frc=2`). Dabei simuliert der go-e das Aus- und Einstecken. Die Einstellung
 bleibt danach eingeschaltet. Je Fahrzeugsitzung erfolgen höchstens zwei Versuche,
-jeweils nach einer weiteren Minute ohne Leistung; erst wenn der go-e wieder Laden,
-ein abgestecktes oder ein anderes Fahrzeug meldet, beginnt die Zählung neu. Wie bei
+jeweils nach einer weiteren Minute ohne Leistung. Die Zählung beginnt erst neu, wenn
+das Fahrzeug abgesteckt wird oder mindestens 60 Sekunden lang mit mehr als 30 W lädt.
+Meldet der go-e nach einem Neustart nur kurz „lädt“ und danach wieder „fertig“, zählt
+das nicht als neuer Ladevorgang. Wie bei
 evcc hängen manche Fahrzeuge nach einer Phasenumschaltung; nach einer bestätigten
 Umschaltung ist deshalb ein weiterer Versuch möglich. Ein fehlgeschlagener Versuch
 endet wie jede fehlgeschlagene Vorgabe mit einem bestätigten Pauseversuch. Jeder

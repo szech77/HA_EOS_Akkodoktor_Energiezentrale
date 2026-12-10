@@ -35,7 +35,7 @@ from ..sdk.failures import BackendError, DeviceReadError, brief_device_failure, 
 from ..sdk.issues import DEVICE_READ_GRACE_S, TransientGrace, failure_details
 from .pv_support import PVSupport
 from ..vehicles.projection import RANGE_MIN_SOC, RangeFactors, car_range_view, projected_vehicle_soc
-from ..eos.status import EOSRunStatus
+from ..eos.status import RUN_GRACE_S, EOSRunStatus
 from ..eos.prices import EOSPrices
 from ..measurements.pv_availability import PVAvailability
 from ..sdk.power_supply import checked_supply, configured_supply, requires_pause, supply_view
@@ -785,7 +785,8 @@ class Controller:
             # Only a recorded exception of this error counts; a reason set without one is shown.
             if details.get('exception') == errors[area] and not self.eos_grace.visible(area, details, now):
                 errors.pop(area)
-        if self.eos_run_state(now)['grace']:
+        # A busy EOS may not even answer its health check; its last reported run still counts.
+        if self.eos_run_state(now)['grace'] or self.eos_run.busy(now, RUN_GRACE_S):
             for area in ('eos', 'forecast'):
                 errors.pop(area, None)
             for area in ('goal', 'battery_limits', 'vehicle_limits'):
@@ -1154,12 +1155,16 @@ class Controller:
         return samples
 
     def sync_eos_measurements(self, now, clock, battery, box):
-        """EOS plans from the measured SoC; without it EOS assumes 0 %. Failures are a notice only."""
+        """EOS plans from the measured SoC; without it EOS assumes 0 %. Failures are a notice only.
+
+        A timeout while EOS calculates is no failure: the values follow when the run ends.
+        """
         eos = self.config.eos
         if not callable(getattr(eos, 'put_measurement', None)):
             return
         try:
-            done = self.eos_measurements.sync(eos, self.eos_measurement_samples(battery, box), now, clock)
+            done = self.eos_measurements.sync(eos, self.eos_measurement_samples(battery, box), now, clock,
+                                              calculating=self.eos_run.busy(now, EOS_RUN_HOLD_S))
         except Exception as error:
             self.record_failure('eos_measurements', error)
         else:
