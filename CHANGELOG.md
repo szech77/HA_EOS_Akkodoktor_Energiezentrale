@@ -1,9 +1,25 @@
 # Changelog
 
-Die CI erzeugt Version und Releasedatum. Neue Einträge stehen unter New Version;
-die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Release-Tag.
+## 1.0.5 - 2026-12-10
 
-## New Version
+### Features
+
+- Keine.
+
+### Bugfixes
+
+- Abhängigkeit `@types/node` von 26.6.9 auf 26.6.11 aktualisiert (`frontend/package.json`); automatisch erfasst.
+- Abhängigkeit `vitest` von 5.1.1 auf 5.1.2 aktualisiert (`frontend/package.json`); automatisch erfasst.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.4 - 2026-12-10
 
 ### Features
 
