@@ -248,3 +248,25 @@ def test_the_module_defaults_match_the_integration_defaults():
     from custom_components.eos_energiezentrale.energy.heating.sg_ready import DEFAULTS
     assert {key: INTEGRATION[key] for key in DEFAULTS} == DEFAULTS
     assert set(GROUPS['sg_ready']) == set(DEFAULTS)
+
+
+def test_input_rows_show_each_configured_input_with_the_value_control_uses():
+    from custom_components.eos_energiezentrale.energy.heating.sg_ready import input_rows
+    stamp = lambda hours: (NOW - timedelta(hours=hours)).isoformat()
+    options = {'heat_dhw_entity': 'sensor.valve', 'heat_dhw_state': 'warmwasser',
+               'sg_block_request_entity': 'input_boolean.stove', 'sg_dhw_temperature_entity': 'sensor.dhw'}
+    states = {'sensor.valve': {'state': 'warmwasser', 'last_reported': stamp(1)},
+              'input_boolean.stove': {'state': 'off', 'last_updated': stamp(30)},
+              'sensor.dhw': {'state': '48.04', 'attributes': {'unit_of_measurement': '°C'}, 'last_reported': stamp(0)}}
+    rows = {row['key']: row for row in input_rows(states, options, NOW)}
+    assert (rows['heat_dhw']['state'], rows['heat_dhw']['available']) == (True, True)
+    # A helper switch reports on change only; its state counts however old it is.
+    assert (rows['sg_block_request']['state'], rows['sg_block_request']['available']) == (False, True)
+    assert (rows['sg_dhw_temperature']['value'], rows['sg_dhw_temperature']['unit']) == (48.0, '°C')
+    assert 'warmwasser' not in str(rows)  # only the meaning, never the raw state text
+    stale = {**states, 'sensor.valve': {'state': 'warmwasser', 'last_reported': stamp(4)},
+             'input_boolean.stove': {'state': 'unavailable'},
+             'sensor.dhw': {'state': '48', 'attributes': {'unit_of_measurement': 'bar'}, 'last_reported': stamp(0)}}
+    rows = {row['key']: row['reason'] for row in input_rows(stale, options, NOW)}
+    assert rows == {'heat_dhw': 'stale', 'sg_block_request': 'state_unavailable', 'sg_dhw_temperature': 'unit_invalid'}
+    assert input_rows(states, {}, NOW) == []

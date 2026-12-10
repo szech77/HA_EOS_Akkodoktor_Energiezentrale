@@ -397,6 +397,10 @@ Anhebung). Die Zuordnung der Zustände vor der Inbetriebnahme am Gerät unter
 Warmwassertemperatur liefert wolflink als `sensor.warmwassertemperatur`.
 
 Die Empfehlung beginnt nach jedem Neustart der Integration ohne Sperrhistorie.
+Unter **Einstellungen → Diagnose · Messquellen** zeigt der Abschnitt
+**Wärmepumpe** die Eingänge (Warmwasserladung, Sperranforderung,
+Warmwassertemperatur) mit Alter und Status sowie die Empfehlung mit der jetzt
+geplanten und der mittleren geplanten Wärme, an der sie sich ausrichtet.
 
 ## Smartphone-Standort
 

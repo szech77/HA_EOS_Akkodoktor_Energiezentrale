@@ -991,6 +991,13 @@ Darunter stehen die abgeleiteten Werte, gemessener und berechneter
 Hausverbrauch sowie die gerade geschätzten Werte mit Grund (siehe
 [Hausverbrauch aus der Energiebilanz](#hausverbrauch-aus-der-energiebilanz)).
 
+Ist eine Warmwasserladung, eine externe Sperranforderung oder eine
+Warmwassertemperatur konfiguriert oder die SG-Ready-Empfehlung eingeschaltet,
+folgt der Abschnitt **Wärmepumpe**: diese Eingänge mit Quelle, Wert, Alter und
+Status (Zustandsentitäten nur als ja/nein, nicht mit ihrem Rohzustand) sowie die
+Empfehlung mit Grund, Beginn, jetzt geplanter und mittlerer geplanter Wärme. Der
+Text-Export enthält denselben Abschnitt.
+
 ### Hausverbrauch aus der Energiebilanz
 
 Der Gesamtverbrauch folgt aus den Quellen: **PV + Netz (Bezug positiv,

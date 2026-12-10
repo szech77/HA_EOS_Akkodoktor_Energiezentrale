@@ -53,3 +53,10 @@ def test_the_stove_request_is_recommended_as_block_without_switching(control):
     control.stove = 'off'
     # Without an EOS heat plan the heat pump runs normally.
     assert tick(control, 1)['sg_ready']['reason'] == 'no_plan'
+
+
+def test_the_configured_inputs_reach_the_diagnostics_even_when_switched_off(control):
+    control.stove = 'on'
+    rows = {row['key']: row for row in tick(control)['heat_inputs']}
+    assert set(rows) == {'sg_block_request', 'sg_dhw_temperature'}
+    assert rows['sg_block_request']['state'] is True and rows['sg_dhw_temperature']['value'] == 50

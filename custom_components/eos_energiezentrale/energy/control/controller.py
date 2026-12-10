@@ -24,7 +24,7 @@ from .plugin_registry import describe
 from .alignment import ChargeTransitionDisplay, report_times
 from ..sdk.measurements import CAR_SOC_MAX_AGE_S, TEMPERATURE_MAX_AGE_S
 from ..heating.dhw import dhw_active
-from ..heating.sg_ready import Inputs as SgReadyInputs, SgReady, block_request
+from ..heating.sg_ready import Inputs as SgReadyInputs, SgReady, block_request, input_rows as heat_input_rows
 from ..measurements.sources import resolve_sources
 from ..vehicles.limits import (
     charging_profile, fixed_phases, optional_charger, reported_box, vehicle_box, vehicle_phases,
@@ -156,6 +156,7 @@ class Controller:
         # Shadow recommendation only: no SG-Ready contact is switched.
         self.sg_ready = SgReady()
         self.sg_view = None
+        self.heat_inputs = []
         self.forecast_failure_since = None
         self.forecast_failure = None
         self.errors = {}
@@ -1401,6 +1402,7 @@ class Controller:
             outdoor_c=live['outdoor_temperature'],
             dhw_c=reading(states, dhw_entity, now, 'temperature', TEMPERATURE_MAX_AGE_S) if dhw_entity else None,
             request=block_request(states, opts)))
+        self.heat_inputs = heat_input_rows(states, opts, now)
         car_enabled = opts.get("wallbox_type") != "none"
         heat_enabled = bool(opts.get("heat_entity"))
         apply_balance(live, self.consumption.update(live, now, car_enabled=car_enabled, heat_enabled=heat_enabled,
@@ -1943,6 +1945,7 @@ class Controller:
                     "vehicle_plan_hold": self.plan_hold_since is not None,
                     "power_reference":power_references(opts,self.live,getattr(self.config.wallbox,"features",None)),
                     "sg_ready": dict(self.sg_view) if self.sg_view else None,
+                    "heat_inputs": deepcopy(self.heat_inputs),
                     "heat_load_configured":bool(opts.get("heat_load_entity")),"live": dict(self.live), "display": dict(self.display), "flow_display": dict(self.flow_display), "settings": dict(self.config.daily),
                     "battery_limits": {
                         "managed": self.battery_sync_managed(),

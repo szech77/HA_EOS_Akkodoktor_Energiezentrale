@@ -109,6 +109,30 @@ function save() {
             </div>
           </template>
         </template>
+        <template v-if="model.heatPump">
+          <h3>{{ t('diagnostics.heat_pump') }}</h3>
+          <div v-if="model.heatPump.inputs.length" class="diagnostics-scroll">
+            <table class="diagnostics">
+              <thead>
+                <tr>
+                  <th>{{ t('diagnostics.measurement') }}</th><th>{{ t('diagnostics.source') }}</th><th class="num">{{ t('diagnostics.value') }}</th>
+                  <th class="num">{{ t('diagnostics.age') }}</th><th>{{ t('diagnostics.status') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(row, index) in model.heatPump.inputs" :key="index" :class="{ warn: row.warn }">
+                  <td>{{ row.measurement }}</td><td>{{ row.kind }}<code>{{ row.source }}</code></td>
+                  <td class="num">{{ row.value }}</td><td class="num">{{ row.age }}</td><td>{{ row.status }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="model.heatPump.sgReady.length" class="diagnostics-scroll">
+            <table class="diagnostics">
+              <tbody><tr v-for="(row, index) in model.heatPump.sgReady" :key="index"><td>{{ row.label }}</td><td class="num">{{ row.value }}</td></tr></tbody>
+            </table>
+          </div>
+        </template>
         <template v-if="model.vehicles.length">
           <h3>{{ t('diagnostics.vehicles') }}</h3>
           <div class="diagnostics-scroll">

@@ -30,7 +30,8 @@ from datetime import datetime, timedelta
 import logging
 from math import isfinite
 
-from ..sdk.states import ENTITY
+from ..sdk.measurements import TEMPERATURE_MAX_AGE_S
+from ..sdk.states import ENTITY, reading
 from ..sdk.values import instant, number
 from .dhw import dhw_value
 
@@ -88,6 +89,43 @@ def block_request(states, options):
     if not entity:
         return None
     return dhw_value(states.get(entity, {}).get('state'), option(options, 'sg_block_request_state'))
+
+
+def input_rows(states, options, now):
+    """Configured heat pump inputs for the source diagnostics, with the value control uses.
+
+    State entities show only their meaning (True/False), never their raw state text. The reason
+    names why a value is not used, like the measurement sources.
+    """
+    from .dhw import DHW_MAX_AGE_S, dhw_active
+    rows = []
+    for key, entity, max_age in (('heat_dhw', options.get('heat_dhw_entity') or '', DHW_MAX_AGE_S),
+                                 ('sg_block_request', option(options, 'sg_block_request_entity'), None),
+                                 ('sg_dhw_temperature', option(options, 'sg_dhw_temperature_entity'), TEMPERATURE_MAX_AGE_S)):
+        if not entity:
+            continue
+        row = states.get(entity, {})
+        sample = row.get('last_reported') or row.get('last_updated')
+        stamp = instant(sample)
+        age = (now - stamp).total_seconds() if stamp is not None else None
+        if key == 'sg_dhw_temperature':
+            value, state = reading(states, entity, now, 'temperature', max_age), None
+            known = number(row.get('state')) is not None
+        else:
+            value = None
+            state = (dhw_active(states, options, now) if key == 'heat_dhw'
+                     else block_request(states, options))
+            known = dhw_value(row.get('state'), 'on') is not None
+        available = value is not None or state is not None
+        reason = (None if available else 'state_unavailable' if not known
+                  else 'sample_missing' if age is None and max_age is not None
+                  else 'future_sample' if age is not None and age < 0
+                  else 'stale' if max_age is not None and age >= max_age else 'unit_invalid')
+        rows.append({'key': key, 'source': entity, 'source_type': 'sensor', 'value': None if value is None else round(value, 1),
+                     'state': state, 'unit': '°C' if key == 'sg_dhw_temperature' else '',
+                     'available': available, 'reason': reason, 'sample': sample if isinstance(sample, str) else None,
+                     'max_age_s': max_age})
+    return rows
 
 
 def plan_heat(rows, now):

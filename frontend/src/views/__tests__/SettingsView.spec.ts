@@ -441,6 +441,28 @@ describe('source diagnostics', () => {
     expect(rows()).toContainEqual(['Wärmepumpenleistung', 'Messwert kurz nicht verfügbar, letzter Wert gehalten'])
   })
 
+  it('list the heat pump inputs and the SG-Ready recommendation, also in the text report', async () => {
+    let copied = ''
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { copied = value } } })
+    const heat = { ...data, heat_inputs: [
+      { key: 'heat_dhw', source: 'sensor.valve', source_type: 'sensor', value: null, state: true, unit: '', available: true, reason: null, sample: iso, max_age_s: 10800 },
+      { key: 'sg_block_request', source: 'input_boolean.stove', source_type: 'sensor', value: null, state: false, unit: '', available: true, reason: null, sample: iso, max_age_s: null },
+      { key: 'sg_dhw_temperature', source: 'sensor.dhw', source_type: 'sensor', value: null, state: null, unit: '°C', available: false, reason: 'stale',
+        sample: new Date(now - 4 * 3_600_000).toISOString(), max_age_s: 10800 }],
+    sg_ready: { mode: 'shadow', state: 2, reason: 'dhw_unknown', held: false, since: iso, planned_w: 0, baseline_w: 1980 } }
+    const { click } = open({ source_diagnostics: backend('sourceDiagnostics', heat, { now }) })
+    await flush()
+    expect([...root.querySelectorAll('#source-diagnostics h3')].map(item => item.textContent)).toContain('Wärmepumpe')
+    expect(rows()).toContainEqual(['Warmwasserladung', 'Sensor: sensor.valve', 'ja', '0 s', 'OK'])
+    expect(rows()).toContainEqual(['Externe Sperranforderung', 'Sensor: input_boolean.stove', 'nein', '0 s', 'OK'])
+    expect(rows()).toContainEqual(['Warmwassertemperatur', 'Sensor: sensor.dhw', '—', '14.400 s', 'veraltet (max. 10800 s)'])
+    expect(rows()).toContainEqual(['SG-Ready-Empfehlung (Schatten)', '2 · Normal · Warmwassertemperatur unbekannt'])
+    expect(rows()).toContainEqual(['Mittlere geplante Wärme, nächste 24 h', '1.980 W'])
+    await click('#diagnostics-copy')
+    expect(copied).toMatch(/\nWärmepumpe\nWarmwasserladung +Sensor: sensor\.valve +ja +0 s +OK\n/)
+    expect(copied).toMatch(/SG-Ready-Empfehlung \(Schatten\) +2 · Normal · Warmwassertemperatur unbekannt/)
+  })
+
   it('say when there are no diagnostics yet', async () => {
     const { text, messages } = open()
     await flush()

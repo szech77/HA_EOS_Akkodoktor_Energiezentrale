@@ -84,6 +84,17 @@ def _devices(data):
     return result
 
 
+def _heat_pump(data, now):
+    """Heat pump inputs (hot water, block request, hot water temperature) and the SG-Ready view."""
+    inputs = [{key: row.get(key) for key in ('key', 'source', 'source_type', 'value', 'state', 'unit', 'available', 'reason', 'max_age_s')}
+              | {'age_s': _age(row.get('sample'), now) if row.get('sample') else None}
+              for row in data.get('heat_inputs') or () if isinstance(row, dict)]
+    view = data.get('sg_ready') if isinstance(data.get('sg_ready'), dict) else None
+    sg_ready = ({key: view.get(key) for key in ('state', 'reason', 'held', 'since', 'planned_w', 'baseline_w')}
+                if view else None)
+    return {'inputs': inputs, 'sg_ready': sg_ready} if inputs or sg_ready else None
+
+
 def source_diagnostics(data, now):
     live = data.get('live') or {}
     balance = live.get('balance') if isinstance(live.get('balance'), dict) else {}
@@ -108,4 +119,4 @@ def source_diagnostics(data, now):
             'balance': check, 'complete': balance.get('complete', check is not None),
             'estimates': [{'key': key, 'reason': estimates[key]} for key in sorted(estimates)],
             'deviation_since': balance.get('deviation_since'),
-            'devices': _devices(data), 'vehicles': _vehicles(data)}
+            'devices': _devices(data), 'vehicles': _vehicles(data), 'heat_pump': _heat_pump(data, now)}

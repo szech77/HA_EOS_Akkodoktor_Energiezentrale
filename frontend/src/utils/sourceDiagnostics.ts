@@ -17,6 +17,11 @@ export interface DiagnosticSource {
   readonly max_age_s?: number | null
 }
 
+/** A heat pump input: a temperature (value) or the meaning of a state entity (state). */
+export interface HeatPumpInput extends DiagnosticSource {
+  readonly state?: boolean | null
+}
+
 export interface DiagnosticsView {
   readonly time?: string | null
   readonly sources?: readonly DiagnosticSource[]
@@ -26,6 +31,10 @@ export interface DiagnosticsView {
   readonly estimates?: readonly { readonly key: string; readonly reason: string }[]
   readonly devices?: readonly { readonly name: string; readonly plugin?: string | null; readonly available?: boolean; readonly read_error?: string | null; readonly values?: Readonly<Record<string, number | null>> }[]
   readonly vehicles?: readonly { readonly name: string; readonly connected?: boolean; readonly car?: number | null; readonly car_soc?: number | null; readonly soc_source?: string | null; readonly car_range?: number | null }[]
+  readonly heat_pump?: {
+    readonly inputs?: readonly HeatPumpInput[]
+    readonly sg_ready?: { readonly state: number; readonly reason: string; readonly held?: boolean; readonly since?: string | null; readonly planned_w?: number | null; readonly baseline_w?: number | null } | null
+  } | null
 }
 
 export interface SourceRow {
@@ -48,6 +57,8 @@ export interface DiagnosticsModel {
   readonly estimates: readonly { readonly measurement: string; readonly reason: string }[]
   readonly devices: readonly { readonly title: string; readonly status: string; readonly values: readonly { readonly measurement: string; readonly value: string }[] }[]
   readonly vehicles: readonly { readonly name: string; readonly power: string; readonly soc: string }[]
+  /** Heat pump inputs as source rows, then the SG-Ready recommendation as label/value rows. */
+  readonly heatPump: { readonly inputs: readonly SourceRow[]; readonly sgReady: readonly { readonly label: string; readonly value: string }[] } | null
 }
 
 export function createDiagnostics(host: Pick<Host, 't' | 'decimal' | 'locale'>, zone: () => string | undefined) {
@@ -66,6 +77,21 @@ export function createDiagnostics(host: Pick<Host, 't' | 'decimal' | 'locale'>, 
   const connection = (item: NonNullable<DiagnosticsView['vehicles']>[number]) => `${item.name} · ${t(item.connected === false ? 'diagnostics.disconnected' : 'diagnostics.connected')}`
   const estimate = (item: { soc_source?: string | null }) => (item.soc_source === 'estimate' ? ` (${t('source.estimate')})` : '')
   const unitOf = (key: string) => (key === 'battery_soc' ? '%' : 'W')
+  /** Value of a heat pump input: the temperature, or yes/no for a state entity. */
+  const inputValue = (row: HeatPumpInput, format: typeof number) =>
+    row.unit ? format(row.value, row.unit) : typeof row.state === 'boolean' ? t(row.state ? 'diagnostics.yes' : 'diagnostics.no') : '—'
+  /** SG-Ready recommendation rows; shared by the table and the text export. */
+  function sgReady(view: DiagnosticsView, format: typeof number): { label: string; value: string }[] {
+    const item = view.heat_pump?.sg_ready
+    if (!item) return []
+    const reason = t(`sg_ready.reason.${item.reason}`) + (item.held ? ` · ${t('sg_ready.held')}` : '')
+    return [
+      { label: t('metric.sg_ready'), value: `${t(`sg_ready.state.${item.state}`)} · ${reason}` },
+      { label: t('diagnostics.sg_since'), value: stamp(item.since, { dateStyle: 'short', timeStyle: 'short' }) },
+      { label: t('diagnostics.sg_planned'), value: format(item.planned_w, 'W') },
+      { label: t('diagnostics.sg_baseline'), value: format(item.baseline_w, 'W') },
+    ]
+  }
 
   // Derived values in display order; shared by the table and the text export.
   function derived(view: DiagnosticsView) {
@@ -87,6 +113,7 @@ export function createDiagnostics(host: Pick<Host, 't' | 'decimal' | 'locale'>, 
   function model(view: DiagnosticsView | null | undefined): DiagnosticsModel | null {
     if (!view) return null
     const { rows, state, estimates } = derived(view)
+    const heat = view.heat_pump
     return {
       time: t('diagnostics.time', { time: stamp(view.time, { timeStyle: 'medium' }) }),
       sources: (view.sources ?? []).map(row => ({
@@ -112,6 +139,13 @@ export function createDiagnostics(host: Pick<Host, 't' | 'decimal' | 'locale'>, 
         power: number(item.car, 'W'),
         soc: number(item.car_soc, '%') + estimate(item) + (isNumber(item.car_range) ? ` · ${number(item.car_range, 'km')}` : ''),
       })),
+      heatPump: heat ? {
+        inputs: (heat.inputs ?? []).map(row => ({
+          measurement: t(`measurement.${row.key}`), kind: kind(row), source: row.source ?? '—', code: Boolean(row.source),
+          value: inputValue(row, number), age: age(row), status: status(row), warn: !row.available,
+        })),
+        sgReady: sgReady(view, number),
+      } : null,
     }
   }
 
@@ -138,6 +172,14 @@ export function createDiagnostics(host: Pick<Host, 't' | 'decimal' | 'locale'>, 
     }
     if ((view.vehicles ?? []).length) {
       lines.push('', t('diagnostics.vehicles'), ...columns((view.vehicles ?? []).map(item => [plain(connection(item)), plainNumber(item.car, 'W'), plainNumber(item.car_soc, '%') + estimate(item)]), [1, 2]))
+    }
+    const heat = view.heat_pump
+    if (heat) {
+      lines.push('', t('diagnostics.heat_pump'))
+      if ((heat.inputs ?? []).length) {
+        lines.push(...columns((heat.inputs ?? []).map(row => [t(`measurement.${row.key}`), source(row), inputValue(row, plainNumber), age(row), status(row)]), [2, 3]))
+      }
+      lines.push(...columns(sgReady(view, plainNumber).map(row => [row.label, row.value]), []))
     }
     return `${lines.join('\n')}\n`
   }

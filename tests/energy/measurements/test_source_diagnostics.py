@@ -65,7 +65,7 @@ def test_derived_house_matches_the_controller_formula_and_disabled_consumers_cou
 def test_empty_snapshot_is_safe():
     assert source_diagnostics({}, NOW) == {'time': None, 'sources': [], 'derived': {'house': None, 'house_total': None,
         'house_total_measured': None, 'car': 0., 'heat': 0.}, 'balance': None, 'complete': False, 'estimates': [],
-        'deviation_since': None, 'devices': [], 'vehicles': []}
+        'deviation_since': None, 'devices': [], 'vehicles': [], 'heat_pump': None}
 
 
 def test_balance_values_and_estimates_replace_the_measured_split():
@@ -107,3 +107,20 @@ def test_vehicle_soc_row_shows_the_sensor_reading_even_when_the_shared_live_data
     data['source_configuration']['sources']['car_soc'].update(available=False, value=None)
     rows = {row['key']: row for row in source_diagnostics(data, NOW)['sources']}
     assert rows['car_soc']['value'] is None
+
+
+def test_heat_pump_inputs_and_the_sg_ready_recommendation_have_their_own_section():
+    data = {**snapshot(), 'heat_inputs': [
+        {'key': 'heat_dhw', 'source': 'sensor.valve', 'source_type': 'sensor', 'value': None, 'state': True, 'unit': '',
+         'available': True, 'reason': None, 'sample': (NOW - timedelta(minutes=2)).isoformat(), 'max_age_s': 10800},
+        {'key': 'sg_dhw_temperature', 'source': 'sensor.dhw', 'source_type': 'sensor', 'value': None, 'state': None, 'unit': '°C',
+         'available': False, 'reason': 'stale', 'sample': (NOW - timedelta(hours=4)).isoformat(), 'max_age_s': 10800}],
+        'sg_ready': {'mode': 'shadow', 'state': 2, 'reason': 'dhw_unknown', 'held': False, 'since': NOW.isoformat(),
+                     'planned_w': 0, 'baseline_w': 1980}}
+    heat = source_diagnostics(data, NOW)['heat_pump']
+    assert [(row['key'], row['state'], row['age_s'], row['reason']) for row in heat['inputs']] == [
+        ('heat_dhw', True, 120., None), ('sg_dhw_temperature', None, 14400., 'stale')]
+    assert heat['sg_ready'] == {'state': 2, 'reason': 'dhw_unknown', 'held': False, 'since': NOW.isoformat(),
+                                'planned_w': 0, 'baseline_w': 1980}
+    # Without configured inputs and with SG-Ready switched off there is no section.
+    assert source_diagnostics(snapshot(), NOW)['heat_pump'] is None
