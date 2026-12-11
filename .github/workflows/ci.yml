@@ -7,6 +7,10 @@ on:
     branches: [main]
   merge_group:
   workflow_dispatch:
+  # Daily security scan of main: new advisories of unchanged dependencies reach
+  # Code scanning without a push. Only the security job runs; nothing is published.
+  schedule:
+    - cron: "23 4 * * *"
 
 permissions:
   contents: read
@@ -51,7 +55,7 @@ jobs:
   tests:
     name: Tests Home Assistant 2026.12
     needs: reuse
-    if: ${{ !cancelled() && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -75,7 +79,7 @@ jobs:
   frontend:
     name: Panel and frontend
     needs: reuse
-    if: ${{ !cancelled() && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -180,6 +184,7 @@ jobs:
           python tools/security_sarif.py
           --bandit "$RUNNER_TEMP/bandit.json"
           --pip-audit "$RUNNER_TEMP/pip-audit.json"
+          --npm-audit "$RUNNER_TEMP/npm-audit.json"
           --trivy "$RUNNER_TEMP/trivy-secrets.json"
           --semgrep "$RUNNER_TEMP/semgrep.json"
           --output-dir .security-results
@@ -239,7 +244,9 @@ jobs:
   dependency_findings:
     name: Accept dependency findings
     needs: security
-    if: ${{ !cancelled() && needs.security.result == 'success' && needs.security.outputs.accept_dependency_findings == 'true' }}
+    if: >-
+      ${{ !cancelled() && github.event_name != 'schedule' && needs.security.result == 'success' &&
+      needs.security.outputs.accept_dependency_findings == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: dependency-findings
@@ -265,7 +272,7 @@ jobs:
   integration:
     name: Home Assistant and HACS metadata
     needs: reuse
-    if: ${{ !cancelled() && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.reuse.result != 'failure' && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -289,6 +296,7 @@ jobs:
 
   release_metadata:
     name: Release metadata
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -350,7 +358,8 @@ jobs:
   required:
     name: Required checks
     needs: [reuse, tests, frontend, security, dependency_findings, integration, release_metadata, clean_changelog]
-    if: always()
+    # The scheduled scan only refreshes Code scanning; its result is the security job's.
+    if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
