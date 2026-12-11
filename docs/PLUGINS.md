@@ -760,7 +760,7 @@ Unterstützt wird die dokumentierte Gen2-API, nicht die ältere Gen1-Anbindung.
 | Feld | Bedeutung |
 | --- | --- |
 | `url` | Lokale API-Basisadresse, z. B. `http://192.0.2.20`; optional mit Port. Keine Zugangsdaten, API-Pfade oder Query-Parameter in die URL eintragen. |
-| `phase_switching` | Standard aus. Nur aktivieren, wenn die Phasenumschaltung in der NRGkick-App eingeschaltet und am Gerät unterstützt ist. Einphasige Adapter/Netzanschlüsse deaktivieren diese Fähigkeit zur Laufzeit. |
+| `phase_switching` | Standard aus. Nur aktivieren, wenn die Phasenumschaltung in der NRGkick-App eingeschaltet und am Gerät unterstützt ist. Einphasige Adapter/Netzanschlüsse deaktivieren diese Fähigkeit zur Laufzeit. Die NRGkick meldet eine neue Phasenzahl erst einige Sekunden nach dem Befehl; der Wechsel gilt als bestätigt, sobald die pausierte, leistungslose Box die angeforderte Phasenzahl meldet, spätestens nach 45 s sonst als Fehler. Bis dahin wird kein Ladestrom freigegeben. |
 | `username` | Optionaler Benutzername der in der NRGkick-App eingerichteten Basic-Auth-Anmeldung. |
 | `password_env` | Optionaler Name einer Umgebungsvariable mit dem API-Passwort im Home-Assistant-Core-Prozess; gemeinsam mit `username` konfigurieren. |
 

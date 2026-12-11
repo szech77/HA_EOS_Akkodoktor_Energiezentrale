@@ -33,13 +33,15 @@ def plan_rows():
 
 def test_charge_plan_splits_the_forecast_into_pv_pause_grid_and_ready_with_costs():
     plan = charge_plan(data(plan_rows()), NOW, pv_price_ct=8.)
-    assert [item['kind'] for item in plan['segments']] == ['pv', 'pause', 'grid', 'ready']
-    pv, pause, grid, ready = plan['segments']
+    assert [item['kind'] for item in plan['segments']] == ['pv', 'pause', 'grid', 'grid', 'ready']
+    pv, pause, grid, tail, ready = plan['segments']
     assert pv['kwh'] == pytest.approx(3.7) and pv['phases'] == 1 and pv['cost_eur'] == pytest.approx(3.7 * .08)
     assert pv['value_ct'] == 8. and pause['kwh'] == 0 and pause['price_ct'] == pytest.approx(36)
     assert grid['start'] == (NOW + timedelta(hours=4)).isoformat() and grid['phases'] == 3
-    assert grid['kwh'] == pytest.approx(16.65) and grid['price_ct'] == pytest.approx(24)
-    assert grid['power_w'] == pytest.approx(16650 / 2.5)
+    assert grid['kwh'] == pytest.approx(14.8) and grid['price_ct'] == pytest.approx(24)
+    assert grid['power_w'] == pytest.approx(7400) and grid['end'] == tail['start']
+    # The final half hour at half the power is its own step on one phase.
+    assert (tail['power_w'], tail['phases'], tail['kwh']) == (pytest.approx(3700), 1, pytest.approx(1.85))
     assert ready['end'] == (NOW + timedelta(hours=8)).isoformat()
     assert plan['state'] == 'active' and plan['remaining_kwh'] == pytest.approx(20)
     assert plan['pv_until'] == (NOW + timedelta(hours=1)).isoformat()
@@ -94,6 +96,33 @@ def test_charge_plan_without_departure_covers_24_hours():
     plan = charge_plan(data(plan_rows(), charge_departure=None), NOW, 8.)
     assert plan['end'] == (NOW + timedelta(hours=24)).isoformat() and plan['buffer_s'] is None
     assert plan['segments'][-1]['kind'] == 'ready'
+
+
+def test_grid_charge_steps_keep_their_own_power_and_phases():
+    # Field plan: 7.6 kW (3 phases) for the rest of a slot, 15 min idle, then 1.4 kW
+    # (1 phase). It was shown as one "1-phase 2.9 kW" charge while the wallbox drew 7.2 kW.
+    quarter = .25
+    rows = [row(0, 7560, 40, grid=7560, length=.2), row(.2, 0, 43, length=quarter),
+            row(.45, 1375, 43, grid=1375, length=quarter), row(.7, 1460, 43.7, grid=1460, length=quarter),
+            row(.95, 0, 44.4, length=7)]
+    plan = charge_plan(data(rows), NOW, pv_price_ct=8.)
+    assert [item['kind'] for item in plan['segments']] == ['grid', 'pause', 'grid', 'pause']
+    first, _, second, _ = plan['segments']
+    assert (first['power_w'], first['phases']) == (pytest.approx(7560), 3)
+    # Steps within a few percent stay one segment.
+    assert (second['power_w'], second['phases']) == (pytest.approx((1375 + 1460) / 2), 1)
+    assert plan['grid_kwh'] == pytest.approx(7.56 * .2 + (1.375 + 1.46) * quarter)
+
+
+def test_a_short_pause_does_not_join_grid_charges_of_different_power():
+    rows = [row(0, 7400, 40, grid=7400), row(1, 0, 54.8, length=1 / 12),
+            row(1 + 1 / 12, 3700, 54.8, grid=3700), row(2 + 1 / 12, 0, 62.2, length=6)]
+    plan = charge_plan(data(rows), NOW, pv_price_ct=8.)
+    assert [item['kind'] for item in plan['segments']] == ['grid', 'pause', 'grid', 'pause']
+    rows[2]['car'] = rows[2]['grid'] = 7300
+    plan = charge_plan(data(rows), NOW, pv_price_ct=8.)
+    assert [item['kind'] for item in plan['segments']] == ['grid', 'pause']
+    assert plan['segments'][0]['kwh'] == pytest.approx(14.7)
 
 
 def test_short_segment_between_two_pauses_joins_them_without_losing_energy():

@@ -106,8 +106,10 @@ describe('a vehicle page', () => {
     expect(text('#car-plan h2')).toBe('EOS-Ladeplan bis 23:00')
     expect(text('#car-plan .panel-heading .tag')).toBe('Plan von 14:58')
     const segments = [...root.querySelectorAll<HTMLButtonElement>('.charge-track .mode-segment')]
-    expect(segments.map(segment => segment.style.getPropertyValue('--mode'))).toEqual(['var(--solar)', 'var(--edge)', 'var(--grid)', 'var(--car)'])
-    expect(text('#car-plan .list')).toContain('Netzladen 3-phasig mit 6,7 kW')
+    expect(segments.map(segment => segment.style.getPropertyValue('--mode'))).toEqual(['var(--solar)', 'var(--edge)', 'var(--grid)', 'var(--grid)', 'var(--car)'])
+    // Each grid charge step keeps its own power and phases instead of an average.
+    expect(text('#car-plan .list')).toContain('Netzladen 3-phasig mit 7,4 kW')
+    expect(text('#car-plan .list')).toContain('Netzladen 1-phasig mit 3,7 kW')
     const ready = [...root.querySelectorAll('#car-plan .list .row')].at(-1)
     expect(ready?.querySelector('b')?.textContent).toBe('80 % erreicht')
     expect(ready?.querySelector('small')?.textContent).toBe('1 h 30 min Puffer bis 23:00')
@@ -139,7 +141,7 @@ describe('a vehicle page', () => {
     await flush()
     expect(segments[2]?.getAttribute('aria-pressed')).toBe('true')
     expect(segments[0]?.getAttribute('aria-pressed')).toBe('false')
-    expect(text('#car-plan .mode-detail')).toMatch(/^19:00–21:30 · Netzladen · 6,7 kW 3-phasig/)
+    expect(text('#car-plan .mode-detail')).toMatch(/^19:00–21:00 · Netzladen · 7,4 kW 3-phasig/)
   })
 
   it('marks charging now as active when fast charging overrides the plan', async () => {

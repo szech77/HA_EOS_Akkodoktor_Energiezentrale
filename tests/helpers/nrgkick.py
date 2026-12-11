@@ -19,6 +19,9 @@ class API(ThreadingHTTPServer):
                                   "error_code":0,"rcd_trigger":0},"powerflow":{"total_active_power":0.}}
         self.writes, self.requests = [], []
         self.ignore = set()
+        # Settings the device takes over only later, as with a phase switch: kept in
+        # ``deferred`` until a test applies them.
+        self.delayed, self.deferred = set(), {}
         self.fail = set()
         self.authorization = None
         self.redirect = False
@@ -48,8 +51,11 @@ class Handler(BaseHTTPRequestHandler):
             if changes:
                 self.server.writes.append(changes)
                 for key,value in changes.items():
-                    if key not in self.server.ignore:
-                        self.server.control[key] = float(value) if key == "current_set" else int(value)
+                    value = float(value) if key == "current_set" else int(value)
+                    if key in self.server.delayed:
+                        self.server.deferred[key] = value
+                    elif key not in self.server.ignore:
+                        self.server.control[key] = value
             body = self.server.control
         elif target.path == "/info":
             body = self.server.info
