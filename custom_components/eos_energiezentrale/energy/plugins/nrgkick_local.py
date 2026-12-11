@@ -192,8 +192,11 @@ class NRGkickLocal(WallboxDriver):
             return False
         if (state.sample - self.zero_sample).total_seconds() < 3:
             return False
-        self._set(phase_count=phases)
+        # The NRGkick reports a new phase count only seconds after the switch. The
+        # request is sent unconfirmed; later readings must show the paused, idle box
+        # with the requested phases within 45 s (see above), or the switch fails.
         self.phase_requested = (phases, monotonic())
+        self._request("/control?" + urlencode({"phase_count": phases}))
         return False
 
     def _charge(self, amps, state):

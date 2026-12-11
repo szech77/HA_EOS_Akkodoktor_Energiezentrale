@@ -11,6 +11,44 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
+- NRGkick (lokale API): Ein Phasenwechsel wurde als Wallbox-Fehler gemeldet und pausierte die Regelung, obwohl die Box umgeschaltet hatte, weil sie die neue Phasenzahl erst einige Sekunden nach dem Befehl meldet. Der Befehl wird jetzt gesendet und über die folgenden Messungen bestätigt (pausierte, leistungslose Box mit der angeforderten Phasenzahl, höchstens 45 s); bis dahin bleibt die Box pausiert. Siehe `docs/PLUGINS.md`.
+- Ladeplan: Netzlade-Intervalle unterschiedlicher Leistung wurden zu einem Abschnitt zusammengefasst und mit gemittelter Leistung und daraus abgeleiteten Phasen angezeigt (z. B. „1-phasig mit 2,9 kW“, während die Wallbox 7,5 kW dreiphasig lud). Netzladen wird jetzt nur bei etwa gleicher Leistung zusammengefasst; jede Ladestufe zeigt ihre eigene Leistung und Phasen. Siehe `README.md`.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.5 - 2026-12-10
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
+- Abhängigkeit `@types/node` von 26.6.9 auf 26.6.11 aktualisiert (`frontend/package.json`); automatisch erfasst.
+- Abhängigkeit `vitest` von 5.1.1 auf 5.1.2 aktualisiert (`frontend/package.json`); automatisch erfasst.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.4 - 2026-12-10
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
 - EOS-Berechnung: Die fünfminütige Ausblendung vorübergehender EOS-Warnungen nach dem Start einer Berechnung (u. a. `eos_cached`, `battery_limits`) endete, sobald ein ausgelastetes EOS die Statusabfrage nicht mehr beantwortete. Sie gilt jetzt ab dem gemeldeten Start auch dann bis zu ihrem Ende; sie wird dadurch weder verlängert noch ohne gemeldete Berechnung geöffnet. Siehe `README.md`.
 
 ### Breaking Changes
