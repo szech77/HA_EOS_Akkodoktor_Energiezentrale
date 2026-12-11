@@ -140,6 +140,57 @@ def test_phase_switch_waits_for_two_new_zero_readings_after_confirmed_pause():
         assert server.writes[-2:]==[{'current_set':'6.0'},{'charge_pause':'0'}]
 
 
+def idle_for_switch(driver):
+    """Pause the box and take two zero readings, so the next call sends the switch."""
+    assert not driver.phase(1,driver.read({},NOW))
+    for seconds in (1,4):
+        assert not driver.phase(1,driver.read({},NOW+timedelta(seconds=seconds)))
+
+
+def test_a_phase_count_the_box_reports_only_later_is_confirmed_not_an_error():
+    # Field log: the NRGkick took over 3->1 and 1->3, but answered the write with
+    # the old phase count; this was reported as a wallbox error and paused control.
+    with api(phase_switching=True) as (driver,server):
+        server.control['charge_pause']=0
+        server.delayed.add('phase_count')
+        idle_for_switch(driver)
+        assert server.writes[-1]=={'phase_count':'1'} and server.control['phase_count']==3
+        assert not driver.phase(1,driver.read({},NOW+timedelta(seconds=6)))
+        with pytest.raises(NRGkickAPIError, match='pending'):
+            driver.charge(6,driver.read({},NOW+timedelta(seconds=7)))
+        server.control.update(server.deferred)
+        assert driver.phase(1,driver.read({},NOW+timedelta(seconds=8)))
+        assert server.writes.count({'phase_count':'1'})==1
+        driver.charge(6,driver.read({},NOW+timedelta(seconds=9)))
+        assert server.writes[-2:]==[{'current_set':'6.0'},{'charge_pause':'0'}]
+
+
+def test_a_phase_count_the_box_never_takes_over_fails_after_the_wait():
+    with api(phase_switching=True) as (driver,server):
+        server.ignore.add('phase_count')
+        idle_for_switch(driver)
+        with patch('custom_components.eos_energiezentrale.energy.plugins.nrgkick_local.monotonic',return_value=10**6):
+            with pytest.raises(NRGkickAPIError, match='not confirmed'):
+                driver.phase(1,driver.read({},NOW+timedelta(seconds=6)))
+        assert server.control['phase_count']==3 and server.control['charge_pause']==1
+
+
+def test_a_failed_phase_write_keeps_the_box_paused_and_waits_for_confirmation():
+    with api(phase_switching=True) as (driver,server):
+        server.control['charge_pause']=0
+        assert not driver.phase(1,driver.read({},NOW))
+        assert not driver.phase(1,driver.read({},NOW+timedelta(seconds=1)))
+        state=driver.read({},NOW+timedelta(seconds=4))
+        server.fail.add('/control')
+        with pytest.raises(NRGkickAPIError):
+            driver.phase(1,state)
+        server.fail.clear()
+        # An unanswered write may still have reached the box: no charge until confirmed.
+        with pytest.raises(NRGkickAPIError, match='pending'):
+            driver.charge(6,driver.read({},NOW+timedelta(seconds=5)))
+        assert server.control['charge_pause']==1
+
+
 def test_phase_switch_cannot_proceed_on_residual_power_or_unconfirmed_pause():
     with api(phase_switching=True) as (driver,server):
         server.control['charge_pause']=0

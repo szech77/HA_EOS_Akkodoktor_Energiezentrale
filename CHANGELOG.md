@@ -23,6 +23,8 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 ### Bugfixes
 
 - EOS-Assistent: Lehnte EOS die Einstellungen beim Übernehmen mit HTTP 422 ab, zeigte der Assistent nur „Die EOS-Anfrage konnte nicht abgeschlossen werden“, und das Log enthielt keinen Grund. Jetzt meldet er, dass EOS die Einstellungen abgelehnt und nichts geändert hat; der Hinweis im Home-Assistant-Log nennt die betroffenen Einstellungspfade und Fehlerarten ohne Werte.
+- NRGkick (lokale API): Ein Phasenwechsel wurde als Wallbox-Fehler gemeldet und pausierte die Regelung, obwohl die Box umgeschaltet hatte, weil sie die neue Phasenzahl erst einige Sekunden nach dem Befehl meldet. Der Befehl wird jetzt gesendet und über die folgenden Messungen bestätigt (pausierte, leistungslose Box mit der angeforderten Phasenzahl, höchstens 45 s); bis dahin bleibt die Box pausiert. Siehe `docs/PLUGINS.md`.
+- Ladeplan: Netzlade-Intervalle unterschiedlicher Leistung wurden zu einem Abschnitt zusammengefasst und mit gemittelter Leistung und daraus abgeleiteten Phasen angezeigt (z. B. „1-phasig mit 2,9 kW“, während die Wallbox 7,5 kW dreiphasig lud). Netzladen wird jetzt nur bei etwa gleicher Leistung zusammengefasst; jede Ladestufe zeigt ihre eigene Leistung und Phasen. Siehe `README.md`.
 
 ### Breaking Changes
 
