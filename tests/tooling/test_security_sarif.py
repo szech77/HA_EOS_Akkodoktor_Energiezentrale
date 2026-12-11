@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from tools.security_sarif import bandit, main, pip_audit, trivy, semgrep, semgrep_targets, semgrep_version, semgrep_catalog
+from tools.security_sarif import bandit, main, npm_audit, pip_audit, trivy, semgrep, semgrep_targets, semgrep_version, semgrep_catalog
 from helpers.common import temporary_project_directory
 
 
@@ -46,8 +46,45 @@ class SecurityReportingRequirements(TestCase):
         self.assertIn("transitive", results[1]["message"]["text"])
         self.assertEqual(results[1]["locations"][0]["physicalLocation"]["region"]["startLine"], 1)
 
+    def test_npm_advisories_point_to_the_declaring_line_or_the_manifest(self):
+        with temporary_project_directory() as root, chdir(root):
+            manifest = root / "package.json"
+            # A script of the same name is not the declaration of the dependency.
+            manifest.write_text('{\n  "scripts": {\n    "vite": "vite build"\n  },\n'
+                                '  "devDependencies": {\n    "@vitejs/plugin-vue": "6.0.1",\n'
+                                '    "vite": "8.4.0"\n  }\n}\n', encoding="utf-8")
+            advisory = lambda name, severity: {"source": 9, "url": f"https://github.com/advisories/GHSA-{name}",
+                                               "severity": severity, "range": ">=1.0.0 <8.4.1"}
+            data = {"auditReportVersion": 2, "vulnerabilities": {
+                "vite": {"range": "<8.4.1", "fixAvailable": True, "via": [advisory("aaaa-bbbb-cccc", "high")]},
+                "@scope/inner": {"range": "*", "fixAvailable": False,
+                                 "via": ["vite", advisory("dddd-eeee-ffff", "low")]}}}
+            run = npm_audit(data, "package.json")["runs"][0]
+        self.assertEqual(run["tool"]["driver"]["name"], "npm audit")
+        self.assertEqual(run["automationDetails"]["id"], "source-security/npm-audit/")
+        inner, vite = run["results"]
+        self.assertEqual((vite["ruleId"], vite["level"]), ("GHSA-aaaa-bbbb-cccc", "error"))
+        self.assertEqual(vite["locations"][0]["physicalLocation"]["region"]["startLine"], 7)
+        self.assertIn("Direct dependency: vite >=1.0.0 <8.4.1", vite["message"]["text"])
+        self.assertEqual((inner["level"], inner["locations"][0]["physicalLocation"]["region"]["startLine"]), ("note", 1))
+        self.assertIn("transitive", inner["message"]["text"])
+        self.assertIn("fix: not available", inner["message"]["text"])
+
+    def test_npm_reports_with_errors_or_unsafe_values_are_rejected(self):
+        with temporary_project_directory() as root, chdir(root):
+            (root / "package.json").write_text("{}\n", encoding="utf-8")
+            for data in ({"error": {"code": "ENOAUDIT"}}, {"auditReportVersion": 2},
+                         {"auditReportVersion": 2, "vulnerabilities": {"x\nforged": {"via": []}}},
+                         {"auditReportVersion": 2, "vulnerabilities": {"x": {"via": [
+                             {"url": "https://github.com/advisories/GHSA-x", "severity": "high", "range": "1\n2"}]}}}):
+                with self.subTest(data=data), self.assertRaises(ValueError):
+                    npm_audit(data, "package.json")
+
     def test_clean_reports_publish_empty_results_to_close_fixed_findings(self):
-        for output in (bandit({"results": [], "errors": []}), pip_audit({"dependencies": []}, []),
+        with temporary_project_directory() as root, chdir(root):
+            (root / "package.json").write_text("{}\n", encoding="utf-8")
+            clean_npm = npm_audit({"auditReportVersion": 2, "vulnerabilities": {}}, "package.json")
+        for output in (bandit({"results": [], "errors": []}), pip_audit({"dependencies": []}, []), clean_npm,
                        trivy({"SchemaVersion": 2}), semgrep({'version':semgrep_version(), 'results':[],
                            'errors':[], 'skipped_rules':[], 'eos_scan_exit_code':0,
                            'eos_core_exit_codes':[0], 'rules_by_engine':[[key,'OSS'] for key in semgrep_catalog()],
@@ -81,11 +118,13 @@ class SecurityReportingRequirements(TestCase):
             (output / "trivy-secrets.sarif").write_text("stale analysis", encoding="utf-8")
             console = StringIO()
             with patch("sys.argv", ["security_sarif", "--bandit", str(good), "--pip-audit", str(bad),
+                                    "--npm-audit", str(bad),
                                     "--trivy", str(bad), '--semgrep',str(bad),
                                     "--output-dir", str(output)]), redirect_stdout(console):
                 code = main()
             self.assertEqual(code, 1)
             self.assertTrue((output / "bandit.sarif").is_file())
+            self.assertFalse((output / "npm-audit.sarif").exists())
             self.assertFalse((output / "trivy-secrets.sarif").exists())
             self.assertNotIn("sensitive-raw-content", console.getvalue())
 

@@ -14,7 +14,8 @@ Verpflichtender Sammelstatus: **Required checks**. Er hängt ab von:
   `npm ci --ignore-scripts`, Typprüfung (`vue-tsc`), Komponententests (Vitest) und
   Build des Vue-Bundles; `npm audit --audit-level=moderate` im Sicherheitsjob.
 - Bandit, Semgrep CE für Python/JavaScript (Regeltests und Scan), pip-audit für
-  Entwicklungs-/HA-Testabhängigkeiten und Trivy-Geheimnisscan.
+  Entwicklungs-/HA-Testabhängigkeiten und Trivy-Geheimnisscan; auf `main` zusätzlich
+  täglich als Zeitplan-Lauf.
 - Home-Assistant-hassfest und HACS-Validierung. Der Brands-Katalog ist für dieses
   benutzerdefinierte Repository nicht erforderlich und wird nicht geprüft.
 - Changelog-Kategorien, automatische Versionsplanung und Schutz vor Wiederverwendung eines Tags.
@@ -327,12 +328,19 @@ normalen Leserechten dieses CI-Jobs nicht möglich.
 
 ## Findings in GitHub Security / Code scanning
 
-Bandit, Semgrep, pip-audit und Trivy veröffentlichen ihre Befunde als SARIF unter
-**Repository → Security → Code scanning**. Die Tools behalten getrennte Namen:
-**Bandit**, **Semgrep**, **pip-audit**, **Trivy Secrets**.
+Bandit, Semgrep, pip-audit, npm audit und Trivy veröffentlichen ihre Befunde als SARIF
+unter **Repository → Security → Code scanning**. Die Tools behalten getrennte Namen:
+**Bandit**, **Semgrep**, **pip-audit**, **npm audit**, **Trivy Secrets**.
 Die Action erzeugt keine Issues und
 keine PR-Kommentare. Ergebnisse eines Feature-Branches lassen sich über den
 Branchfilter auswählen; die Standardansicht zeigt Ergebnisse des Default-Branches.
+Damit neue Advisories bereits gepinnter Abhängigkeiten auch ohne Push dort erscheinen,
+scannt die CI `main` täglich um 04:23 UTC (`schedule`). Dieser Lauf führt nur
+**Source security** aus: keine Tests, keine Freigabeanfrage, keine Changelog-Bereinigung
+und kein Release. Bekannte Advisories lassen ihn nicht fehlschlagen; sie stehen als
+Warnung in der Zusammenfassung und als Alert unter Code scanning. Scannerfehler,
+unvollständige Berichte und Befunde der übrigen Scanner lassen ihn fehlschlagen, worüber
+GitHub wie bei jedem fehlgeschlagenen Lauf benachrichtigt.
 
 `tools/security_sarif.py` konvertiert die JSON-Reports, ordnet Fundstellen zu und
 schreibt auch bei einem erfolgreichen Scan ohne Findings einen leeren SARIF-Report,
@@ -340,11 +348,48 @@ damit GitHub behobene Befunde schließen kann. Direkte Abhängigkeiten werden ih
 Requirements-Zeile zugeordnet; transitive Abhängigkeiten erscheinen am Anfang von
 `requirements-test.txt` und werden ausdrücklich als transitiv gekennzeichnet.
 pip-audit liefert keinen CVSS-Wert; die Konvertierung erfindet keine Schweregrade.
+npm-Advisories stehen an der Zeile der Abhängigkeit in `frontend/package.json`,
+transitive am Anfang der Datei; ihr Level folgt dem npm-Schweregrad (critical/high
+Fehler, moderate Warnung, low/info Hinweis).
 
 Scanner dürfen nach Findings zunächst weiterlaufen, damit alle Berichte hochgeladen
 werden. Der abschließende Schritt prüft die ursprünglichen Scanner-Exitcodes und
 den Upload: Findings, unvollständige Scans, kaputte Reports oder Uploadfehler lassen
-**Source security** und damit **Required checks** weiterhin fehlschlagen.
+**Source security** und damit **Required checks** weiterhin fehlschlagen. Einzige
+Ausnahme sind bekannte Advisories der Abhängigkeitsprüfungen, die ein Freigeber
+ausdrücklich annimmt (nächster Abschnitt).
+
+### Bekannte Advisories in Abhängigkeiten annehmen
+
+Melden `pip-audit` oder `npm audit` eine Lücke, für die es noch keine behobene Version
+gibt (etwa eine von Home Assistant exakt gepinnte transitive Abhängigkeit), kann ein
+Freigeber sie für einen einzelnen Lauf annehmen. `tools/dependency_audit.py classify`
+wertet beide Berichte aus:
+
+| Ergebnis der Audits | Verhalten |
+| --- | --- |
+| Beide bestanden | Keine Freigabeanfrage |
+| Vollständiger Bericht, Fehlschlag nur durch bekannte Advisories (bei npm ab `moderate`) | Warnung je Advisory und Tabelle in der Zusammenfassung des Laufs; **Accept dependency findings** wartet am Environment `dependency-findings` |
+| Kein oder kaputter Bericht, nicht prüfbare Abhängigkeit, Abbruch ohne Advisory, Audit nicht gelaufen | **Source security** schlägt fehl; keine Annahme möglich |
+
+GitHub benachrichtigt die eingetragenen Freigeber über den wartenden Job. Im Lauf
+unter **Review deployments** das Environment **dependency-findings** wählen, die
+Advisories in der Zusammenfassung prüfen und **Approve and deploy** drücken: Die
+Advisories gelten für diesen Lauf als angenommen, **Required checks** kann bestehen.
+**Reject** oder keine Freigabe lässt **Required checks** fehlschlagen. Die Annahme
+gilt nur für den einen Lauf; jeder neue Lauf, auch der Folgelauf nach einer
+Changelog-Bereinigung, fragt erneut. Die Changelog-Bereinigung startet erst nach der
+Annahme. Bandit, Semgrep, Trivy, SARIF-Erstellung und Upload bleiben ohne Ausnahme
+verpflichtend; die Befunde erscheinen weiterhin unter Code scanning.
+
+Der Job prüft vor der Annahme über die GitHub-API, dass `dependency-findings`
+mindestens einen Required reviewer hat und Administratoren die Regel nicht umgehen
+dürfen. Fehlt das Environment, legt GitHub es ohne Schutz an und startet den Job sofort;
+diese Prüfung lässt ihn dann fehlschlagen, statt die Advisories ungeprüft anzunehmen.
+Einrichtung unter **Settings → Environments → dependency-findings** wie bei `release`:
+**Required reviewers** mit `szech77`, **Prevent self-review** aus, **Allow
+administrators to bypass configured protection rules** aus. Keine Secrets und keine
+Branch-Einschränkung hinterlegen. Coding-Agents geben diese Annahme nicht frei.
 
 Nur der Security-Job erhält `security-events: write`; Checkout-Zugangsdaten werden
 nicht gespeichert. Es werden keine privilegierten `pull_request_target`-Workflows
