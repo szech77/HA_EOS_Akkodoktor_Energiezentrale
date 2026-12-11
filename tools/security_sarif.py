@@ -198,6 +198,57 @@ def pip_audit(data, requirements):
     return report("pip-audit", "pip-audit", findings)
 
 
+NPM_LEVEL = {"critical": "error", "high": "error", "moderate": "warning", "low": "note", "info": "note"}
+
+
+def npm_value(value):
+    """Package names and version ranges, e.g. ``@vue/compiler-sfc`` or ``>=1.0.0 <2.4.1 || 3.x``."""
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9@/_.:+<>=~^*|, -]{1,200}", value):
+        raise ValueError("Invalid npm audit value")
+    return value
+
+
+def package_locations(path):
+    """Line of each dependency declared in package.json (dependencies and devDependencies)."""
+    result, section = {}, False
+    for line, text in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if re.match(r'\s*"(?:dev|optional|peer)?[dD]ependencies"\s*:\s*\{\s*$', text):
+            section = True
+            continue
+        if section and re.match(r"\s*\}", text):
+            section = False
+            continue
+        match = re.match(r'\s*"((?:@[a-z0-9._-]+/)?[a-z0-9._-]+)"\s*:\s*"[^"]*"\s*,?\s*$', text)
+        if section and match:
+            result.setdefault(match[1], location(path, line))
+    return result
+
+
+def npm_audit(data, package_json):
+    if (not isinstance(data, dict) or data.get("auditReportVersion") != 2
+            or not isinstance(data.get("vulnerabilities"), dict)):
+        raise ValueError("Invalid npm audit report")
+    direct = package_locations(package_json)
+    findings = []
+    for package, entry in sorted(data["vulnerabilities"].items()):
+        package = npm_value(package)
+        if not isinstance(entry, dict) or not isinstance(entry.get("via"), list):
+            raise ValueError("Invalid npm audit report")
+        for via in entry["via"]:
+            # A string names the vulnerable dependency, whose own entry carries the advisory.
+            if not isinstance(via, dict):
+                continue
+            url = via.get("url")
+            rule = identifier(url.rstrip("/").rsplit("/", 1)[-1] if isinstance(url, str) and url else f"npm-{via['source']}")
+            affected = npm_value(via.get("range") or entry.get("range") or "*")
+            origin = "Direct dependency" if package in direct else "Resolved transitive dependency of frontend/package.json"
+            fix = "available" if entry.get("fixAvailable") else "not available"
+            message = f"{origin}: {package} {affected}; advisory {rule}; fix: {fix}."
+            findings.append((rule, message, NPM_LEVEL.get(via.get("severity"), "warning"),
+                             [direct.get(package) or location(package_json)]))
+    return report("npm audit", "npm-audit", findings)
+
+
 def trivy(data):
     if not isinstance(data, dict) or data.get("SchemaVersion") != 2:
         raise ValueError("Invalid Trivy report")
@@ -219,6 +270,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bandit", type=Path, required=True)
     parser.add_argument("--pip-audit", type=Path, required=True)
+    parser.add_argument("--npm-audit", type=Path, required=True)
     parser.add_argument("--trivy", type=Path, required=True)
     parser.add_argument("--semgrep", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
@@ -228,6 +280,8 @@ def main():
     for name, source, convert in (("bandit", args.bandit, bandit),
                                   ("pip-audit", args.pip_audit,
                                    lambda data: pip_audit(data, ["requirements-dev.txt", "requirements-test.txt"])),
+                                  ("npm-audit", args.npm_audit,
+                                   lambda data: npm_audit(data, "frontend/package.json")),
                                   ("trivy-secrets", args.trivy, trivy),
                                   ("semgrep", args.semgrep, semgrep)):
         try:
