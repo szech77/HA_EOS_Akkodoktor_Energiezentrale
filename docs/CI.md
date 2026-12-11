@@ -344,7 +344,41 @@ pip-audit liefert keinen CVSS-Wert; die Konvertierung erfindet keine Schweregrad
 Scanner dürfen nach Findings zunächst weiterlaufen, damit alle Berichte hochgeladen
 werden. Der abschließende Schritt prüft die ursprünglichen Scanner-Exitcodes und
 den Upload: Findings, unvollständige Scans, kaputte Reports oder Uploadfehler lassen
-**Source security** und damit **Required checks** weiterhin fehlschlagen.
+**Source security** und damit **Required checks** weiterhin fehlschlagen. Einzige
+Ausnahme sind bekannte Advisories der Abhängigkeitsprüfungen, die ein Freigeber
+ausdrücklich annimmt (nächster Abschnitt).
+
+### Bekannte Advisories in Abhängigkeiten annehmen
+
+Melden `pip-audit` oder `npm audit` eine Lücke, für die es noch keine behobene Version
+gibt (etwa eine von Home Assistant exakt gepinnte transitive Abhängigkeit), kann ein
+Freigeber sie für einen einzelnen Lauf annehmen. `tools/dependency_audit.py classify`
+wertet beide Berichte aus:
+
+| Ergebnis der Audits | Verhalten |
+| --- | --- |
+| Beide bestanden | Keine Freigabeanfrage |
+| Vollständiger Bericht, Fehlschlag nur durch bekannte Advisories (bei npm ab `moderate`) | Warnung je Advisory und Tabelle in der Zusammenfassung des Laufs; **Accept dependency findings** wartet am Environment `dependency-findings` |
+| Kein oder kaputter Bericht, nicht prüfbare Abhängigkeit, Abbruch ohne Advisory, Audit nicht gelaufen | **Source security** schlägt fehl; keine Annahme möglich |
+
+GitHub benachrichtigt die eingetragenen Freigeber über den wartenden Job. Im Lauf
+unter **Review deployments** das Environment **dependency-findings** wählen, die
+Advisories in der Zusammenfassung prüfen und **Approve and deploy** drücken: Die
+Advisories gelten für diesen Lauf als angenommen, **Required checks** kann bestehen.
+**Reject** oder keine Freigabe lässt **Required checks** fehlschlagen. Die Annahme
+gilt nur für den einen Lauf; jeder neue Lauf, auch der Folgelauf nach einer
+Changelog-Bereinigung, fragt erneut. Die Changelog-Bereinigung startet erst nach der
+Annahme. Bandit, Semgrep, Trivy, SARIF-Erstellung und Upload bleiben ohne Ausnahme
+verpflichtend; die Befunde erscheinen weiterhin unter Code scanning.
+
+Der Job prüft vor der Annahme über die GitHub-API, dass `dependency-findings`
+mindestens einen Required reviewer hat und Administratoren die Regel nicht umgehen
+dürfen. Fehlt das Environment, legt GitHub es ohne Schutz an und startet den Job sofort;
+diese Prüfung lässt ihn dann fehlschlagen, statt die Advisories ungeprüft anzunehmen.
+Einrichtung unter **Settings → Environments → dependency-findings** wie bei `release`:
+**Required reviewers** mit `szech77`, **Prevent self-review** aus, **Allow
+administrators to bypass configured protection rules** aus. Keine Secrets und keine
+Branch-Einschränkung hinterlegen. Coding-Agents geben diese Annahme nicht frei.
 
 Nur der Security-Job erhält `security-events: write`; Checkout-Zugangsdaten werden
 nicht gespeichert. Es werden keine privilegierten `pull_request_target`-Workflows

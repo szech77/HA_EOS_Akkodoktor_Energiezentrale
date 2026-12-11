@@ -11,6 +11,43 @@ die veröffentlichten Abschnitte übernimmt die CI aus dem letzten stabilen Rele
 
 ### Bugfixes
 
+- CI: Bekannte Advisories aus `pip-audit` oder `npm audit` blockierten jeden Lauf, auch wenn es keine behobene Version gibt (aktuell `orjson` 3.13.0, von Home Assistant exakt gepinnt). Ein vollständiger Audit-Bericht, der nur bekannte Advisories enthält, erzeugt jetzt je Advisory eine Warnung und eine Tabelle in der Zusammenfassung des Laufs; der neue Job „Accept dependency findings“ wartet am geschützten Environment `dependency-findings` auf die Annahme durch einen Freigeber. **Reject** oder keine Freigabe lässt „Required checks“ fehlschlagen. Scannerfehler, unvollständige Berichte und alle übrigen Scanner bleiben harte Fehler; ohne Required reviewer am Environment schlägt der Job fehl. Siehe `docs/CI.md`.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.5 - 2026-12-10
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
+- Abhängigkeit `@types/node` von 26.6.9 auf 26.6.11 aktualisiert (`frontend/package.json`); automatisch erfasst.
+- Abhängigkeit `vitest` von 5.1.1 auf 5.1.2 aktualisiert (`frontend/package.json`); automatisch erfasst.
+
+### Breaking Changes
+
+- Keine.
+
+### Security
+
+- Keine.
+
+## 1.0.4 - 2026-12-10
+
+### Features
+
+- Keine.
+
+### Bugfixes
+
 - EOS-Berechnung: Die fünfminütige Ausblendung vorübergehender EOS-Warnungen nach dem Start einer Berechnung (u. a. `eos_cached`, `battery_limits`) endete, sobald ein ausgelastetes EOS die Statusabfrage nicht mehr beantwortete. Sie gilt jetzt ab dem gemeldeten Start auch dann bis zu ihrem Ende; sie wird dadurch weder verlängert noch ohne gemeldete Berechnung geöffnet. Siehe `README.md`.
 
 ### Breaking Changes

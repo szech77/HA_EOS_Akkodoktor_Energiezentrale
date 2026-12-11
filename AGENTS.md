@@ -127,7 +127,9 @@ Referenzen: [Dependabot-Konfiguration](https://docs.github.com/en/code-security/
   Keine Zugangsdaten oder privaten Messwerte in Logs, Tests, PRs oder Reports.
   Die Schwärzung sensibler Inhalte in SARIF-Berichten erhalten.
 - Pflichtprüfungen, Scanner und deren Fehlerauswertung nicht abschwächen, um
-  einen grünen Status zu erreichen. Begrenzte Workflow-Berechtigungen und
+  einen grünen Status zu erreichen. Bekannte Advisories von `pip-audit`/`npm audit`
+  nimmt nur ein Freigeber über das Environment `dependency-findings` an (siehe
+  `docs/CI.md`); Agents erteilen diese Freigabe nicht und tragen keine Ausnahmen ein. Begrenzte Workflow-Berechtigungen und
   `persist-credentials: false` erhalten. Fremden PR-Code nicht mit privilegierten
   Tokens über `pull_request_target` ausführen.
 - Das Panel ist die Vue-App in `frontend/` (Vue 3, TypeScript, Vite). `loader.js` lädt
