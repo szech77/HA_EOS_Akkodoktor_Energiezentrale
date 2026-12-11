@@ -136,6 +136,10 @@ als die Hälfte aus dem Netz kommt. Den Rest deckt der prognostizierte PV-Übers
 Intervall heißt nach der größeren dieser beiden Quellen. Plant EOS etwa am Abend
 ohne PV, das Auto aus dem Hausspeicher zu laden, erscheint der Abschnitt als
 Hausspeicher und nicht als PV-Überschuss.
+Aufeinanderfolgende Netzlade-Intervalle bilden nur bei etwa gleicher Leistung (Abweichung
+höchstens 200 W bzw. 5 %) einen Abschnitt. Ändert EOS die Ladestufe, beginnt ein neuer
+Abschnitt. Leistung und Phasen in der Liste entsprechen so dem, was die Wallbox in diesem
+Abschnitt ausführt.
 Ist Schnellladen an, ist der Plan „überstimmt“; meldet die Wallbox einen Fehler,
 ist er „ausgesetzt“; im Lesemodus dient er „nur zur Anzeige“. Ohne EOS-Kurve für
 das Fahrzeug gibt es keine Abschnitte und keinen Kostenvergleich.

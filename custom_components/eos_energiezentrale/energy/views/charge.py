@@ -17,6 +17,9 @@ SOC_TOLERANCE = .5
 HORIZON_H = 24
 # A segment shorter than this between two segments of the same kind is forecast noise and joins them.
 MIN_SEGMENT_S = 600
+# Grid charge rows join one segment only at about the same power: EOS rates differ by
+# 1/8 of the maximum (1.4 kW at 11 kW), so this keeps a rate change and a phase change apart.
+SAME_POWER_W, SAME_POWER_SHARE = 200, .05
 # Errors that keep the wallbox from following the plan.
 WALLBOX_ERRORS = frozenset({'wallbox', 'wallbox_stop', 'vehicle_limits'})
 
@@ -43,13 +46,25 @@ def _phases(power, limits):
     return 1 if power <= current * 230 * 1.05 else 3
 
 
+def _same_power(first, second):
+    """Whether two grid charge powers describe the same charging step."""
+    return abs(first - second) <= max(SAME_POWER_W, SAME_POWER_SHARE * max(first, second))
+
+
+def _joins(segment, kind, power):
+    """A row continues a segment of its kind; a grid charge only at the same power,
+    so the shown power and phases are the ones the wallbox is commanded."""
+    return segment['kind'] == kind and (kind != 'grid' or _same_power(segment['power_level_w'], power))
+
+
 def _absorb_short(segments):
     """Merge a short segment sandwiched between two of the same kind; energy and cost totals stay exact."""
     merged = list(segments)
     index = 1
     while index < len(merged) - 1:
         before, item, after = merged[index - 1], merged[index], merged[index + 1]
-        if before['kind'] == after['kind'] and (item['end'] - item['start']).total_seconds() < MIN_SEGMENT_S:
+        if (_joins(before, after['kind'], after['power_level_w'])
+                and (item['end'] - item['start']).total_seconds() < MIN_SEGMENT_S):
             for part in (item, after):
                 for key in ('kwh', 'grid_kwh', 'pv_kwh', 'battery_kwh', 'cost_eur', 'energy_h', 'price_sum', 'price_h'):
                     before[key] += part[key]
@@ -189,12 +204,12 @@ def charge_plan(data, now, pv_price_ct=None):
             if from_grid and price is not None:
                 grid_cost += from_grid * price / 100
                 grid_priced += from_grid
-        if segments and segments[-1]['kind'] == kind:
+        if segments and _joins(segments[-1], kind, power):
             segment = segments[-1]
         else:
             segment = {'start':begin, 'kind':kind, 'kwh':0., 'grid_kwh':0., 'pv_kwh':0., 'battery_kwh':0., 'cost_eur':0.,
                        'priced':True, 'energy_h':0., 'soc_start':segments[-1]['soc_end'] if segments else soc if soc is not None else level,
-                       'price_sum':0., 'price_h':0.}
+                       'price_sum':0., 'price_h':0., 'power_level_w':power}
             segments.append(segment)
         segment['end'] = stop
         segment['kwh'] += kwh
@@ -221,7 +236,7 @@ def charge_plan(data, now, pv_price_ct=None):
             segment['value_ct'] = pv_price_ct
         if not segment['priced'] or not segment['kwh']:
             segment['cost_eur'] = None
-        for key in ('price_sum', 'price_h', 'energy_h', 'priced'):
+        for key in ('price_sum', 'price_h', 'energy_h', 'priced', 'power_level_w'):
             del segment[key]
         segment['start'], segment['end'] = segment['start'].isoformat(), segment['end'].isoformat()
     result['segments'] = segments
